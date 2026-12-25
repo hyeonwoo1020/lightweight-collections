@@ -1,0 +1,7 @@
+add_executable(linkedlist_example src/linkedlist.c)
+target_link_libraries(linkedlist_example PRIVATE lwc)
+lwc_enable_warnings(linkedlist_example)
+
+add_executable(linkedlist_multiple_example src/linkedlist_multiple.c)
+target_link_libraries(linkedlist_multiple_example PRIVATE lwc)
+lwc_enable_warnings(linkedlist_multiple_example)

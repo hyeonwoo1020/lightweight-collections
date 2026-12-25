@@ -1,0 +1,6 @@
+add_executable(randomized_linkedlist_test src/linkedlist.c)
+target_link_libraries(randomized_linkedlist_test PRIVATE lwc)
+lwc_enable_warnings(randomized_linkedlist_test)
+
+add_test(NAME randomized_linkedlist_test COMMAND randomized_linkedlist_test)
+set_tests_properties(randomized_linkedlist_test PROPERTIES LABELS randomized)
