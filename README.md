@@ -15,7 +15,7 @@
 
 | Collection | Public header | Examples |
 |---|---|---|
-| [Intrusive doubly linked list](#linked-list) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [Basic operations](examples/src/linkedlist.c) · [Multiple lists](examples/src/linkedlist_multiple.c) |
+| [Intrusive doubly linked list](#linked-list) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [Basic operations](examples/src/linkedlist.c) |
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
@@ -313,7 +313,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 | 자료구조 | 공개 헤더 | 예제 |
 |---|---|---|
-| [침투형 이중 연결 리스트](#연결-리스트) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [기본 연산](examples/src/linkedlist.c) · [여러 리스트에 동시 연결](examples/src/linkedlist_multiple.c) |
+| [침투형 이중 연결 리스트](#연결-리스트) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [기본 연산](examples/src/linkedlist.c) |
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
