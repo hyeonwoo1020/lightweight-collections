@@ -11,3 +11,10 @@ lwc_enable_warnings(randomized_rbtree_test)
 
 add_test(NAME randomized_rbtree_test COMMAND randomized_rbtree_test)
 set_tests_properties(randomized_rbtree_test PROPERTIES LABELS randomized)
+
+add_executable(randomized_avltree_test src/avltree.c)
+target_link_libraries(randomized_avltree_test PRIVATE lwc)
+lwc_enable_warnings(randomized_avltree_test)
+
+add_test(NAME randomized_avltree_test COMMAND randomized_avltree_test)
+set_tests_properties(randomized_avltree_test PROPERTIES LABELS randomized)

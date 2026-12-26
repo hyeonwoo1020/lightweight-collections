@@ -2,8 +2,8 @@
  * @file
  * @brief Built-in and custom key definitions for typed hash tables and trees.
  *
- * @note Built-in keys and LWC_KEY_CUSTOM support both LWC_HASHTABLE and
- *       LWC_RBTREE. Use LWC_KEY_HASHED for a hash table alone or
+ * @note Built-in keys and LWC_KEY_CUSTOM support LWC_HASHTABLE,
+ *       LWC_RBTREE and LWC_AVLTREE. Use LWC_KEY_HASHED for a hash table alone or
  *       LWC_KEY_ORDERED for a tree alone.
  *       The member must have the specified type. Fixed-width definitions
  *       are available when <stdint.h> provides the corresponding type.
@@ -29,7 +29,7 @@
  * @param hash_fn Function that takes one key and returns a size_t hash.
  * @pre Declare both functions before including lwc/template.h. The ordering
  *      must remain consistent and keys that compare equal must hash alike.
- * @note Both collections treat a comparison result of zero as equality.
+ * @note Hash tables and trees treat a comparison result of zero as equality.
  */
 #define LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn) \
 	(type, member, hash_fn, compare_fn, 0, compare_fn)

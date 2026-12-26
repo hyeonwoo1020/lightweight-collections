@@ -4,7 +4,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -18,6 +18,7 @@
 | [Intrusive doubly linked list](#linked-list) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [Basic operations](examples/src/linkedlist.c) · [Multiple lists](examples/src/linkedlist_multiple.c) |
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
+| [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
 
 ### Quick start
 
@@ -82,11 +83,12 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_LINKEDLIST` | List type, item type, node member |
 | `LWC_HASHTABLE` | Table type, item type, node member, key definition |
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
+| `LWC_AVLTREE` | Tree type, item type, node member, key definition |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_linkedlist_*`, `lwc_hashtable_*` and `lwc_rbtree_*` operate directly on node pointers.
+- **Base API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*` and `lwc_avltree_*` operate directly on node pointers.
 
 ### Node lifetime
 
@@ -152,7 +154,7 @@ struct item {
 
 #### Built-in keys
 
-- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashtable.h>` and `<lwc/rbtree.h>`
+- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashtable.h>`, `<lwc/rbtree.h>` and `<lwc/avltree.h>`
 - **Argument** — Name of the key member
 
 | Member type | Key macro |
@@ -174,9 +176,9 @@ struct item {
 
 | Key definition | Collections | Equality test |
 |---|---|---|
-| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash table and red-black tree | `compare_fn(a, b) == 0` |
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash table, red-black tree and AVL tree | `compare_fn(a, b) == 0` |
 | `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | Hash table | `equal_fn(a, b)` returns `true` |
-| `LWC_KEY_ORDERED(type, member, compare_fn)` | Red-black tree | `compare_fn(a, b) == 0` |
+| `LWC_KEY_ORDERED(type, member, compare_fn)` | Red-black tree and AVL tree | `compare_fn(a, b) == 0` |
 
 Declare the functions before including `<lwc/template.h>`. All take keys by value.
 `compare_fn` returns a negative, zero or positive `int` when the first key precedes, equals or follows the second.
@@ -254,6 +256,26 @@ struct item {
 
 **Worst-case time** — With constant-time comparisons, insertion, removal, lookup, bounds and individual navigation steps take O(log n). Visiting k consecutive items starting at a bound takes O(log n + k). A full traversal takes O(n). Initialization, clearing, counting and checking for emptiness take O(1).
 
+### AVL tree
+
+```c
+#include <lwc/avltree.h>
+
+struct item {
+    unsigned int key;
+    struct lwc_avltree_node node;
+};
+
+#define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#include <lwc/template.h>
+```
+
+- **API** — The generated `item_tree_*` functions, key definitions and traversal rules match the [red-black tree](#red-black-tree). You may remove the current item during `LWC_FOREACH`. The base API uses the `lwc_avltree_*` prefix.
+- **Balance** — Each node stores its parent, children and a signed balance factor (right subtree height minus left subtree height). After insertion or removal, the factor is −1, 0 or 1 at every node.
+- **Cost** — With constant-time comparisons, insertion, removal and lookup take O(log n) worst-case time. Updates follow parent links and use O(1) extra space. A full traversal takes O(n) time.
+
+**[Score thresholds](examples/src/avltree.c)** — Insert Bronze at 0, Silver at 100 and Gold at 200. For a score of 150, `find_less_equal` returns Silver and `find_greater` returns Gold, 50 points away.
+
 ### Build and test
 
 - **Build tool** — CMake 3.20 or later
@@ -275,12 +297,12 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized linked list and red-black tree tests](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized linked list, red-black tree and AVL tree tests](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -294,6 +316,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | [침투형 이중 연결 리스트](#연결-리스트) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [기본 연산](examples/src/linkedlist.c) · [여러 리스트에 동시 연결](examples/src/linkedlist_multiple.c) |
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
+| [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
 
 ### 빠른 시작
 
@@ -358,11 +381,12 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_LINKEDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
 | `LWC_HASHTABLE` | 테이블 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
+| `LWC_AVLTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*` 함수로 노드 포인터 직접 처리
+- **기본 API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` 함수로 노드 포인터 직접 처리
 
 ### 노드 수명
 
@@ -428,7 +452,7 @@ struct item {
 
 #### 기본 키
 
-- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashtable.h>`와 `<lwc/rbtree.h>`에 포함)
+- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashtable.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>`에 포함)
 - **인자** — 키로 사용할 멤버 이름
 
 | 멤버 타입 | 키 매크로 |
@@ -450,9 +474,9 @@ struct item {
 
 | 키 정의 | 지원 자료구조 | 같은 키로 판단하는 조건 |
 |---|---|---|
-| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 테이블과 레드 블랙 트리 | `compare_fn(a, b) == 0` |
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 테이블, 레드 블랙 트리, AVL 트리 | `compare_fn(a, b) == 0` |
 | `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | 해시 테이블 | `equal_fn(a, b)`가 `true` 반환 |
-| `LWC_KEY_ORDERED(type, member, compare_fn)` | 레드 블랙 트리 | `compare_fn(a, b) == 0` |
+| `LWC_KEY_ORDERED(type, member, compare_fn)` | 레드 블랙 트리, AVL 트리 | `compare_fn(a, b) == 0` |
 
 각 함수는 키를 값으로 받으며 `<lwc/template.h>`를 포함하기 전에 선언합니다.
 `compare_fn`은 첫 번째 키가 두 번째 키보다 앞서면 음수, 같으면 0, 뒤따르면 양수인 `int`를 반환합니다.
@@ -530,6 +554,26 @@ struct item {
 
 **최악 시간 복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 검색, 경계 조회, 개별 항목 이동은 O(log n)입니다. 경계를 찾아 연속된 항목 k개를 방문하는 데 O(log n + k), 전체 순회에 O(n)이 걸립니다. 초기화, 비우기, 항목 수 조회, 빈 트리 확인은 O(1)입니다.
 
+### AVL 트리
+
+```c
+#include <lwc/avltree.h>
+
+struct item {
+    unsigned int key;
+    struct lwc_avltree_node node;
+};
+
+#define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#include <lwc/template.h>
+```
+
+- **API** — 생성되는 `item_tree_*` 함수와 키 정의, 순회 규칙은 [레드 블랙 트리](#레드-블랙-트리)와 같습니다. `LWC_FOREACH` 순회 중 현재 항목을 삭제할 수 있습니다. 기본 API의 접두사는 `lwc_avltree_*`입니다.
+- **균형** — 각 노드는 부모·자식 포인터와 균형값을 저장합니다. 균형값은 오른쪽 서브트리 높이에서 왼쪽 서브트리 높이를 뺀 값입니다. 삽입이나 삭제를 마치면 모든 노드의 균형값은 −1, 0, 1 중 하나입니다.
+- **복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 검색은 최악의 경우에도 O(log n)입니다. 삽입과 삭제는 부모 포인터를 따라가며 O(1)의 추가 공간을 사용합니다. 전체 순회는 O(n)입니다.
+
+**[점수별 등급 조회 예제](examples/src/avltree.c)** — 브론즈, 실버, 골드의 최소 점수를 각각 0점, 100점, 200점으로 등록합니다. 150점에서 `find_less_equal`로 현재 등급인 실버를, `find_greater`로 50점을 더 얻으면 도달할 골드를 찾습니다.
+
 ### 빌드 및 테스트
 
 - **빌드 도구** — CMake 3.20 이상
@@ -551,5 +595,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트와 레드 블랙 트리 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 레드 블랙 트리, AVL 트리 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

@@ -13,3 +13,7 @@ lwc_enable_warnings(hashtable_example)
 add_executable(rbtree_example src/rbtree.c)
 target_link_libraries(rbtree_example PRIVATE lwc)
 lwc_enable_warnings(rbtree_example)
+
+add_executable(avltree_example src/avltree.c)
+target_link_libraries(avltree_example PRIVATE lwc)
+lwc_enable_warnings(avltree_example)
