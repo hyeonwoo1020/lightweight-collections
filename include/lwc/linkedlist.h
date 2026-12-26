@@ -182,4 +182,33 @@ struct lwc_linkedlist_node* lwc_linkedlist_iter_next(struct lwc_linkedlist_iter*
 }
 #endif
 
+/**
+ * @brief Configures a typed list for lwc/template.h.
+ * @param list_type Name of the list type and prefix for its functions.
+ * @param item_type Complete type of the items in the list.
+ * @param node_member Name of the embedded struct lwc_linkedlist_node.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per list type.
+ * @code{.c}
+ * #include <lwc/linkedlist.h>
+ *
+ * struct item {
+ *     int value;
+ *     struct lwc_linkedlist_node node;
+ * };
+ *
+ * #define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
+ * #include <lwc/template.h>
+ * @endcode
+ * @note The generated functions take and return item pointers. A const list
+ *       still provides mutable items. Pass a non-NULL item to item_list_get_next
+ *       and item_list_get_prev.
+ * @note item_list_from_node accepts the selected node of a live item or NULL
+ *       and returns the enclosing item or NULL, respectively.
+ * @note Initialize an item_list_iter with item_list_get_iter and call
+ *       item_list_iter_next until it returns NULL. You may remove the current
+ *       item. Clearing the list invalidates its iterators and leaves nodes intact.
+ */
+#define LWC_LINKEDLIST(list_type, item_type, node_member) \
+	("lwc/tmpl/linkedlist.h", list_type, item_type, node_member, ())
+
 #endif /* LWC_LINKEDLIST_H */

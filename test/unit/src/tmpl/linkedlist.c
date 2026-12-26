@@ -597,7 +597,7 @@ static void test_nested_foreach_break_only_stops_inner_loop(void) {
 }
 
 /* Removing A from [A, B] must leave the second list [B, A] intact. */
-static void test_repeated_includes_use_independent_node_members(void) {
+static void test_two_lists_use_independent_node_members(void) {
 	item_list forward;
 	reverse_list reverse;
 	struct item a = {0};
@@ -659,7 +659,7 @@ int main(void) {
 	test_foreach_continue_after_removal();
 	test_foreach_break_after_removal();
 	test_nested_foreach_break_only_stops_inner_loop();
-	test_repeated_includes_use_independent_node_members();
+	test_two_lists_use_independent_node_members();
 
 	test_from_node_preserves_null();
 	test_from_node_recovers_enclosing_item();

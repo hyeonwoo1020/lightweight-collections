@@ -5,3 +5,7 @@ lwc_enable_warnings(linkedlist_example)
 add_executable(linkedlist_multiple_example src/linkedlist_multiple.c)
 target_link_libraries(linkedlist_multiple_example PRIVATE lwc)
 lwc_enable_warnings(linkedlist_multiple_example)
+
+add_executable(hashtable_example src/hashtable.c)
+target_link_libraries(hashtable_example PRIVATE lwc)
+lwc_enable_warnings(hashtable_example)

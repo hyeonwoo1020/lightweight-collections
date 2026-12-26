@@ -7,8 +7,8 @@ struct item {
 	struct lwc_linkedlist_node node;
 };
 
-#define LWC_LINKEDLIST_DEFINE (item_list, struct item, node)
-#include <lwc/tmpl/linkedlist.h>
+#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
+#include <lwc/template.h>
 
 static void example_add_last(void) {
 	item_list list;

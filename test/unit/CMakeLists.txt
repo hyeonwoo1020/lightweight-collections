@@ -13,3 +13,6 @@ endfunction()
 
 lwc_add_test(linkedlist_test src/linkedlist.c)
 lwc_add_test(tmpl_linkedlist_test src/tmpl/linkedlist.c)
+lwc_add_test(hashtable_test src/hashtable.c)
+lwc_add_test(tmpl_hashtable_test src/tmpl/hashtable.c)
+lwc_add_test(tmpl_hashtable_keys_test src/tmpl/hashtable_keys.c)

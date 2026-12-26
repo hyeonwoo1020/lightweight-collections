@@ -1,0 +1,50 @@
+/**
+ * @file
+ * @brief Generates the typed collection selected by LWC_TEMPLATE.
+ *
+ * @pre Include the collection's public header and define the item type first.
+ * @note At file scope, define LWC_TEMPLATE as LWC_LINKEDLIST(...) or
+ *       LWC_HASHTABLE(...) and include this header once per collection type.
+ *       Each inclusion undefines LWC_TEMPLATE and the temporary helpers.
+ */
+
+/* Intentionally unguarded so each inclusion can generate a different type. */
+#ifndef LWC_TEMPLATE
+#error "Define LWC_TEMPLATE as LWC_LINKEDLIST(...) or LWC_HASHTABLE(...) before including <lwc/template.h>"
+#else
+
+/* Expand the collection definition before selecting one of its fields. */
+#define LWC_TMPL_APPLY(selector, args) selector args
+#define LWC_TMPL_HEADER(header, type, item, node, options) header
+#define LWC_TMPL_TYPE(header, type, item, node, options) type
+#define LWC_TMPL_ITEM(header, type, item, node, options) item
+#define LWC_TMPL_NODE(header, type, item, node, options) node
+#define LWC_TMPL_OPTIONS(header, type, item, node, options) options
+
+#define LWC_TYPE LWC_TMPL_APPLY(LWC_TMPL_TYPE, LWC_TEMPLATE)
+#define LWC_ITEM_TYPE LWC_TMPL_APPLY(LWC_TMPL_ITEM, LWC_TEMPLATE)
+#define LWC_NODE_MEMBER LWC_TMPL_APPLY(LWC_TMPL_NODE, LWC_TEMPLATE)
+#define LWC_OPTIONS LWC_TMPL_APPLY(LWC_TMPL_OPTIONS, LWC_TEMPLATE)
+
+#define LWC_TMPL_CONCAT_IMPL(prefix, suffix) prefix##suffix
+#define LWC_TMPL_CONCAT(prefix, suffix) LWC_TMPL_CONCAT_IMPL(prefix, suffix)
+#define LWC_NAME(suffix) LWC_TMPL_CONCAT(LWC_TYPE, suffix)
+
+#include LWC_TMPL_APPLY(LWC_TMPL_HEADER, LWC_TEMPLATE)
+
+#undef LWC_NAME
+#undef LWC_TMPL_CONCAT
+#undef LWC_TMPL_CONCAT_IMPL
+#undef LWC_OPTIONS
+#undef LWC_NODE_MEMBER
+#undef LWC_ITEM_TYPE
+#undef LWC_TYPE
+#undef LWC_TMPL_OPTIONS
+#undef LWC_TMPL_NODE
+#undef LWC_TMPL_ITEM
+#undef LWC_TMPL_TYPE
+#undef LWC_TMPL_HEADER
+#undef LWC_TMPL_APPLY
+#undef LWC_TEMPLATE
+
+#endif

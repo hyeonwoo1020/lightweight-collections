@@ -8,11 +8,11 @@ struct item {
 	struct lwc_linkedlist_node reverse_node;
 };
 
-#define LWC_LINKEDLIST_DEFINE (forward_list, struct item, forward_node)
-#include <lwc/tmpl/linkedlist.h>
+#define LWC_TEMPLATE LWC_LINKEDLIST(forward_list, struct item, forward_node)
+#include <lwc/template.h>
 
-#define LWC_LINKEDLIST_DEFINE (reverse_list, struct item, reverse_node)
-#include <lwc/tmpl/linkedlist.h>
+#define LWC_TEMPLATE LWC_LINKEDLIST(reverse_list, struct item, reverse_node)
+#include <lwc/template.h>
 
 struct item_lists {
 	forward_list forward;

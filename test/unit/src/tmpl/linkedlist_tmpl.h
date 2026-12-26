@@ -18,14 +18,14 @@ struct item {
 	struct lwc_linkedlist_node reverse_node;
 };
 
-#define LWC_LINKEDLIST_DEFINE (item_list, struct item, node)
-#include <lwc/tmpl/linkedlist.h>
+#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
+#include <lwc/template.h>
 
-#define LWC_LINKEDLIST_DEFINE (reverse_list, struct item, reverse_node)
-#include <lwc/tmpl/linkedlist.h>
+#define LWC_TEMPLATE LWC_LINKEDLIST(reverse_list, struct item, reverse_node)
+#include <lwc/template.h>
 
-#ifdef LWC_LINKEDLIST_DEFINE
-#error "The template must undefine LWC_LINKEDLIST_DEFINE after each inclusion"
+#ifdef LWC_TEMPLATE
+#error "lwc/template.h must undefine LWC_TEMPLATE after generating a list"
 #endif
 
 #endif /* TEST_LINKEDLIST_TMPL_H */
