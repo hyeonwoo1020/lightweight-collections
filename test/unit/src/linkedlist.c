@@ -599,7 +599,7 @@ static void test_foreach_skips_empty_list(void) {
 
 	lwc_linkedlist_init(&list);
 
-	lwc_foreach(lwc_linkedlist, &list, node) {
+	LWC_FOREACH(lwc_linkedlist, &list, node) {
 		visits++;
 	}
 
@@ -620,7 +620,7 @@ static void test_foreach_evaluates_list_once(void) {
 	lwc_linkedlist_add_last(&list, &a);
 	lwc_linkedlist_add_last(&list, &b);
 
-	lwc_foreach(lwc_linkedlist, (evaluations++, &list), node) {
+	LWC_FOREACH(lwc_linkedlist, (evaluations++, &list), node) {
 		visits++;
 	}
 
@@ -641,7 +641,7 @@ static void test_foreach_visits_nodes_in_order(void) {
 	lwc_linkedlist_add_last(&list, &a);
 	lwc_linkedlist_add_last(&list, &b);
 
-	lwc_foreach(lwc_linkedlist, &list, node) {
+	LWC_FOREACH(lwc_linkedlist, &list, node) {
 		assert(count < 2);
 		visited[count++] = node;
 	}
@@ -653,6 +653,36 @@ static void test_foreach_visits_nodes_in_order(void) {
 	assert(lwc_linkedlist_get_count(&list) == 2);
 	assert(a.next == &b);
 	assert(b.prev == &a);
+}
+
+/* Nested loops over [A, B] must visit (A, A), (A, B), (B, A), (B, B) in order. */
+static void test_nested_foreach_visits_all_node_pairs(void) {
+	struct lwc_linkedlist list;
+	struct lwc_linkedlist_node a = {0};
+	struct lwc_linkedlist_node b = {0};
+	struct lwc_linkedlist_node* outer;
+	struct lwc_linkedlist_node* inner;
+	struct lwc_linkedlist_node* pairs[4][2];
+	size_t count = 0;
+
+	lwc_linkedlist_init(&list);
+	lwc_linkedlist_add_last(&list, &a);
+	lwc_linkedlist_add_last(&list, &b);
+
+	LWC_FOREACH(lwc_linkedlist, &list, outer) {
+		LWC_FOREACH(lwc_linkedlist, &list, inner) {
+			assert(count < 4);
+			pairs[count][0] = outer;
+			pairs[count][1] = inner;
+			count++;
+		}
+	}
+
+	assert(count == 4);
+	assert(pairs[0][0] == &a && pairs[0][1] == &a);
+	assert(pairs[1][0] == &a && pairs[1][1] == &b);
+	assert(pairs[2][0] == &b && pairs[2][1] == &a);
+	assert(pairs[3][0] == &b && pairs[3][1] == &b);
 }
 
 /* Remove each current node in [A, B, C] until both endpoints are empty. */
@@ -669,7 +699,7 @@ static void test_foreach_removes_all_nodes(void) {
 	lwc_linkedlist_add_last(&list, &b);
 	lwc_linkedlist_add_last(&list, &c);
 
-	lwc_foreach(lwc_linkedlist, &list, node) {
+	LWC_FOREACH(lwc_linkedlist, &list, node) {
 		lwc_linkedlist_remove(&list, node);
 		visits++;
 	}
@@ -713,6 +743,7 @@ int main(void) {
 	test_foreach_skips_empty_list();
 	test_foreach_evaluates_list_once();
 	test_foreach_visits_nodes_in_order();
+	test_nested_foreach_visits_all_node_pairs();
 	test_foreach_removes_all_nodes();
 
 	return 0;

@@ -23,7 +23,7 @@ static void example_add_last(void) {
 	item_list_add_last(&list, &three);
 
 	printf("add_last:");
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		printf(" %d", item->value);
 	}
 
@@ -43,7 +43,7 @@ static void example_add_first(void) {
 	item_list_add_first(&list, &three);
 
 	printf("add_first:");
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		printf(" %d", item->value);
 	}
 
@@ -63,7 +63,7 @@ static void example_insert(void) {
 	item_list_insert_after(&list, &two, &three);
 
 	printf("After inserting before and after 2:");
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		printf(" %d", item->value);
 	}
 
@@ -123,7 +123,7 @@ static void example_traversal(void) {
 	}
 
 	printf("\nForeach:");
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		printf(" %d", item->value);
 	}
 
@@ -151,7 +151,7 @@ static void example_remove_during_iteration(void) {
 	}
 
 	printf("After removing 2 during iteration:");
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		printf(" %d", item->value);
 	}
 

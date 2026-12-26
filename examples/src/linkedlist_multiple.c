@@ -38,12 +38,12 @@ static void example_multiple_lists(void) {
 	reverse_list_add_first(&lists.reverse, &three);
 
 	printf("Forward list:");
-	lwc_foreach(forward_list, &lists.forward, item) {
+	LWC_FOREACH(forward_list, &lists.forward, item) {
 		printf(" %d", item->value);
 	}
 
 	printf("\nReverse list:");
-	lwc_foreach(reverse_list, &lists.reverse, item) {
+	LWC_FOREACH(reverse_list, &lists.reverse, item) {
 		printf(" %d", item->value);
 	}
 

@@ -39,7 +39,7 @@ int main(void) {
 	task_list_add_last(&tasks, &first);
 	task_list_add_last(&tasks, &second);
 
-	lwc_foreach(task_list, &tasks, task) {
+	LWC_FOREACH(task_list, &tasks, task) {
 		printf("%d\n", task->id);
 		task_list_remove(&tasks, task);
 	}
@@ -64,7 +64,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **소유권** — 호출자가 항목의 메모리를 관리합니다. 항목이 연결된 동안에는 주소를 바꾸지 말고, 메모리를 해제하기 전에 모든 리스트에서 제거하세요.
 - **소속** — 노드 하나는 한 번에 한 리스트에만 속할 수 있습니다. 같은 항목을 [여러 리스트에 동시에 연결](examples/src/linkedlist_multiple.c)하려면 리스트마다 별도의 노드 멤버를 사용하세요.
 - **삽입과 삭제** — `insert_before`와 `insert_after`의 기준 항목, `remove`로 삭제할 항목은 해당 리스트에 속해 있어야 합니다.
-- **순회 중 삭제** — [`lwc_foreach`](include/lwc/foreach.h)는 다음 노드를 미리 저장하므로 현재 항목을 제거할 수 있습니다. 저장된 다음 노드는 순회가 이어질 때까지 연결된 상태로 유지해야 합니다.
+- **순회 중 삭제** — [`LWC_FOREACH`](include/lwc/foreach.h)는 다음 노드를 미리 저장하므로 현재 항목을 제거할 수 있습니다. 저장된 다음 노드는 순회가 이어질 때까지 연결된 상태로 유지해야 합니다.
 - **비우기** — `clear`는 리스트의 양 끝과 개수만 초기화하고 모든 반복자를 무효화합니다. 기존 노드는 다시 삽입할 수 있지만, 남아 있는 링크를 따라가거나 비운 리스트에서 다시 삭제하면 안 됩니다.
 
 ### 시간 복잡도
@@ -136,7 +136,7 @@ int main(void) {
 	task_list_add_last(&tasks, &first);
 	task_list_add_last(&tasks, &second);
 
-	lwc_foreach(task_list, &tasks, task) {
+	LWC_FOREACH(task_list, &tasks, task) {
 		printf("%d\n", task->id);
 		task_list_remove(&tasks, task);
 	}
@@ -161,7 +161,7 @@ The [basic examples](examples/src/linkedlist.c) cover positional insertion, reve
 - **Ownership** — The caller owns the items. Keep their addresses stable while linked and remove them from all lists before freeing them.
 - **Membership** — A node can belong to only one list at a time. To link the [same item into multiple lists](examples/src/linkedlist_multiple.c), use a separate node member for each list.
 - **Insertion and removal** — The position passed to `insert_before` or `insert_after` and the item passed to `remove` must belong to the target list.
-- **Removal during traversal** — [`lwc_foreach`](include/lwc/foreach.h) saves the next node before visiting the current item. You can remove the current item as long as the saved successor stays linked and alive until traversal resumes.
+- **Removal during traversal** — [`LWC_FOREACH`](include/lwc/foreach.h) saves the next node before visiting the current item. You can remove the current item as long as the saved successor stays linked and alive until traversal resumes.
 - **Clearing** — `clear` resets the endpoints and count and invalidates all iterators. You can reinsert the nodes, but do not follow their old links or remove them from the cleared list.
 
 ### Time complexity

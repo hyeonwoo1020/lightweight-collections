@@ -484,7 +484,7 @@ static void test_foreach_break_keeps_current_item(void) {
 	item_list_add_last(&list, &b);
 	item_list_add_last(&list, &c);
 
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		visits++;
 		if(item == &b)
 			break;
@@ -508,7 +508,7 @@ static void test_foreach_continue_advances_to_next_item(void) {
 	item_list_add_last(&list, &b);
 	item_list_add_last(&list, &c);
 
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		if(item == &b)
 			continue;
 
@@ -533,7 +533,7 @@ static void test_foreach_continue_after_removal(void) {
 	item_list_add_last(&list, &b);
 	item_list_add_last(&list, &c);
 
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		if(item == &b) {
 			item_list_remove(&list, item);
 			continue;
@@ -559,7 +559,7 @@ static void test_foreach_break_after_removal(void) {
 	item_list_add_last(&list, &a);
 	item_list_add_last(&list, &b);
 
-	lwc_foreach(item_list, &list, item) {
+	LWC_FOREACH(item_list, &list, item) {
 		item_list_remove(&list, item);
 		break;
 	}
@@ -568,6 +568,32 @@ static void test_foreach_break_after_removal(void) {
 	assert(item_list_get_count(&list) == 1);
 	assert(item_list_get_first(&list) == &b);
 	assert(item_list_get_last(&list) == &b);
+}
+
+/* Breaking the inner loop at A must still let the outer loop visit both A and B. */
+static void test_nested_foreach_break_only_stops_inner_loop(void) {
+	item_list list;
+	struct item a = {0};
+	struct item b = {0};
+	struct item* outer;
+	struct item* inner;
+	int visits = 0;
+
+	item_list_init(&list);
+	item_list_add_last(&list, &a);
+	item_list_add_last(&list, &b);
+
+	LWC_FOREACH(item_list, &list, outer) {
+		LWC_FOREACH(item_list, &list, inner) {
+			break;
+		}
+
+		assert(inner == &a);
+		visits++;
+	}
+
+	assert(visits == 2);
+	assert(outer == NULL);
 }
 
 /* Removing A from [A, B] must leave the second list [B, A] intact. */
@@ -632,6 +658,7 @@ int main(void) {
 	test_foreach_continue_advances_to_next_item();
 	test_foreach_continue_after_removal();
 	test_foreach_break_after_removal();
+	test_nested_foreach_break_only_stops_inner_loop();
 	test_repeated_includes_use_independent_node_members();
 
 	test_from_node_preserves_null();
