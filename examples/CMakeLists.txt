@@ -9,3 +9,7 @@ lwc_enable_warnings(linkedlist_multiple_example)
 add_executable(hashtable_example src/hashtable.c)
 target_link_libraries(hashtable_example PRIVATE lwc)
 lwc_enable_warnings(hashtable_example)
+
+add_executable(rbtree_example src/rbtree.c)
+target_link_libraries(rbtree_example PRIVATE lwc)
+lwc_enable_warnings(rbtree_example)

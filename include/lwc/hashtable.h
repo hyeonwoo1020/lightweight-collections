@@ -122,7 +122,7 @@ struct lwc_hashtable_node* lwc_hashtable_iter_next(struct lwc_hashtable_iter* it
  * @param table_type Name of the table type and prefix for its functions.
  * @param item_type Complete type of the items in the table.
  * @param node_member Name of the embedded struct lwc_hashtable_node.
- * @param key Built-in key definition or LWC_KEY_CUSTOM matching the key member.
+ * @param key Built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM matching the key member.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per table type.
  * @code{.c}
  * #include <lwc/hashtable.h>

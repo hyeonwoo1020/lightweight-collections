@@ -4,7 +4,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -17,6 +17,7 @@
 |---|---|---|
 | [Intrusive doubly linked list](#linked-list) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [Basic operations](examples/src/linkedlist.c) · [Multiple lists](examples/src/linkedlist_multiple.c) |
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
+| [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 
 ### Quick start
 
@@ -80,11 +81,12 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 |---|---|
 | `LWC_LINKEDLIST` | List type, item type, node member |
 | `LWC_HASHTABLE` | Table type, item type, node member, key definition |
+| `LWC_RBTREE` | Tree type, item type, node member, key definition |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_linkedlist_*` and `lwc_hashtable_*` operate directly on node pointers.
+- **Base API** — `lwc_linkedlist_*`, `lwc_hashtable_*` and `lwc_rbtree_*` operate directly on node pointers.
 
 ### Node lifetime
 
@@ -150,7 +152,7 @@ struct item {
 
 #### Built-in keys
 
-- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashtable.h>`
+- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashtable.h>` and `<lwc/rbtree.h>`
 - **Argument** — Name of the key member
 
 | Member type | Key macro |
@@ -170,17 +172,29 @@ struct item {
 
 #### Custom keys
 
-- **Declaration** — `LWC_KEY_CUSTOM(type, member, hash_fn, equal_fn)`
-- **Hash function** — Takes one key by value and returns `size_t`.
-- **Equality function** — Takes two keys by value and returns `bool`.
-- **Declaration order** — Declare both functions before including `<lwc/template.h>`.
-- **[12-byte key example](examples/src/hashtable.c)** — Wrap `unsigned char bytes[12]` in `struct binary_key` to pass it by value. Hash and compare all 12 bytes, including embedded zeros.
+| Key definition | Collections | Equality test |
+|---|---|---|
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash table and red-black tree | `compare_fn(a, b) == 0` |
+| `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | Hash table | `equal_fn(a, b)` returns `true` |
+| `LWC_KEY_ORDERED(type, member, compare_fn)` | Red-black tree | `compare_fn(a, b) == 0` |
+
+Declare the functions before including `<lwc/template.h>`. All take keys by value.
+`compare_fn` returns a negative, zero or positive `int` when the first key precedes, equals or follows the second.
+`equal_fn` returns `bool`. `hash_fn` takes one key and returns a `size_t`. Equal keys must have the same hash.
+
+The [shared key test](test/unit/src/tmpl/custom_key.c) uses one key definition and a separate node for each collection.
 
 ```c
-#define LWC_TEMPLATE LWC_HASHTABLE(binary_table, struct binary_item, node, \
-	LWC_KEY_CUSTOM(struct binary_key, key, hash_binary_key, equal_binary_key))
+#define BINARY_KEY LWC_KEY_CUSTOM(struct binary_key, key, compare_key, hash_key)
+
+#define LWC_TEMPLATE LWC_HASHTABLE(item_table, struct item, hash_node, BINARY_KEY)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, tree_node, BINARY_KEY)
 #include <lwc/template.h>
 ```
+
+**Migration** — If you passed `hash_fn` and `equal_fn` to `LWC_KEY_CUSTOM`, change only the macro name to `LWC_KEY_HASHED`, as in the [12-byte key example](examples/src/hashtable.c). For direct calls to the removed helpers `lwc_equal_str(a, b)` and `LWC_KEY_EQUAL_INTEGER(a, b)`, use `strcmp(a, b) == 0` and `a == b` respectively.
 
 #### Base API
 
@@ -201,6 +215,44 @@ struct item {
 - **Notation** — `n` items and `b` buckets
 - **Key operations** — O(1) hashing and comparison
 - **Average lookup and insertion** — Well-distributed hashes and a bounded load factor
+
+### Red-black tree
+
+```c
+#include <lwc/rbtree.h>
+
+struct item {
+    unsigned int key;
+    struct lwc_rbtree_node node;
+};
+
+#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#include <lwc/template.h>
+```
+
+- **Storage** — Initialize an empty tree with `item_tree_init(&tree)`. The tree stores a root pointer and a count. Each embedded node stores its parent, children and color.
+- **Keys** — All [built-in keys](#built-in-keys) work with trees. Remove an item before changing its key, then reinsert it.
+- **Custom order** — Use `LWC_KEY_ORDERED(type, member, compare_fn)` for a tree alone or [`LWC_KEY_CUSTOM`](#custom-keys) to share a key definition with a hash table.
+- **Search order** — The key comparator defines “less” and “greater”. In descending numeric order, `find_less` returns the nearest larger number.
+- **Traversal** — `LWC_FOREACH` visits items in key order. You may remove the current item. Other changes invalidate the iterator.
+
+| Call | Behavior |
+|---|---|
+| `item_tree_insert(&tree, &item)` | Returns `true` on insertion. Equal keys return `false` and leave the original item in place. |
+| `item_tree_remove(&tree, &item)` | Unlinks the specified item and rebalances the tree. |
+| `item_tree_find(&tree, key)` | Returns the matching item or `NULL`. |
+| `item_tree_find_less(&tree, key)` | Returns the last item with a key < `key`, or `NULL`. |
+| `item_tree_find_less_equal(&tree, key)` | Returns the last item with a key ≤ `key`, or `NULL`. |
+| `item_tree_find_greater_equal(&tree, key)` | Returns the first item with a key ≥ `key`, or `NULL`. |
+| `item_tree_find_greater(&tree, key)` | Returns the first item with a key > `key`, or `NULL`. |
+| `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | Return the first or last item, or `NULL` if empty. |
+| `item_tree_get_prev(&item)`, `item_tree_get_next(&item)` | Return the previous or next item, or `NULL` at the boundary. |
+
+**[Range example](examples/src/rbtree.c)** — Insert `30, 10, 40, 20`. To visit keys in `[15, 30]`, start at `find_greater_equal(15)` and follow `get_next` until reaching `find_greater(30)`. This visits `20` and `30` and stops before `40`.
+
+**Base API** — Start with `parent = NULL` and `link = &tree.root`. While `*link` is non-NULL, set `parent = *link`, compare keys, reject duplicates and choose `&parent->left` or `&parent->right` as the next link. At the empty link, call `lwc_rbtree_insert(&tree, parent, link, node)`.
+
+**Worst-case time** — With constant-time comparisons, insertion, removal, lookup, bounds and individual navigation steps take O(log n). Visiting k consecutive items starting at a bound takes O(log n + k). A full traversal takes O(n). Initialization, clearing, counting and checking for emptiness take O(1).
 
 ### Build and test
 
@@ -223,12 +275,12 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add the [randomized linked list test](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized linked list and red-black tree tests](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -241,6 +293,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 |---|---|---|
 | [침투형 이중 연결 리스트](#연결-리스트) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [기본 연산](examples/src/linkedlist.c) · [여러 리스트에 동시 연결](examples/src/linkedlist_multiple.c) |
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
+| [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 
 ### 빠른 시작
 
@@ -304,11 +357,12 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 |---|---|
 | `LWC_LINKEDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
 | `LWC_HASHTABLE` | 테이블 타입, 항목 타입, 노드 멤버, 키 정의 |
+| `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_linkedlist_*`와 `lwc_hashtable_*` 함수로 노드 포인터 직접 처리
+- **기본 API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*` 함수로 노드 포인터 직접 처리
 
 ### 노드 수명
 
@@ -374,7 +428,7 @@ struct item {
 
 #### 기본 키
 
-- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashtable.h>`에 포함)
+- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashtable.h>`와 `<lwc/rbtree.h>`에 포함)
 - **인자** — 키로 사용할 멤버 이름
 
 | 멤버 타입 | 키 매크로 |
@@ -394,17 +448,29 @@ struct item {
 
 #### 사용자 정의 키
 
-- **선언** — `LWC_KEY_CUSTOM(type, member, hash_fn, equal_fn)`
-- **해시 함수** — 키 하나를 값으로 받아 `size_t`를 반환합니다.
-- **비교 함수** — 키 두 개를 값으로 받아 두 키가 같은지 `bool`로 반환합니다.
-- **선언 순서** — `<lwc/template.h>`를 포함하기 전에 두 함수를 선언합니다.
-- **[12바이트 키 예제](examples/src/hashtable.c)** — `unsigned char bytes[12]`를 `struct binary_key`로 감싸 값으로 전달합니다. 중간의 0을 포함한 12바이트 전체를 해시하고 비교합니다.
+| 키 정의 | 지원 자료구조 | 같은 키로 판단하는 조건 |
+|---|---|---|
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 테이블과 레드 블랙 트리 | `compare_fn(a, b) == 0` |
+| `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | 해시 테이블 | `equal_fn(a, b)`가 `true` 반환 |
+| `LWC_KEY_ORDERED(type, member, compare_fn)` | 레드 블랙 트리 | `compare_fn(a, b) == 0` |
+
+각 함수는 키를 값으로 받으며 `<lwc/template.h>`를 포함하기 전에 선언합니다.
+`compare_fn`은 첫 번째 키가 두 번째 키보다 앞서면 음수, 같으면 0, 뒤따르면 양수인 `int`를 반환합니다.
+`equal_fn`은 두 키가 같은지 `bool`로 반환합니다. `hash_fn`은 키 하나를 받아 `size_t`를 반환합니다. 같은 키는 같은 해시값을 가져야 합니다.
+
+[키 공유 테스트](test/unit/src/tmpl/custom_key.c)에서는 키를 한 번 정의하고 자료구조마다 별도의 노드를 사용합니다.
 
 ```c
-#define LWC_TEMPLATE LWC_HASHTABLE(binary_table, struct binary_item, node, \
-	LWC_KEY_CUSTOM(struct binary_key, key, hash_binary_key, equal_binary_key))
+#define BINARY_KEY LWC_KEY_CUSTOM(struct binary_key, key, compare_key, hash_key)
+
+#define LWC_TEMPLATE LWC_HASHTABLE(item_table, struct item, hash_node, BINARY_KEY)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, tree_node, BINARY_KEY)
 #include <lwc/template.h>
 ```
+
+**기존 코드 변경** — `LWC_KEY_CUSTOM`에 `hash_fn`과 `equal_fn`을 전달했다면 [12바이트 키 예제](examples/src/hashtable.c)처럼 매크로 이름만 `LWC_KEY_HASHED`로 바꾸면 됩니다. 삭제된 보조 함수 `lwc_equal_str(a, b)`와 매크로 `LWC_KEY_EQUAL_INTEGER(a, b)`를 직접 호출했다면 각각 `strcmp(a, b) == 0`과 `a == b`를 사용합니다.
 
 #### 기본 API
 
@@ -425,6 +491,44 @@ struct item {
 - **기호** — `n`은 항목 수, `b`는 버킷 수
 - **키 연산 비용** — 해시 계산과 비교는 각각 O(1)로 가정합니다.
 - **평균 시간의 전제** — 해시값이 고르게 분포하고 버킷당 평균 항목 수가 일정한 경우
+
+### 레드 블랙 트리
+
+```c
+#include <lwc/rbtree.h>
+
+struct item {
+    unsigned int key;
+    struct lwc_rbtree_node node;
+};
+
+#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#include <lwc/template.h>
+```
+
+- **저장 방식** — `item_tree_init(&tree)`로 빈 트리를 초기화합니다. 트리는 루트 포인터와 항목 수를 저장하고, 각 내장 노드는 부모·자식 포인터와 색상을 저장합니다.
+- **키** — 모든 [기본 키](#기본-키)를 지원합니다. 키를 변경하려면 항목을 먼저 제거하고 변경 후 다시 삽입합니다.
+- **사용자 정의 순서** — 트리만 사용하면 `LWC_KEY_ORDERED(type, member, compare_fn)`을, 해시 테이블과 키 정의를 공유하면 [`LWC_KEY_CUSTOM`](#사용자-정의-키)을 사용합니다.
+- **검색 순서** — 키의 대소 관계는 비교 함수가 정합니다. 숫자를 내림차순으로 정렬하면 `find_less`는 검색 키보다 큰 수 중 가장 작은 수를 가진 항목을 반환합니다.
+- **순회** — `LWC_FOREACH`는 키 순서대로 항목을 방문합니다. 현재 항목은 삭제할 수 있습니다. 그 외의 트리 변경은 반복자를 무효화합니다.
+
+| 호출 | 동작 |
+|---|---|
+| `item_tree_insert(&tree, &item)` | 삽입 성공 시 `true` 반환. 키가 중복되면 기존 항목을 유지하고 `false` 반환 |
+| `item_tree_remove(&tree, &item)` | 지정한 항목의 연결을 해제하고 트리 균형 조정 |
+| `item_tree_find(&tree, key)` | 키가 일치하는 항목 또는 `NULL` 반환 |
+| `item_tree_find_less(&tree, key)` | 키가 `key`보다 작은 마지막 항목 또는 `NULL` 반환 |
+| `item_tree_find_less_equal(&tree, key)` | 키가 `key` 이하인 마지막 항목 또는 `NULL` 반환 |
+| `item_tree_find_greater_equal(&tree, key)` | 키가 `key` 이상인 첫 항목 또는 `NULL` 반환 |
+| `item_tree_find_greater(&tree, key)` | 키가 `key`보다 큰 첫 항목 또는 `NULL` 반환 |
+| `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | 첫 항목 또는 마지막 항목 반환. 빈 트리이면 `NULL` 반환 |
+| `item_tree_get_prev(&item)`, `item_tree_get_next(&item)` | 이전 또는 다음 항목 반환. 해당 항목이 없으면 `NULL` 반환 |
+
+**[범위 검색 예제](examples/src/rbtree.c)** — `30, 10, 40, 20`을 삽입합니다. `[15, 30]` 범위를 조회하려면 `find_greater_equal(15)`부터 `get_next`로 이동하면서 `find_greater(30)` 직전까지 방문합니다. 결과는 `20`, `30`이고 `40`에서 멈춥니다.
+
+**기본 API** — `parent = NULL`, `link = &tree.root`로 시작합니다. `*link`가 `NULL`이 아닌 동안 `parent = *link`로 갱신하고 키를 비교합니다. 중복 키는 거부하고, 비교 결과에 따라 `&parent->left` 또는 `&parent->right`로 이동합니다. 빈 위치에서 `lwc_rbtree_insert(&tree, parent, link, node)`를 호출합니다.
+
+**최악 시간 복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 검색, 경계 조회, 개별 항목 이동은 O(log n)입니다. 경계를 찾아 연속된 항목 k개를 방문하는 데 O(log n + k), 전체 순회에 O(n)이 걸립니다. 초기화, 비우기, 항목 수 조회, 빈 트리 확인은 O(1)입니다.
 
 ### 빌드 및 테스트
 
@@ -447,5 +551,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트와 레드 블랙 트리 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

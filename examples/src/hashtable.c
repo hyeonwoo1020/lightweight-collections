@@ -63,7 +63,7 @@ static bool equal_binary_key(struct binary_key a, struct binary_key b) {
 }
 
 #define LWC_TEMPLATE LWC_HASHTABLE(binary_table, struct binary_item, node, \
-	LWC_KEY_CUSTOM(struct binary_key, key, hash_binary_key, equal_binary_key))
+	LWC_KEY_HASHED(struct binary_key, key, hash_binary_key, equal_binary_key))
 #include <lwc/template.h>
 
 static void example_binary_key(void) {

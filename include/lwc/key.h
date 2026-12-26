@@ -1,9 +1,10 @@
 /**
  * @file
- * @brief Built-in and custom key definitions for typed hash tables.
+ * @brief Built-in and custom key definitions for typed hash tables and trees.
  *
- * @note Each key definition groups the key type, member, hash operation and
- *       equality operation into one argument for LWC_HASHTABLE.
+ * @note Built-in keys and LWC_KEY_CUSTOM support both LWC_HASHTABLE and
+ *       LWC_RBTREE. Use LWC_KEY_HASHED for a hash table alone or
+ *       LWC_KEY_ORDERED for a tree alone.
  *       The member must have the specified type. Fixed-width definitions
  *       are available when <stdint.h> provides the corresponding type.
  */
@@ -15,8 +16,26 @@
 #include <stdint.h>
 #include <string.h>
 
+/* A table tests the match function's result against the supplied value
+ * (zero for a comparator, true for a predicate). A tree uses the last field.
+ * A missing operation is 0 so calling it fails at compile time. */
+
 /**
- * @brief Defines a key with custom hash and equality operations.
+ * @brief Defines a key for both hash tables and ordered trees.
+ * @param type Key type passed by value.
+ * @param member Name of the item member of this type.
+ * @param compare_fn Function taking two keys and returning a negative int,
+ *        zero or a positive int when the first precedes, equals or follows the second.
+ * @param hash_fn Function that takes one key and returns a size_t hash.
+ * @pre Declare both functions before including lwc/template.h. The ordering
+ *      must remain consistent and keys that compare equal must hash alike.
+ * @note Both collections treat a comparison result of zero as equality.
+ */
+#define LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn) \
+	(type, member, hash_fn, compare_fn, 0, compare_fn)
+
+/**
+ * @brief Defines a hash table key with a custom equality predicate.
  * @param type Key type passed by value.
  * @param member Name of the item member of this type.
  * @param hash_fn Function that takes one key and returns a size_t hash.
@@ -25,54 +44,69 @@
  *      Equal keys must have the same hash.
  * @note Wrap array keys in a struct so they can be passed by value.
  */
-#define LWC_KEY_CUSTOM(type, member, hash_fn, equal_fn) (type, member, hash_fn, equal_fn)
+#define LWC_KEY_HASHED(type, member, hash_fn, equal_fn) \
+	(type, member, hash_fn, equal_fn, true, 0)
+
+/**
+ * @brief Defines a tree key with a custom ordering.
+ * @param type Key type passed by value.
+ * @param member Name of the item member of this type.
+ * @param compare_fn Function taking two keys and returning a negative int,
+ *        zero or a positive int when the first precedes, equals or follows the second.
+ * @pre Declare the function before including lwc/template.h. It must define
+ *      a consistent ordering while the items are linked.
+ * @note Keys that compare equal are duplicates.
+ */
+#define LWC_KEY_ORDERED(type, member, compare_fn) LWC_KEY_CUSTOM(type, member, compare_fn, 0)
 
 /* Only the hash is converted to size_t. Compare the full keys on collision. */
 #define LWC_KEY_HASH_INTEGER(key) ((size_t)(key))
-#define LWC_KEY_EQUAL_INTEGER(a, b) ((a) == (b))
+#define LWC_KEY_COMPARE_INTEGER(a, b) ((a) == (b) ? 0 : ((a) < (b) ? -1 : 1))
+#define LWC_KEY_INTEGER(type, member) \
+	LWC_KEY_CUSTOM(type, member, LWC_KEY_COMPARE_INTEGER, LWC_KEY_HASH_INTEGER)
 
 /**
  * @brief Defines an int key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT(member) LWC_KEY_CUSTOM(int, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_INT(member) LWC_KEY_INTEGER(int, member)
 
 /**
  * @brief Defines an unsigned int key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT(member) LWC_KEY_CUSTOM(unsigned int, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_UINT(member) LWC_KEY_INTEGER(unsigned int, member)
 
 /**
  * @brief Defines a short key.
  * @param member Key member name.
  */
-#define LWC_KEY_SHORT(member) LWC_KEY_CUSTOM(short, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_SHORT(member) LWC_KEY_INTEGER(short, member)
 
 /**
  * @brief Defines an unsigned short key.
  * @param member Key member name.
  */
-#define LWC_KEY_USHORT(member) LWC_KEY_CUSTOM(unsigned short, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_USHORT(member) LWC_KEY_INTEGER(unsigned short, member)
 
 /**
  * @brief Defines a plain char key.
  * @param member Key member name.
  */
-#define LWC_KEY_CHAR(member) LWC_KEY_CUSTOM(char, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_CHAR(member) LWC_KEY_INTEGER(char, member)
 
 /**
  * @brief Defines an unsigned char key.
  * @param member Key member name.
  */
-#define LWC_KEY_UCHAR(member) LWC_KEY_CUSTOM(unsigned char, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_UCHAR(member) LWC_KEY_INTEGER(unsigned char, member)
 
 #ifdef INT8_MAX
 /**
  * @brief Defines an int8_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT8(member) LWC_KEY_CUSTOM(int8_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_INT8(member) LWC_KEY_INTEGER(int8_t, member)
 #endif
 
 #ifdef UINT8_MAX
@@ -80,7 +114,7 @@
  * @brief Defines a uint8_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT8(member) LWC_KEY_CUSTOM(uint8_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_UINT8(member) LWC_KEY_INTEGER(uint8_t, member)
 #endif
 
 #ifdef INT16_MAX
@@ -88,7 +122,7 @@
  * @brief Defines an int16_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT16(member) LWC_KEY_CUSTOM(int16_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_INT16(member) LWC_KEY_INTEGER(int16_t, member)
 #endif
 
 #ifdef UINT16_MAX
@@ -96,7 +130,7 @@
  * @brief Defines a uint16_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT16(member) LWC_KEY_CUSTOM(uint16_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_UINT16(member) LWC_KEY_INTEGER(uint16_t, member)
 #endif
 
 #ifdef INT32_MAX
@@ -104,7 +138,7 @@
  * @brief Defines an int32_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT32(member) LWC_KEY_CUSTOM(int32_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_INT32(member) LWC_KEY_INTEGER(int32_t, member)
 #endif
 
 #ifdef UINT32_MAX
@@ -112,7 +146,7 @@
  * @brief Defines a uint32_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT32(member) LWC_KEY_CUSTOM(uint32_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_UINT32(member) LWC_KEY_INTEGER(uint32_t, member)
 #endif
 
 #ifdef INT64_MAX
@@ -120,7 +154,7 @@
  * @brief Defines an int64_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT64(member) LWC_KEY_CUSTOM(int64_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_INT64(member) LWC_KEY_INTEGER(int64_t, member)
 #endif
 
 #ifdef UINT64_MAX
@@ -128,7 +162,7 @@
  * @brief Defines a uint64_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT64(member) LWC_KEY_CUSTOM(uint64_t, member, LWC_KEY_HASH_INTEGER, LWC_KEY_EQUAL_INTEGER)
+#define LWC_KEY_UINT64(member) LWC_KEY_INTEGER(uint64_t, member)
 #endif
 
 /**
@@ -148,21 +182,11 @@ static inline size_t lwc_hash_str(const char* key) {
 }
 
 /**
- * @brief Compares two strings by content.
- * @param[in] a First non-NULL, null-terminated string.
- * @param[in] b Second non-NULL, null-terminated string.
- * @return true if both strings contain the same bytes, false otherwise.
- */
-static inline bool lwc_equal_str(const char* a, const char* b) {
-	return strcmp(a, b) == 0;
-}
-
-/**
  * @brief Defines a case-sensitive string key.
  * @param member Name of a const char* member.
  * @pre The string must be non-NULL and null-terminated. Keep it alive and
- *      unchanged while the item is in the table.
+ *      unchanged while the item is linked.
  */
-#define LWC_KEY_STR(member) LWC_KEY_CUSTOM(const char*, member, lwc_hash_str, lwc_equal_str)
+#define LWC_KEY_STR(member) LWC_KEY_CUSTOM(const char*, member, strcmp, lwc_hash_str)
 
 #endif /* LWC_KEY_H */

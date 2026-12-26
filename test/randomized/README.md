@@ -1,13 +1,18 @@
-## Randomized linked list test
+## Randomized tests
 
-This optional test compares the list with an array after each of 10,000
-operations. The fixed seed reproduces the sequence with the same C library.
+Each optional test runs 10,000 operations. The fixed seed reproduces the
+sequence with the same C library.
+
+- The linked list test compares node links and order with an array.
+- The red-black tree test checks parent links, root color, red children
+  and black height after each insertion or removal. It compares traversal,
+  exact lookup and all four comparison searches with an array indexed by key.
 
 Use a separate build with coverage disabled to keep the unit test counts
 independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_rbtree_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

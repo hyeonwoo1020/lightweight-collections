@@ -50,7 +50,7 @@ if(LWC_ENABLE_SANITIZERS)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
 endif()
 
-add_library(lwc src/linkedlist.c src/hashtable.c)
+add_library(lwc src/linkedlist.c src/hashtable.c src/rbtree.c)
 target_include_directories(lwc PUBLIC include)
 lwc_enable_warnings(lwc)
 

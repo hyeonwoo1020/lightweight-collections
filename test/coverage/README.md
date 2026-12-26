@@ -11,9 +11,9 @@ gcovr --config test/coverage/gcovr.cfg
 ```
 
 Open `build/index.html` to view the coverage report. The optional
-[randomized test](../randomized/README.md) is disabled by default.
+[randomized tests](../randomized/README.md) are disabled by default.
 
-GCC records the generated functions in `include/lwc/tmpl/linkedlist.h` and
-`include/lwc/tmpl/hashtable.h`. The default report includes both headers.
+GCC records the generated functions in the headers under `include/lwc/tmpl/`.
+The default report includes these headers.
 Types generated from the same template share source lines, so check function
 and branch coverage alongside line coverage.

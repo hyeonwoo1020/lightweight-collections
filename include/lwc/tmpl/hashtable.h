@@ -8,15 +8,17 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-#define LWC_TMPL_KEY_TYPE(type, member, hash_fn, equal_fn) type
-#define LWC_TMPL_KEY_MEMBER(type, member, hash_fn, equal_fn) member
-#define LWC_TMPL_HASH_FN(type, member, hash_fn, equal_fn) hash_fn
-#define LWC_TMPL_EQUAL_FN(type, member, hash_fn, equal_fn) equal_fn
+#define LWC_TMPL_KEY_TYPE(type, member, hash_fn, match_fn, match_value, compare_fn) type
+#define LWC_TMPL_KEY_MEMBER(type, member, hash_fn, match_fn, match_value, compare_fn) member
+#define LWC_TMPL_HASH_FN(type, member, hash_fn, match_fn, match_value, compare_fn) hash_fn
+#define LWC_TMPL_MATCH_FN(type, member, hash_fn, match_fn, match_value, compare_fn) match_fn
+#define LWC_TMPL_MATCH_VALUE(type, member, hash_fn, match_fn, match_value, compare_fn) match_value
 
 #define LWC_KEY_TYPE LWC_TMPL_APPLY(LWC_TMPL_KEY_TYPE, LWC_OPTIONS)
 #define LWC_KEY_MEMBER LWC_TMPL_APPLY(LWC_TMPL_KEY_MEMBER, LWC_OPTIONS)
 #define LWC_HASH_FN LWC_TMPL_APPLY(LWC_TMPL_HASH_FN, LWC_OPTIONS)
-#define LWC_EQUAL_FN LWC_TMPL_APPLY(LWC_TMPL_EQUAL_FN, LWC_OPTIONS)
+#define LWC_MATCH_FN LWC_TMPL_APPLY(LWC_TMPL_MATCH_FN, LWC_OPTIONS)
+#define LWC_MATCH_VALUE LWC_TMPL_APPLY(LWC_TMPL_MATCH_VALUE, LWC_OPTIONS)
 
 typedef struct LWC_TYPE {
 	struct lwc_hashtable table;
@@ -54,7 +56,7 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_find_in_bucket)(struct lwc_hashtable_node
 
 	while(lwc_node != NULL) {
 		lwc_item = LWC_NAME(_from_node)(lwc_node);
-		if(LWC_EQUAL_FN(lwc_item->LWC_KEY_MEMBER, *lwc_key))
+		if(LWC_MATCH_FN(lwc_item->LWC_KEY_MEMBER, *lwc_key) == LWC_MATCH_VALUE)
 			return lwc_item;
 
 		lwc_node = lwc_node->next;
@@ -102,11 +104,13 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	return LWC_NAME(_from_node)(lwc_hashtable_iter_next(&lwc_iter->iter));
 }
 
-#undef LWC_EQUAL_FN
+#undef LWC_MATCH_VALUE
+#undef LWC_MATCH_FN
 #undef LWC_HASH_FN
 #undef LWC_KEY_MEMBER
 #undef LWC_KEY_TYPE
-#undef LWC_TMPL_EQUAL_FN
+#undef LWC_TMPL_MATCH_VALUE
+#undef LWC_TMPL_MATCH_FN
 #undef LWC_TMPL_HASH_FN
 #undef LWC_TMPL_KEY_MEMBER
 #undef LWC_TMPL_KEY_TYPE

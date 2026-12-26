@@ -3,14 +3,15 @@
  * @brief Generates the typed collection selected by LWC_TEMPLATE.
  *
  * @pre Include the collection's public header and define the item type first.
- * @note At file scope, define LWC_TEMPLATE as LWC_LINKEDLIST(...) or
- *       LWC_HASHTABLE(...) and include this header once per collection type.
+ * @note At file scope, define LWC_TEMPLATE as LWC_LINKEDLIST(...),
+ *       LWC_HASHTABLE(...) or LWC_RBTREE(...) and include this header once
+ *       per collection type.
  *       Each inclusion undefines LWC_TEMPLATE and the temporary helpers.
  */
 
 /* Intentionally unguarded so each inclusion can generate a different type. */
 #ifndef LWC_TEMPLATE
-#error "Define LWC_TEMPLATE as LWC_LINKEDLIST(...) or LWC_HASHTABLE(...) before including <lwc/template.h>"
+#error "Define LWC_TEMPLATE as LWC_LINKEDLIST(...), LWC_HASHTABLE(...) or LWC_RBTREE(...) before including <lwc/template.h>"
 #else
 
 /* Expand the collection definition before selecting one of its fields. */

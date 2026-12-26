@@ -35,11 +35,11 @@ static bool equal_name(const char* a, const char* b) {
 }
 
 #define LWC_TEMPLATE LWC_HASHTABLE(id_table, struct item, id_node, \
-	LWC_KEY_CUSTOM(unsigned int, id, hash_id, equal_id))
+	LWC_KEY_HASHED(unsigned int, id, hash_id, equal_id))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_HASHTABLE(name_table, struct item, name_node, \
-	LWC_KEY_CUSTOM(const char*, name, hash_name, equal_name))
+	LWC_KEY_HASHED(const char*, name, hash_name, equal_name))
 #include <lwc/template.h>
 
 #ifdef LWC_TEMPLATE
