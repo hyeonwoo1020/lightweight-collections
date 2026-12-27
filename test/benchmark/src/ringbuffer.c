@@ -11,50 +11,50 @@
 #include <lwc/template.h>
 
 static int_buffer buffer;
-static int* slots[ITEM_COUNT];
-static int values[ITEM_COUNT];
-static int replacements[ITEM_COUNT];
-static int* evicted[ITEM_COUNT];
-static int* popped[ITEM_COUNT];
+static int* slots[MAX_ITEM_COUNT];
+static int values[MAX_ITEM_COUNT];
+static int replacements[MAX_ITEM_COUNT];
+static int* evicted[MAX_ITEM_COUNT];
+static int* popped[MAX_ITEM_COUNT];
 
 /* Fill the buffer before measuring pushes that evict old entries. */
-static void push(void) {
+static void push(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		int_buffer_push(&buffer, &values[i]);
 	}
 }
 
 /* Overwrite each slot once, wrapping the head back to its original position. */
-static void overwrite(void) {
+static void overwrite(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		evicted[i] = int_buffer_push(&buffer, &replacements[i]);
 	}
 }
 
 /* Drain the replacement entries in FIFO order. */
-static void pop(void) {
+static void pop(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		popped[i] = int_buffer_pop(&buffer);
 	}
 }
 
-static void check_fifo(void) {
+static void check_fifo(size_t item_count) {
 	size_t i;
 
 	assert(int_buffer_is_empty(&buffer));
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		assert(evicted[i] == &values[i]);
 		assert(popped[i] == &replacements[i]);
 	}
 }
 
-int main(void) {
+void benchmark_suite(size_t item_count) {
 	struct benchmark steps[] = {
 		{ .name = "ringbuffer.push", .run = push },
 		{ .name = "ringbuffer.push_full", .run = overwrite },
@@ -62,9 +62,8 @@ int main(void) {
 	};
 	bool initialized;
 
-	initialized = int_buffer_init(&buffer, slots, ITEM_COUNT);
+	initialized = int_buffer_init(&buffer, slots, item_count);
 	assert(initialized);
 
-	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]));
-	return 0;
+	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]), item_count, "default");
 }

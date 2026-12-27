@@ -16,55 +16,54 @@ struct item {
 #include <lwc/template.h>
 
 static item_heap heap;
-static struct lwc_heap_node* nodes[ITEM_COUNT];
-static struct item items[ITEM_COUNT];
-static struct item* popped[ITEM_COUNT];
+static struct lwc_heap_node* nodes[MAX_ITEM_COUNT];
+static struct item items[MAX_ITEM_COUNT];
+static struct item* popped[MAX_ITEM_COUNT];
 
 /* Fill the heap with distinct priorities in shuffled order. */
-static void insert_items(void) {
+static void insert_items(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		item_heap_insert(&heap, &items[i]);
 	}
 }
 
 /* Pop minima until the heap is empty again. */
-static void pop_items(void) {
+static void pop_items(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		popped[i] = item_heap_pop(&heap);
 	}
 }
 
-static void check_priorities(void) {
+static void check_priorities(size_t item_count) {
 	size_t i;
 
 	assert(item_heap_is_empty(&heap));
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		assert(popped[i] != NULL);
 		assert(popped[i]->priority == i);
 	}
 }
 
-int main(void) {
+void benchmark_suite(size_t item_count) {
 	struct benchmark steps[] = {
 		{ .name = "heap.insert", .run = insert_items },
 		{ .name = "heap.pop", .run = pop_items, .check = check_priorities }
 	};
-	unsigned int priorities[ITEM_COUNT];
+	static unsigned int priorities[MAX_ITEM_COUNT];
 	size_t i;
 	bool initialized;
 
-	benchmark_shuffle(priorities);
-	for(i = 0; i < ITEM_COUNT; i++) {
+	benchmark_shuffle(priorities, item_count);
+	for(i = 0; i < item_count; i++) {
 		items[i].priority = priorities[i];
 	}
 
-	initialized = item_heap_init(&heap, nodes, ITEM_COUNT);
+	initialized = item_heap_init(&heap, nodes, item_count);
 	assert(initialized);
 
-	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]));
-	return 0;
+	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]), item_count, "default");
 }

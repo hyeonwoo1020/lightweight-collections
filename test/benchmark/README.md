@@ -18,13 +18,21 @@ ctest --test-dir build/benchmark -C Release -R '^benchmark_hashtable$' -V
 
 ### Reading the results
 
-Each row reports the median time per operation in nanoseconds (`ns/op`).
-After one warm-up batch, each benchmark takes seven samples. Each sample
-repeats the workload 64 times with 4,096 items, giving 262,144 operations
-per row per sample. The runner times each step separately. For example,
-`hashtable.find_hit` measures lookups in an already populated table.
+Each row identifies the operation, item count (`n`) and scenario. After one
+warm-up batch, the runner takes seven samples and reports the median in
+nanoseconds per operation (`ns/op`). It times each step separately. For
+example, `hashtable.find_hit` measures lookups in an already populated table.
+
+| Items per batch | Batches per sample | Operations per sample |
+|---:|---:|---:|
+| 64 | 4,096 | 262,144 |
+| 1,024 | 256 | 262,144 |
+| 4,096 | 64 | 262,144 |
+| 65,536 | 4 | 262,144 |
 
 The timed loops include storing returned pointers for verification.
+Each batch incurs timer and function call overhead, which has the largest
+effect on short operations at 64 items. Treat these values as batch averages.
 Input generation, collection initialization and result checks run outside
 the timed loops. Checks remain active in Release builds. CTest runs the
 benchmarks serially and applies no performance thresholds.
@@ -38,12 +46,55 @@ build flags. Disable sanitizers and coverage when measuring performance.
 
 | Collection | Timed operations in batch order |
 |---|---|
-| Linked list and forward list | Append, traverse from head to tail, remove from the head. |
+| Linked list and forward list | Append, traverse from head to tail, remove from the head. Link the same array of nodes in address order (`sequential`) and in a fixed permutation (`shuffled`). |
 | N-ary tree | Append children to a single root, visit them in preorder, detach them in insertion order. |
-| Hash table, red-black tree and AVL tree | Insert shuffled even keys, look up each stored key, look up each adjacent odd key, remove known nodes. The hash table uses 2,049 buckets. |
+| Hash table, red-black tree and AVL tree | In the `default` scenario, insert shuffled even keys, look up each stored key, look up each adjacent odd key and remove known nodes. The hash table uses `n / 2 + 1` buckets. |
 | Binary heap | Insert shuffled priorities, pop in ascending order. |
 | Queue and stack | Push to capacity, then pop in FIFO or LIFO order. |
 | Ring buffer | Fill, overwrite every slot, then pop the replacements. |
 | Deque | Push at the front, pop at the back. |
 | Array list | Append, read shuffled indices, repeatedly swap-remove at index zero. |
-| Memory pool | Allocate all blocks, then free them in reverse order. |
+| Memory pool and C allocator | Allocate all blocks, then free them in reverse order. Each `malloc` requests `sizeof(int_pool_block)` bytes. Pool initialization is excluded. |
+
+### Hash table load and collisions
+
+Load is the number of items divided by the number of buckets. The additional
+scenarios use the integer key modulo the bucket count. All missing keys
+probe occupied buckets so that a miss traverses the entire chain.
+
+| Scenario | Buckets | Keys per occupied bucket |
+|---|---:|---:|
+| `load=0.5 uniform` | 2n | 1 |
+| `load=1 uniform` | n | 1 |
+| `load=2 uniform` | n / 2 | 2 |
+| `load=4 uniform` | n / 4 | 4 |
+| `load=1 clustered` | n | 8 |
+
+Compare the two load-one rows to isolate the effect of collisions. Both use
+the same permutation of integers from 0 to n − 1. The clustered case multiplies
+each key by eight, leaving seven out of every eight buckets empty.
+
+### Comparing compiler optimizations
+
+With Python 3 and GCC or Clang using a GNU-style driver, run
+
+```sh
+python3 test/benchmark/compare.py
+```
+
+The script builds the static library and benchmarks separately for `-O2`,
+`-O3` and `-Os`. It runs the tests in sequence and writes one row per
+operation, size and scenario to `build/benchmark-compare/results.csv`.
+The three timing columns use `ns/op`. Each build directory also contains
+its own `results.log`. Ordinary CTest runs do not require Python.
+
+On Linux, inspect the compiled library sections with GNU `size` after the
+comparison. These totals exclude code generated from templates in callers
+and the storage that callers supply for their collections.
+
+```sh
+for option in O2 O3 Os; do
+    echo "$option"
+    size -t "build/benchmark-compare/$option/liblwc.a"
+done
+```

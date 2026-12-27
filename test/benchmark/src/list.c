@@ -27,57 +27,65 @@ struct item {
 #include <lwc/template.h>
 
 static item_list list;
-static struct item items[ITEM_COUNT];
-static struct item* visited[ITEM_COUNT];
-static struct item* removed[ITEM_COUNT];
+static struct item items[MAX_ITEM_COUNT];
+static unsigned int order[MAX_ITEM_COUNT];
+static struct item* visited[MAX_ITEM_COUNT];
+static struct item* removed[MAX_ITEM_COUNT];
 
-/* Append nodes in array order to an empty list. */
-static void add_last(void) {
+/* Use the same index lookup for sequential and shuffled node addresses. */
+static void add_last(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
-		item_list_add_last(&list, &items[i]);
+	for(i = 0; i < item_count; i++) {
+		item_list_add_last(&list, &items[order[i]]);
 	}
 }
 
 /* Visit each node once from head to tail. */
-static void traverse(void) {
+static void traverse(size_t item_count) {
 	item_list_iter iter;
 	size_t i;
 
 	item_list_get_iter(&list, &iter);
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		visited[i] = item_list_iter_next(&iter);
 	}
 }
 
 /* Remove nodes from the head until the list is empty again. */
-static void remove_first(void) {
+static void remove_first(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		removed[i] = item_list_remove_first(&list);
 	}
 }
 
-static void check_order(void) {
+static void check_order(size_t item_count) {
 	size_t i;
 
 	assert(item_list_is_empty(&list));
-	for(i = 0; i < ITEM_COUNT; i++) {
-		assert(visited[i] == &items[i]);
-		assert(removed[i] == &items[i]);
+	for(i = 0; i < item_count; i++) {
+		assert(visited[i] == &items[order[i]]);
+		assert(removed[i] == &items[order[i]]);
 	}
 }
 
-int main(void) {
+void benchmark_suite(size_t item_count) {
 	struct benchmark steps[] = {
 		{ .name = BENCHMARK_NAME ".add_last", .run = add_last },
 		{ .name = BENCHMARK_NAME ".iter_next", .run = traverse },
 		{ .name = BENCHMARK_NAME ".remove_first", .run = remove_first, .check = check_order }
 	};
+	size_t i;
 
 	item_list_init(&list);
-	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]));
-	return 0;
+	for(i = 0; i < item_count; i++) {
+		order[i] = (unsigned int)i;
+	}
+
+	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]), item_count, "sequential");
+
+	benchmark_shuffle(order, item_count);
+	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]), item_count, "shuffled");
 }

@@ -33,97 +33,127 @@ struct item {
 #include <lwc/template.h>
 
 static item_index collection;
-static struct item items[ITEM_COUNT];
-static struct item* found[ITEM_COUNT];
+static struct item items[MAX_ITEM_COUNT];
+static struct item* found[MAX_ITEM_COUNT];
+static unsigned int miss_offset = 1;
 
-/* Insert each distinct even key once in shuffled order. */
-static void insert_items(void) {
+/* Insert each distinct key once in shuffled order. */
+static void insert_items(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		item_index_insert(&collection, &items[i]);
 	}
 }
 
-static void check_count(void) {
-	assert(item_index_get_count(&collection) == ITEM_COUNT);
+static void check_count(size_t item_count) {
+	assert(item_index_get_count(&collection) == item_count);
 }
 
 /* Search for every inserted key in the same order. */
-static void find_hits(void) {
+static void find_hits(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		found[i] = item_index_find(&collection, items[i].key);
 	}
 }
 
-static void check_hits(void) {
+static void check_hits(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		assert(found[i] == &items[i]);
 	}
 }
 
-/* Search for the absent odd key just above each stored key. */
-static void find_misses(void) {
+/* Probe a disjoint key range or the odd keys between stored even keys. */
+static void find_misses(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
-		found[i] = item_index_find(&collection, items[i].key + 1u);
+	for(i = 0; i < item_count; i++) {
+		found[i] = item_index_find(&collection, items[i].key + miss_offset);
 	}
 }
 
-static void check_misses(void) {
+static void check_misses(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		assert(found[i] == NULL);
 	}
 }
 
 /* Remove known nodes in insertion order without an extra search. */
-static void remove_items(void) {
+static void remove_items(size_t item_count) {
 	size_t i;
 
-	for(i = 0; i < ITEM_COUNT; i++) {
+	for(i = 0; i < item_count; i++) {
 		item_index_remove(&collection, &items[i]);
 	}
 }
 
-static void check_empty(void) {
+static void check_empty(size_t item_count) {
+	(void)item_count;
 	assert(item_index_is_empty(&collection));
 }
 
-int main(void) {
+static void run_lookup(size_t item_count, const char* scenario) {
 	struct benchmark steps[] = {
 		{ .name = BENCHMARK_NAME ".insert", .run = insert_items, .check = check_count },
 		{ .name = BENCHMARK_NAME ".find_hit", .run = find_hits, .check = check_hits },
 		{ .name = BENCHMARK_NAME ".find_miss", .run = find_misses, .check = check_misses },
 		{ .name = BENCHMARK_NAME ".remove", .run = remove_items, .check = check_empty }
 	};
-	unsigned int keys[ITEM_COUNT];
-	size_t i;
+
+	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]), item_count, scenario);
+}
+
 #ifdef BENCHMARK_HASHTABLE
-	/* An odd bucket count spreads the even keys across chains of about two items. */
-	enum { BUCKET_COUNT = ITEM_COUNT / 2 + 1 };
-	static index_node* buckets[BUCKET_COUNT];
+static void run_table(size_t item_count, size_t bucket_count, const char* scenario) {
+	static index_node* buckets[MAX_ITEM_COUNT * 2];
 	bool initialized;
+
+	initialized = item_index_init(&collection, buckets, bucket_count);
+	assert(initialized);
+	run_lookup(item_count, scenario);
+}
 #endif
 
-	benchmark_shuffle(keys);
-	for(i = 0; i < ITEM_COUNT; i++) {
+void benchmark_suite(size_t item_count) {
+	static unsigned int keys[MAX_ITEM_COUNT];
+	size_t i;
+
+	/* Keep the original even-key workload identical for all three indexes. */
+	benchmark_shuffle(keys, item_count);
+	miss_offset = 1;
+	for(i = 0; i < item_count; i++) {
 		items[i].key = keys[i] * 2u;
 	}
 
 #ifdef BENCHMARK_HASHTABLE
-	initialized = item_index_init(&collection, buckets, BUCKET_COUNT);
-	assert(initialized);
+	run_table(item_count, item_count / 2 + 1, "default");
+
+	/* The offset is a multiple of each bucket count, so misses visit occupied buckets. */
+	miss_offset = (unsigned int)item_count * 2u;
+	for(i = 0; i < item_count; i++) {
+		items[i].key = keys[i];
+	}
+
+	run_table(item_count, item_count * 2, "load=0.5 uniform");
+	run_table(item_count, item_count, "load=1 uniform");
+	run_table(item_count, item_count / 2, "load=2 uniform");
+	run_table(item_count, item_count / 4, "load=4 uniform");
+
+	/* At load one, a stride of eight puts eight keys in every eighth bucket. */
+	miss_offset = (unsigned int)item_count * 8u;
+	for(i = 0; i < item_count; i++) {
+		items[i].key = keys[i] * 8u;
+	}
+
+	run_table(item_count, item_count, "load=1 clustered");
 #else
 	item_index_init(&collection);
+	run_lookup(item_count, "default");
 #endif
-
-	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]));
-	return 0;
 }
