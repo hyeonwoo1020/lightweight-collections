@@ -184,11 +184,12 @@ struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
  *     struct lwc_heap_node node;
  * };
  *
- * #define LWC_TEMPLATE LWC_HEAP(item_heap, struct item, node, LWC_KEY_UINT(priority))
+ * #define LWC_TEMPLATE LWC_HEAP(item_heap, struct item, node, LWC_KEY_UINT_ASC(priority))
  * #include <lwc/template.h>
  * @endcode
  * @note item_heap_init takes a heap, an array of node pointers and its capacity.
- *       Built-in keys produce a min-heap. Use a descending comparator for a max-heap.
+ *       Built-in keys with no suffix or _ASC produce a min-heap.
+ *       Use _DESC for a max-heap, e.g. LWC_KEY_UINT_DESC(priority).
  * @note item_heap_insert accepts an unlinked item and returns false if full.
  *       item_heap_get_top and item_heap_pop return an item pointer or NULL.
  *       Pass a linked item to item_heap_remove or item_heap_update. Call

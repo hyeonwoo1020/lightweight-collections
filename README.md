@@ -256,6 +256,7 @@ struct item {
 | `int64_t`, `uint64_t` | `LWC_KEY_INT64`, `LWC_KEY_UINT64` |
 | `const char*` | `LWC_KEY_STR` |
 
+- **Order** — In trees and heaps, every built-in key defaults to ascending order (`_ASC`). For example, `LWC_KEY_UINT(key)` and `LWC_KEY_UINT_ASC(key)` are equivalent. Use `_DESC` for descending order, as in `LWC_KEY_UINT_DESC(key)` or `LWC_KEY_STR_DESC(name)`. The suffix has no effect on hash table behavior.
 - **Integers** — Cast to `size_t` for hashing and compare using the original type.
 - **Fixed-width integers** — Available when `<stdint.h>` defines the corresponding type.
 - **Strings** — Case-sensitive comparison by content. Keep the null-terminated string valid and unchanged while the item is linked.
@@ -316,7 +317,7 @@ struct item {
     struct lwc_rbtree_node node;
 };
 
-#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, node, LWC_KEY_UINT_ASC(key))
 #include <lwc/template.h>
 ```
 
@@ -338,7 +339,7 @@ struct item {
 | `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | Return the first or last item, or `NULL` if empty. |
 | `item_tree_get_prev(&item)`, `item_tree_get_next(&item)` | Return the previous or next item, or `NULL` at the boundary. |
 
-**[Range example](examples/src/rbtree.c)** — Insert `30, 10, 40, 20`. To visit keys in `[15, 30]`, start at `find_greater_equal(15)` and follow `get_next` until reaching `find_greater(30)`. This visits `20` and `30` and stops before `40`.
+**[Range example](examples/src/rbtree.c)** — Insert `30, 10, 40, 20`. To visit keys in `[15, 30]`, start at `find_greater_equal(15)` and follow `get_next` until reaching `find_greater(30)`. This visits `20` and `30` and stops before `40`. In descending order, start at `find_greater_equal(30)` and stop before `find_greater(15)` to visit `30` then `20`.
 
 **Base API** — Start with `parent = NULL` and `link = &tree.root`. While `*link` is non-NULL, set `parent = *link`, compare keys, reject duplicates and choose `&parent->left` or `&parent->right` as the next link. At the empty link, call `lwc_rbtree_insert(&tree, parent, link, node)`.
 
@@ -354,7 +355,7 @@ struct item {
     struct lwc_avltree_node node;
 };
 
-#define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT_ASC(key))
 #include <lwc/template.h>
 ```
 
@@ -362,7 +363,7 @@ struct item {
 - **Balance** — Each node stores its parent, children and a signed balance factor (right subtree height minus left subtree height). After insertion or removal, the factor is −1, 0 or 1 at every node.
 - **Cost** — With constant-time comparisons, insertion, removal and lookup take O(log n) worst-case time. Updates follow parent links and use O(1) extra space. A full traversal takes O(n) time.
 
-**[Score thresholds](examples/src/avltree.c)** — Insert Bronze at 0, Silver at 100 and Gold at 200. For a score of 150, `find_less_equal` returns Silver and `find_greater` returns Gold, 50 points away.
+**[Score thresholds](examples/src/avltree.c)** — Insert Bronze at 0, Silver at 100 and Gold at 200. For a score of 150, `find_less_equal` returns Silver and `find_greater` returns Gold, 50 points away. In descending order, `find_greater_equal(150)` finds Silver and traversal visits Gold, Silver and Bronze.
 
 ### Binary heap
 
@@ -374,12 +375,12 @@ struct timer {
     struct lwc_heap_node node;
 };
 
-#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT(deadline))
+#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT_ASC(deadline))
 #include <lwc/template.h>
 ```
 
 - **Storage** — Supply an array such as `struct lwc_heap_node* nodes[3]`. Its length limits the number of items. Keep the array alive at a fixed address. Each embedded node tracks its array index.
-- **Order** — Built-in keys produce a min-heap. For a max-heap, use `LWC_KEY_ORDERED` with a descending comparison function. Equal priorities are allowed, with no guarantee of insertion order.
+- **Order** — `LWC_KEY_UINT_ASC(deadline)` creates a min-heap that pops the earliest deadline first. `LWC_KEY_UINT_DESC(deadline)` creates a max-heap that pops the latest first. Equal priorities are allowed, with no guarantee of insertion order.
 - **Traversal** — `LWC_FOREACH` visits occupied slots in array order. Any change to the heap invalidates the iterator. To process items in priority order, call `pop` repeatedly.
 
 | Call | Behavior |
@@ -391,7 +392,7 @@ struct timer {
 | `timer_heap_update(&heap, &timer)` | Restores heap order. Call immediately after changing one linked timer's deadline. |
 | `timer_heap_clear(&heap)` | Resets the count, leaving old slots and indices untouched. Reinsert a timer before using its index again. |
 
-**[Timer example](examples/src/heap.c)** — Schedule `sample`, `send` and `retry` at 10, 30 and 20 ms. Move `retry` to 5 ms and cancel `send`. The remaining timers pop in order, `retry` then `sample`.
+**[Timer example](examples/src/heap.c)** — Schedule `sample`, `send` and `retry` at 10, 30 and 20 ms. Move `retry` to 5 ms and cancel `send`. The remaining timers pop in order, `retry` then `sample`. A max-heap pops the same timers in reverse order, `sample` then `retry`.
 
 **Base API** — Pass a node comparator as the last argument to `lwc_heap_insert`, `lwc_heap_remove`, `lwc_heap_update` and `lwc_heap_pop`. It must return a negative value when the first node has higher priority, zero for a tie and a positive value otherwise. Use the same ordering throughout.
 
@@ -824,7 +825,8 @@ struct item {
 | `int64_t`, `uint64_t` | `LWC_KEY_INT64`, `LWC_KEY_UINT64` |
 | `const char*` | `LWC_KEY_STR` |
 
-- **정수** — 해시 계산에는 `size_t`로 변환한 값을 사용하고 동등성 비교에는 원래 타입을 사용합니다.
+- **정렬 순서** — 트리와 힙에서 모든 기본 키의 기본 순서는 오름차순(`_ASC`)입니다. 예를 들어 `LWC_KEY_UINT(key)`와 `LWC_KEY_UINT_ASC(key)`는 같은 뜻입니다. 내림차순은 `LWC_KEY_UINT_DESC(key)`, `LWC_KEY_STR_DESC(name)`처럼 `_DESC`를 붙여 지정합니다. 접미사는 해시 테이블의 동작에 영향을 주지 않습니다.
+- **정수** — 해시 계산에는 `size_t`로 변환한 값을 사용하고 비교에는 원래 타입을 사용합니다.
 - **고정폭 정수** — `<stdint.h>`에서 해당 타입을 제공할 때 사용할 수 있습니다.
 - **문자열** — 대소문자를 구분해 내용을 비교합니다. 항목이 연결된 동안 널 종료 문자열의 메모리와 내용을 유지합니다.
 
@@ -884,7 +886,7 @@ struct item {
     struct lwc_rbtree_node node;
 };
 
-#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_RBTREE(item_tree, struct item, node, LWC_KEY_UINT_ASC(key))
 #include <lwc/template.h>
 ```
 
@@ -906,7 +908,7 @@ struct item {
 | `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | 첫 항목 또는 마지막 항목 반환. 빈 트리이면 `NULL` 반환 |
 | `item_tree_get_prev(&item)`, `item_tree_get_next(&item)` | 이전 또는 다음 항목 반환. 해당 항목이 없으면 `NULL` 반환 |
 
-**[범위 검색 예제](examples/src/rbtree.c)** — `30, 10, 40, 20`을 삽입합니다. `[15, 30]` 범위를 조회하려면 `find_greater_equal(15)`부터 `get_next`로 이동하면서 `find_greater(30)` 직전까지 방문합니다. 결과는 `20`, `30`이고 `40`에서 멈춥니다.
+**[범위 검색 예제](examples/src/rbtree.c)** — `30, 10, 40, 20`을 삽입합니다. `[15, 30]` 범위를 조회하려면 `find_greater_equal(15)`부터 `get_next`로 이동하면서 `find_greater(30)` 직전까지 방문합니다. 결과는 `20`, `30`이고 `40`에서 멈춥니다. 내림차순에서는 `find_greater_equal(30)`부터 `find_greater(15)` 직전까지 방문하면 `30`, `20` 순서로 조회됩니다.
 
 **기본 API** — `parent = NULL`, `link = &tree.root`로 시작합니다. `*link`가 `NULL`이 아닌 동안 `parent = *link`로 갱신하고 키를 비교합니다. 중복 키는 거부하고, 비교 결과에 따라 `&parent->left` 또는 `&parent->right`로 이동합니다. 빈 위치에서 `lwc_rbtree_insert(&tree, parent, link, node)`를 호출합니다.
 
@@ -922,7 +924,7 @@ struct item {
     struct lwc_avltree_node node;
 };
 
-#define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT_ASC(key))
 #include <lwc/template.h>
 ```
 
@@ -930,7 +932,7 @@ struct item {
 - **균형** — 각 노드는 부모·자식 포인터와 균형값을 저장합니다. 균형값은 오른쪽 서브트리 높이에서 왼쪽 서브트리 높이를 뺀 값입니다. 삽입이나 삭제를 마치면 모든 노드의 균형값은 −1, 0, 1 중 하나입니다.
 - **복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 검색은 최악의 경우에도 O(log n)입니다. 삽입과 삭제는 부모 포인터를 따라가며 O(1)의 추가 공간을 사용합니다. 전체 순회는 O(n)입니다.
 
-**[점수별 등급 조회 예제](examples/src/avltree.c)** — 브론즈, 실버, 골드의 최소 점수를 각각 0점, 100점, 200점으로 등록합니다. 150점에서 `find_less_equal`로 현재 등급인 실버를, `find_greater`로 50점을 더 얻으면 도달할 골드를 찾습니다.
+**[점수별 등급 조회 예제](examples/src/avltree.c)** — 브론즈, 실버, 골드의 최소 점수를 각각 0점, 100점, 200점으로 등록합니다. 150점에서 `find_less_equal`로 현재 등급인 실버를, `find_greater`로 50점을 더 얻으면 도달할 골드를 찾습니다. 내림차순에서는 `find_greater_equal(150)`로 실버를 찾고, 전체 순회 시 골드, 실버, 브론즈 순서로 방문합니다.
 
 ### 이진 힙
 
@@ -942,12 +944,12 @@ struct timer {
     struct lwc_heap_node node;
 };
 
-#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT(deadline))
+#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT_ASC(deadline))
 #include <lwc/template.h>
 ```
 
 - **저장 방식** — 호출자가 `struct lwc_heap_node* nodes[3]`처럼 노드 포인터 배열을 준비합니다. 배열 길이가 힙의 최대 항목 수이며, 사용 중에는 배열의 주소를 유지합니다. 각 내장 노드는 자신의 배열 인덱스를 저장합니다.
-- **우선순위** — 기본 키를 사용하면 최소 힙이 됩니다. 최대 힙을 만들려면 `LWC_KEY_ORDERED`에 내림차순 비교 함수를 지정합니다. 우선순위가 같은 항목을 여러 개 넣을 수 있으며, 꺼낼 때 삽입 순서는 보장하지 않습니다.
+- **우선순위** — `LWC_KEY_UINT_ASC(deadline)`은 만료 시각이 가장 이른 타이머부터 꺼내는 최소 힙을, `LWC_KEY_UINT_DESC(deadline)`은 가장 늦은 타이머부터 꺼내는 최대 힙을 만듭니다. 우선순위가 같은 항목을 여러 개 넣을 수 있으며, 꺼낼 때 삽입 순서는 보장하지 않습니다.
 - **순회** — `LWC_FOREACH`는 사용 중인 배열 칸을 인덱스 순서로 방문합니다. 힙을 변경하면 반복자가 무효화됩니다. 우선순위 순으로 처리하려면 `pop`을 반복 호출합니다.
 
 | 호출 | 동작 |
@@ -959,7 +961,7 @@ struct timer {
 | `timer_heap_update(&heap, &timer)` | 힙에 등록된 타이머 하나의 만료 시각을 변경한 직후 호출해 힙 순서 복원 |
 | `timer_heap_clear(&heap)` | 항목 수만 0으로 초기화. 배열에 남은 포인터와 노드의 이전 인덱스는 재삽입 전까지 사용 금지 |
 
-**[타이머 예제](examples/src/heap.c)** — `sample`, `send`, `retry`의 만료 시각을 각각 10ms, 30ms, 20ms로 등록합니다. `retry`를 5ms로 앞당기고 `send`를 취소하면 `retry`, `sample` 순서로 꺼낼 수 있습니다.
+**[타이머 예제](examples/src/heap.c)** — `sample`, `send`, `retry`의 만료 시각을 각각 10ms, 30ms, 20ms로 등록합니다. `retry`를 5ms로 앞당기고 `send`를 취소하면 `retry`, `sample` 순서로 꺼낼 수 있습니다. 같은 두 타이머를 최대 힙에 넣으면 `sample`, `retry` 순서로 꺼낼 수 있습니다.
 
 **기본 API** — `lwc_heap_insert`, `lwc_heap_remove`, `lwc_heap_update`, `lwc_heap_pop`의 마지막 인자로 노드 비교 함수를 전달합니다. 첫 번째 노드의 우선순위가 더 높으면 음수, 같으면 0, 더 낮으면 양수를 반환합니다. 같은 힙에는 항상 동일한 비교 순서를 사용합니다.
 

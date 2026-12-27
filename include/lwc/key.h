@@ -7,6 +7,9 @@
  *       alone or LWC_KEY_ORDERED for a tree or heap.
  *       The member must have the specified type. Fixed-width definitions
  *       are available when <stdint.h> provides the corresponding type.
+ * @note Built-in keys default to ascending order. Append _ASC or _DESC to
+ *       select ascending or descending order in trees and heaps. Both
+ *       orders use the same hash and equality rules in hash tables.
  */
 #ifndef LWC_KEY_H
 #define LWC_KEY_H
@@ -62,51 +65,139 @@
 /* Only the hash is converted to size_t. Compare the full keys on collision. */
 #define LWC_KEY_HASH_INTEGER(key) ((size_t)(key))
 #define LWC_KEY_COMPARE_INTEGER(a, b) ((a) == (b) ? 0 : ((a) < (b) ? -1 : 1))
-#define LWC_KEY_INTEGER(type, member) \
+#define LWC_KEY_COMPARE_INTEGER_DESC(a, b) LWC_KEY_COMPARE_INTEGER(b, a)
+#define LWC_KEY_INTEGER(type, member) LWC_KEY_INTEGER_ASC(type, member)
+#define LWC_KEY_INTEGER_ASC(type, member) \
 	LWC_KEY_CUSTOM(type, member, LWC_KEY_COMPARE_INTEGER, LWC_KEY_HASH_INTEGER)
+#define LWC_KEY_INTEGER_DESC(type, member) \
+	LWC_KEY_CUSTOM(type, member, LWC_KEY_COMPARE_INTEGER_DESC, LWC_KEY_HASH_INTEGER)
 
 /**
  * @brief Defines an int key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT(member) LWC_KEY_INTEGER(int, member)
+#define LWC_KEY_INT(member) LWC_KEY_INT_ASC(member)
+
+/**
+ * @brief Defines an ascending int key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT_ASC(member) LWC_KEY_INTEGER_ASC(int, member)
+
+/**
+ * @brief Defines a descending int key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT_DESC(member) LWC_KEY_INTEGER_DESC(int, member)
 
 /**
  * @brief Defines an unsigned int key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT(member) LWC_KEY_INTEGER(unsigned int, member)
+#define LWC_KEY_UINT(member) LWC_KEY_UINT_ASC(member)
+
+/**
+ * @brief Defines an ascending unsigned int key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT_ASC(member) LWC_KEY_INTEGER_ASC(unsigned int, member)
+
+/**
+ * @brief Defines a descending unsigned int key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT_DESC(member) LWC_KEY_INTEGER_DESC(unsigned int, member)
 
 /**
  * @brief Defines a short key.
  * @param member Key member name.
  */
-#define LWC_KEY_SHORT(member) LWC_KEY_INTEGER(short, member)
+#define LWC_KEY_SHORT(member) LWC_KEY_SHORT_ASC(member)
+
+/**
+ * @brief Defines an ascending short key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_SHORT_ASC(member) LWC_KEY_INTEGER_ASC(short, member)
+
+/**
+ * @brief Defines a descending short key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_SHORT_DESC(member) LWC_KEY_INTEGER_DESC(short, member)
 
 /**
  * @brief Defines an unsigned short key.
  * @param member Key member name.
  */
-#define LWC_KEY_USHORT(member) LWC_KEY_INTEGER(unsigned short, member)
+#define LWC_KEY_USHORT(member) LWC_KEY_USHORT_ASC(member)
+
+/**
+ * @brief Defines an ascending unsigned short key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_USHORT_ASC(member) LWC_KEY_INTEGER_ASC(unsigned short, member)
+
+/**
+ * @brief Defines a descending unsigned short key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_USHORT_DESC(member) LWC_KEY_INTEGER_DESC(unsigned short, member)
 
 /**
  * @brief Defines a plain char key.
  * @param member Key member name.
  */
-#define LWC_KEY_CHAR(member) LWC_KEY_INTEGER(char, member)
+#define LWC_KEY_CHAR(member) LWC_KEY_CHAR_ASC(member)
+
+/**
+ * @brief Defines an ascending plain char key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_CHAR_ASC(member) LWC_KEY_INTEGER_ASC(char, member)
+
+/**
+ * @brief Defines a descending plain char key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_CHAR_DESC(member) LWC_KEY_INTEGER_DESC(char, member)
 
 /**
  * @brief Defines an unsigned char key.
  * @param member Key member name.
  */
-#define LWC_KEY_UCHAR(member) LWC_KEY_INTEGER(unsigned char, member)
+#define LWC_KEY_UCHAR(member) LWC_KEY_UCHAR_ASC(member)
+
+/**
+ * @brief Defines an ascending unsigned char key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UCHAR_ASC(member) LWC_KEY_INTEGER_ASC(unsigned char, member)
+
+/**
+ * @brief Defines a descending unsigned char key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UCHAR_DESC(member) LWC_KEY_INTEGER_DESC(unsigned char, member)
 
 #ifdef INT8_MAX
 /**
  * @brief Defines an int8_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT8(member) LWC_KEY_INTEGER(int8_t, member)
+#define LWC_KEY_INT8(member) LWC_KEY_INT8_ASC(member)
+
+/**
+ * @brief Defines an ascending int8_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT8_ASC(member) LWC_KEY_INTEGER_ASC(int8_t, member)
+
+/**
+ * @brief Defines a descending int8_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT8_DESC(member) LWC_KEY_INTEGER_DESC(int8_t, member)
 #endif
 
 #ifdef UINT8_MAX
@@ -114,7 +205,19 @@
  * @brief Defines a uint8_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT8(member) LWC_KEY_INTEGER(uint8_t, member)
+#define LWC_KEY_UINT8(member) LWC_KEY_UINT8_ASC(member)
+
+/**
+ * @brief Defines an ascending uint8_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT8_ASC(member) LWC_KEY_INTEGER_ASC(uint8_t, member)
+
+/**
+ * @brief Defines a descending uint8_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT8_DESC(member) LWC_KEY_INTEGER_DESC(uint8_t, member)
 #endif
 
 #ifdef INT16_MAX
@@ -122,7 +225,19 @@
  * @brief Defines an int16_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT16(member) LWC_KEY_INTEGER(int16_t, member)
+#define LWC_KEY_INT16(member) LWC_KEY_INT16_ASC(member)
+
+/**
+ * @brief Defines an ascending int16_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT16_ASC(member) LWC_KEY_INTEGER_ASC(int16_t, member)
+
+/**
+ * @brief Defines a descending int16_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT16_DESC(member) LWC_KEY_INTEGER_DESC(int16_t, member)
 #endif
 
 #ifdef UINT16_MAX
@@ -130,7 +245,19 @@
  * @brief Defines a uint16_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT16(member) LWC_KEY_INTEGER(uint16_t, member)
+#define LWC_KEY_UINT16(member) LWC_KEY_UINT16_ASC(member)
+
+/**
+ * @brief Defines an ascending uint16_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT16_ASC(member) LWC_KEY_INTEGER_ASC(uint16_t, member)
+
+/**
+ * @brief Defines a descending uint16_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT16_DESC(member) LWC_KEY_INTEGER_DESC(uint16_t, member)
 #endif
 
 #ifdef INT32_MAX
@@ -138,7 +265,19 @@
  * @brief Defines an int32_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT32(member) LWC_KEY_INTEGER(int32_t, member)
+#define LWC_KEY_INT32(member) LWC_KEY_INT32_ASC(member)
+
+/**
+ * @brief Defines an ascending int32_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT32_ASC(member) LWC_KEY_INTEGER_ASC(int32_t, member)
+
+/**
+ * @brief Defines a descending int32_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT32_DESC(member) LWC_KEY_INTEGER_DESC(int32_t, member)
 #endif
 
 #ifdef UINT32_MAX
@@ -146,7 +285,19 @@
  * @brief Defines a uint32_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT32(member) LWC_KEY_INTEGER(uint32_t, member)
+#define LWC_KEY_UINT32(member) LWC_KEY_UINT32_ASC(member)
+
+/**
+ * @brief Defines an ascending uint32_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT32_ASC(member) LWC_KEY_INTEGER_ASC(uint32_t, member)
+
+/**
+ * @brief Defines a descending uint32_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT32_DESC(member) LWC_KEY_INTEGER_DESC(uint32_t, member)
 #endif
 
 #ifdef INT64_MAX
@@ -154,7 +305,19 @@
  * @brief Defines an int64_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_INT64(member) LWC_KEY_INTEGER(int64_t, member)
+#define LWC_KEY_INT64(member) LWC_KEY_INT64_ASC(member)
+
+/**
+ * @brief Defines an ascending int64_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT64_ASC(member) LWC_KEY_INTEGER_ASC(int64_t, member)
+
+/**
+ * @brief Defines a descending int64_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_INT64_DESC(member) LWC_KEY_INTEGER_DESC(int64_t, member)
 #endif
 
 #ifdef UINT64_MAX
@@ -162,7 +325,19 @@
  * @brief Defines a uint64_t key.
  * @param member Key member name.
  */
-#define LWC_KEY_UINT64(member) LWC_KEY_INTEGER(uint64_t, member)
+#define LWC_KEY_UINT64(member) LWC_KEY_UINT64_ASC(member)
+
+/**
+ * @brief Defines an ascending uint64_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT64_ASC(member) LWC_KEY_INTEGER_ASC(uint64_t, member)
+
+/**
+ * @brief Defines a descending uint64_t key.
+ * @param member Key member name.
+ */
+#define LWC_KEY_UINT64_DESC(member) LWC_KEY_INTEGER_DESC(uint64_t, member)
 #endif
 
 /**
@@ -181,12 +356,30 @@ static inline size_t lwc_hash_str(const char* key) {
 	return hash;
 }
 
+#define LWC_KEY_COMPARE_STR_DESC(a, b) strcmp((b), (a))
+
 /**
  * @brief Defines a case-sensitive string key.
  * @param member Name of a const char* member.
  * @pre The string must be non-NULL and null-terminated. Keep it alive and
  *      unchanged while the item is linked.
  */
-#define LWC_KEY_STR(member) LWC_KEY_CUSTOM(const char*, member, strcmp, lwc_hash_str)
+#define LWC_KEY_STR(member) LWC_KEY_STR_ASC(member)
+
+/**
+ * @brief Defines an ascending case-sensitive string key.
+ * @param member Name of a const char* member.
+ * @pre The string must be non-NULL and null-terminated. Keep it alive and
+ *      unchanged while the item is linked.
+ */
+#define LWC_KEY_STR_ASC(member) LWC_KEY_CUSTOM(const char*, member, strcmp, lwc_hash_str)
+
+/**
+ * @brief Defines a descending case-sensitive string key.
+ * @param member Name of a const char* member.
+ * @pre The string must be non-NULL and null-terminated. Keep it alive and
+ *      unchanged while the item is linked.
+ */
+#define LWC_KEY_STR_DESC(member) LWC_KEY_CUSTOM(const char*, member, LWC_KEY_COMPARE_STR_DESC, lwc_hash_str)
 
 #endif /* LWC_KEY_H */

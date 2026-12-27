@@ -158,7 +158,7 @@ struct lwc_avltree_node* lwc_avltree_iter_next(struct lwc_avltree_iter* iter);
  *     struct lwc_avltree_node node;
  * };
  *
- * #define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT(key))
+ * #define LWC_TEMPLATE LWC_AVLTREE(item_tree, struct item, node, LWC_KEY_UINT_ASC(key))
  * #include <lwc/template.h>
  * @endcode
  * @note item_tree_insert takes an unlinked item and returns true on success.
@@ -166,6 +166,7 @@ struct lwc_avltree_node* lwc_avltree_iter_next(struct lwc_avltree_iter* iter);
  *       Pass a linked item to item_tree_remove, item_tree_get_prev and item_tree_get_next.
  * @note All searches take a key by value and return NULL if no item matches.
  *       The key comparator defines the order. item_tree_find returns an exact match.
+ *       Built-in keys default to ascending order. Use _DESC for descending order.
  * @note item_tree_find_less returns the last item before the query.
  *       item_tree_find_greater returns the first item after the query.
  *       item_tree_find_less_equal and item_tree_find_greater_equal also
