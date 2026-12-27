@@ -10,17 +10,27 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
+/** @brief An array list backed by a caller-owned array. */
 typedef struct LWC_TYPE {
-	LWC_ITEM_TYPE** items;
-	size_t capacity;
-	size_t count;
+	LWC_ITEM_TYPE** items; /**< Array of item pointers. */
+	size_t capacity; /**< Number of slots in the array. */
+	size_t count; /**< Number of occupied slots. */
 } LWC_TYPE;
 
+/** @brief Iterator from the first entry to the last. */
 typedef struct LWC_NAME(_iter) {
-	const LWC_TYPE* self;
-	size_t next;
+	const LWC_TYPE* self; /**< List being traversed. */
+	size_t next; /**< Index of the next entry. */
 } LWC_NAME(_iter);
 
+/**
+ * @brief Initializes an empty list.
+ * @param[out] lwc_self List to initialize.
+ * @param[in] lwc_items Storage for capacity item pointers.
+ * @param[in] lwc_capacity Number of usable slots.
+ * @return true on success, false if items is NULL or capacity is zero.
+ * @note Initialization leaves the array untouched. Failure preserves the list.
+ */
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
 	if(lwc_items == NULL)
 		return false;
@@ -34,10 +44,23 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items
 	return true;
 }
 
+/**
+ * @brief Empties the list.
+ * @param[in,out] lwc_self List to clear.
+ * @note Leaves the array untouched. Unused slots may contain stale pointers.
+ */
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 	lwc_self->count = 0;
 }
 
+/**
+ * @brief Inserts an item at a position in the list.
+ * @param[in,out] lwc_self List to update.
+ * @param[in] lwc_index Zero-based insertion position. Use count to append.
+ * @param[in] lwc_item Pointer to store.
+ * @return true on success, false if item is NULL, the list is full or index exceeds count.
+ * @note Shifts subsequent pointers one slot to the right. Failure preserves the list.
+ */
 static inline bool LWC_NAME(_insert_at)(LWC_TYPE* lwc_self,
 		size_t lwc_index, LWC_ITEM_TYPE* lwc_item) {
 	if(lwc_item == NULL)
@@ -59,14 +82,35 @@ static inline bool LWC_NAME(_insert_at)(LWC_TYPE* lwc_self,
 	return true;
 }
 
+/**
+ * @brief Prepends an item to the list.
+ * @param[in,out] lwc_self List to update.
+ * @param[in] lwc_item Pointer to store.
+ * @return true on success, false if item is NULL or the list is full.
+ * @note Failure leaves the list and its entries unchanged.
+ */
 static inline bool LWC_NAME(_add_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
 	return LWC_NAME(_insert_at)(lwc_self, 0, lwc_item);
 }
 
+/**
+ * @brief Appends an item to the list.
+ * @param[in,out] lwc_self List to update.
+ * @param[in] lwc_item Pointer to store.
+ * @return true on success, false if item is NULL or the list is full.
+ * @note Failure leaves the list and its entries unchanged.
+ */
 static inline bool LWC_NAME(_add_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
 	return LWC_NAME(_insert_at)(lwc_self, lwc_self->count, lwc_item);
 }
 
+/**
+ * @brief Removes an entry and preserves the order of the remaining entries.
+ * @param[in,out] lwc_self List to update.
+ * @param[in] lwc_index Zero-based position to remove.
+ * @return The removed pointer or NULL if index is at least the entry count.
+ * @note Shifts subsequent pointers one slot to the left.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_remove_at)(LWC_TYPE* lwc_self, size_t lwc_index) {
 	LWC_ITEM_TYPE* lwc_item;
 
@@ -84,10 +128,20 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_remove_at)(LWC_TYPE* lwc_self, size_t lwc
 	return lwc_item;
 }
 
+/**
+ * @brief Removes and returns the first entry.
+ * @param[in,out] lwc_self List to update.
+ * @return The removed pointer or NULL if the list is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_remove_first)(LWC_TYPE* lwc_self) {
 	return LWC_NAME(_remove_at)(lwc_self, 0);
 }
 
+/**
+ * @brief Removes and returns the last entry.
+ * @param[in,out] lwc_self List to update.
+ * @return The removed pointer or NULL if the list is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_remove_last)(LWC_TYPE* lwc_self) {
 	if(lwc_self->count == 0)
 		return NULL;
@@ -95,6 +149,13 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_remove_last)(LWC_TYPE* lwc_self) {
 	return LWC_NAME(_remove_at)(lwc_self, lwc_self->count - 1);
 }
 
+/**
+ * @brief Removes an entry by filling its slot with the last entry.
+ * @param[in,out] lwc_self List to update.
+ * @param[in] lwc_index Zero-based position to remove.
+ * @return The removed pointer or NULL if index is at least the entry count.
+ * @note Takes O(1) time and may change the order of the remaining entries.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_swap_remove_at)(LWC_TYPE* lwc_self, size_t lwc_index) {
 	LWC_ITEM_TYPE* lwc_item;
 
@@ -108,18 +169,42 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_swap_remove_at)(LWC_TYPE* lwc_self, size_
 	return lwc_item;
 }
 
+/**
+ * @brief Gets the first entry without removing it.
+ * @param[in] lwc_self List to inspect.
+ * @return The first pointer or NULL if the list is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == 0 ? NULL : lwc_self->items[0];
 }
 
+/**
+ * @brief Gets the last entry without removing it.
+ * @param[in] lwc_self List to inspect.
+ * @return The last pointer or NULL if the list is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == 0 ? NULL : lwc_self->items[lwc_self->count - 1];
 }
 
+/**
+ * @brief Gets an entry by its position in the list.
+ * @param[in] lwc_self List to inspect.
+ * @param[in] lwc_index Zero-based offset from the front.
+ * @return The stored pointer or NULL if index is at least the entry count.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index) {
 	return lwc_index >= lwc_self->count ? NULL : lwc_self->items[lwc_index];
 }
 
+/**
+ * @brief Replaces an entry at a position in the list.
+ * @param[in,out] lwc_self List to update.
+ * @param[in] lwc_index Zero-based position to replace.
+ * @param[in] lwc_item Pointer to store.
+ * @return true on success, false if item is NULL or index is at least the entry count.
+ * @note The count stays the same. Failure preserves the list.
+ */
 static inline bool LWC_NAME(_set_at)(LWC_TYPE* lwc_self,
 		size_t lwc_index, LWC_ITEM_TYPE* lwc_item) {
 	if(lwc_item == NULL)
@@ -132,27 +217,58 @@ static inline bool LWC_NAME(_set_at)(LWC_TYPE* lwc_self,
 	return true;
 }
 
+/**
+ * @brief Gets the capacity of the list.
+ * @param[in] lwc_self List to inspect.
+ * @return The number of usable slots.
+ */
 static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
 	return lwc_self->capacity;
 }
 
+/**
+ * @brief Counts the entries in the list.
+ * @param[in] lwc_self List to inspect.
+ * @return The number of occupied slots.
+ */
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count;
 }
 
+/**
+ * @brief Checks whether the list is empty.
+ * @param[in] lwc_self List to inspect.
+ * @return true if the list has no entries, false otherwise.
+ */
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == 0;
 }
 
+/**
+ * @brief Checks whether the list is full.
+ * @param[in] lwc_self List to inspect.
+ * @return true if all slots are occupied, false otherwise.
+ */
 static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == lwc_self->capacity;
 }
 
+/**
+ * @brief Initializes an iterator in index order.
+ * @param[in] lwc_self List to traverse.
+ * @param[out] lwc_iter Iterator to initialize.
+ */
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
 	lwc_iter->self = lwc_self;
 	lwc_iter->next = 0;
 }
 
+/**
+ * @brief Returns the next entry and advances the iterator.
+ * @param[in,out] lwc_iter Iterator initialized by the generated get_iter function.
+ * @return The next pointer or NULL when exhausted.
+ * @note Any change to the list invalidates its iterators.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	const LWC_TYPE* lwc_self = lwc_iter->self;
 

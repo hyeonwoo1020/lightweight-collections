@@ -8,23 +8,26 @@
 #include <assert.h>
 #include <stddef.h>
 
+#define LWC_TEMPLATE LWC_ARRAYLIST(pointer_list, void)
+#include <lwc/template.h>
+
 /* Start with [] and leave both caller-owned slots untouched. */
 static void test_init_preserves_slots_and_starts_empty(void) {
-	struct lwc_arraylist list;
+	pointer_list list;
 	int old = 9;
 	void* items[2] = { &old, &old };
 	bool initialized;
 
-	initialized = lwc_arraylist_init(&list, items, 2);
+	initialized = pointer_list_init(&list, items, 2);
 
 	assert(initialized);
-	assert(lwc_arraylist_get_capacity(&list) == 2);
-	assert(lwc_arraylist_get_count(&list) == 0);
-	assert(lwc_arraylist_is_empty(&list));
-	assert(!lwc_arraylist_is_full(&list));
-	assert(lwc_arraylist_get_first(&list) == NULL);
-	assert(lwc_arraylist_get_last(&list) == NULL);
-	assert(lwc_arraylist_get_at(&list, 0) == NULL);
+	assert(pointer_list_get_capacity(&list) == 2);
+	assert(pointer_list_get_count(&list) == 0);
+	assert(pointer_list_is_empty(&list));
+	assert(!pointer_list_is_full(&list));
+	assert(pointer_list_get_first(&list) == NULL);
+	assert(pointer_list_get_last(&list) == NULL);
+	assert(pointer_list_get_at(&list, 0) == NULL);
 	assert(items[0] == &old && items[1] == &old);
 }
 
@@ -32,14 +35,14 @@ static void test_init_preserves_slots_and_starts_empty(void) {
 static void test_init_rejects_null_array(void) {
 	int one = 1;
 	void* items[1] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 1, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	bool initialized;
 
-	initialized = lwc_arraylist_init(&list, NULL, 2);
+	initialized = pointer_list_init(&list, NULL, 2);
 
 	assert(!initialized);
-	assert(lwc_arraylist_get_capacity(&list) == 1);
-	assert(lwc_arraylist_get_first(&list) == &one);
+	assert(pointer_list_get_capacity(&list) == 1);
+	assert(pointer_list_get_first(&list) == &one);
 }
 
 /* A zero capacity must leave [1] in the original array. */
@@ -47,30 +50,30 @@ static void test_init_rejects_zero_capacity(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	void* other[1];
-	struct lwc_arraylist list = { .items = items, .capacity = 1, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	bool initialized;
 
-	initialized = lwc_arraylist_init(&list, other, 0);
+	initialized = pointer_list_init(&list, other, 0);
 
 	assert(!initialized);
-	assert(lwc_arraylist_get_capacity(&list) == 1);
-	assert(lwc_arraylist_get_first(&list) == &one);
+	assert(pointer_list_get_capacity(&list) == 1);
+	assert(pointer_list_get_first(&list) == &one);
 }
 
 /* Neither end of [] can be removed. The stale slot must be ignored. */
 static void test_remove_from_empty_list_returns_null(void) {
 	int old = 7;
 	void* items[1] = { &old };
-	struct lwc_arraylist list = { .items = items, .capacity = 1 };
+	pointer_list list = { .items = items, .capacity = 1 };
 	void* first;
 	void* last;
 
-	first = lwc_arraylist_remove_first(&list);
-	last = lwc_arraylist_remove_last(&list);
+	first = pointer_list_remove_first(&list);
+	last = pointer_list_remove_last(&list);
 
 	assert(first == NULL);
 	assert(last == NULL);
-	assert(lwc_arraylist_is_empty(&list));
+	assert(pointer_list_is_empty(&list));
 	assert(items[0] == &old);
 }
 
@@ -80,17 +83,17 @@ static void test_add_first_and_last_fill_contiguous_slots(void) {
 	int two = 2;
 	int three = 3;
 	void* items[3] = { &two };
-	struct lwc_arraylist list = { .items = items, .capacity = 3, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 3, .count = 1 };
 	bool added;
 
-	added = lwc_arraylist_add_first(&list, &one);
+	added = pointer_list_add_first(&list, &one);
 	assert(added);
-	added = lwc_arraylist_add_last(&list, &three);
+	added = pointer_list_add_last(&list, &three);
 
 	assert(added);
-	assert(lwc_arraylist_is_full(&list));
-	assert(lwc_arraylist_get_first(&list) == &one);
-	assert(lwc_arraylist_get_last(&list) == &three);
+	assert(pointer_list_is_full(&list));
+	assert(pointer_list_get_first(&list) == &one);
+	assert(pointer_list_get_last(&list) == &three);
 	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 }
 
@@ -101,13 +104,13 @@ static void test_insert_at_shifts_the_suffix_right(void) {
 	int three = 3;
 	int four = 4;
 	void* items[4] = { &one, &three, &four };
-	struct lwc_arraylist list = { .items = items, .capacity = 4, .count = 3 };
+	pointer_list list = { .items = items, .capacity = 4, .count = 3 };
 	bool inserted;
 
-	inserted = lwc_arraylist_insert_at(&list, 1, &two);
+	inserted = pointer_list_insert_at(&list, 1, &two);
 
 	assert(inserted);
-	assert(lwc_arraylist_get_count(&list) == 4);
+	assert(pointer_list_get_count(&list) == 4);
 	assert(items[0] == &one && items[1] == &two);
 	assert(items[2] == &three && items[3] == &four);
 }
@@ -117,13 +120,13 @@ static void test_insert_at_count_appends(void) {
 	int one = 1;
 	int two = 2;
 	void* items[2] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 2, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
 	bool inserted;
 
-	inserted = lwc_arraylist_insert_at(&list, 1, &two);
+	inserted = pointer_list_insert_at(&list, 1, &two);
 
 	assert(inserted);
-	assert(lwc_arraylist_get_count(&list) == 2);
+	assert(pointer_list_get_count(&list) == 2);
 	assert(items[0] == &one && items[1] == &two);
 }
 
@@ -132,13 +135,13 @@ static void test_insert_at_rejects_index_past_count(void) {
 	int one = 1;
 	int two = 2;
 	void* items[3] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 3, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 3, .count = 1 };
 	bool inserted;
 
-	inserted = lwc_arraylist_insert_at(&list, 2, &two);
+	inserted = pointer_list_insert_at(&list, 2, &two);
 
 	assert(!inserted);
-	assert(lwc_arraylist_get_count(&list) == 1);
+	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &one && items[1] == NULL && items[2] == NULL);
 }
 
@@ -146,13 +149,13 @@ static void test_insert_at_rejects_index_past_count(void) {
 static void test_insert_at_rejects_null(void) {
 	int one = 1;
 	void* items[2] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 2, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
 	bool inserted;
 
-	inserted = lwc_arraylist_insert_at(&list, 0, NULL);
+	inserted = pointer_list_insert_at(&list, 0, NULL);
 
 	assert(!inserted);
-	assert(lwc_arraylist_get_count(&list) == 1);
+	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &one && items[1] == NULL);
 }
 
@@ -161,13 +164,13 @@ static void test_insert_at_preserves_full_list(void) {
 	int one = 1;
 	int two = 2;
 	void* items[1] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 1, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	bool inserted;
 
-	inserted = lwc_arraylist_insert_at(&list, 0, &two);
+	inserted = pointer_list_insert_at(&list, 0, &two);
 
 	assert(!inserted);
-	assert(lwc_arraylist_get_count(&list) == 1);
+	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &one);
 }
 
@@ -177,28 +180,28 @@ static void test_set_at_replaces_an_entry_when_full(void) {
 	int two = 2;
 	int three = 3;
 	void* items[2] = { &one, &two };
-	struct lwc_arraylist list = { .items = items, .capacity = 2, .count = 2 };
+	pointer_list list = { .items = items, .capacity = 2, .count = 2 };
 	bool replaced;
 
-	replaced = lwc_arraylist_set_at(&list, 1, &three);
+	replaced = pointer_list_set_at(&list, 1, &three);
 
 	assert(replaced);
-	assert(lwc_arraylist_get_count(&list) == 2);
-	assert(lwc_arraylist_get_at(&list, 0) == &one);
-	assert(lwc_arraylist_get_at(&list, 1) == &three);
+	assert(pointer_list_get_count(&list) == 2);
+	assert(pointer_list_get_at(&list, 0) == &one);
+	assert(pointer_list_get_at(&list, 1) == &three);
 }
 
 /* Replacing the entry in [1] with NULL must fail without modifying it. */
 static void test_set_at_rejects_null(void) {
 	int one = 1;
 	void* items[1] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 1, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	bool replaced;
 
-	replaced = lwc_arraylist_set_at(&list, 0, NULL);
+	replaced = pointer_list_set_at(&list, 0, NULL);
 
 	assert(!replaced);
-	assert(lwc_arraylist_get_at(&list, 0) == &one);
+	assert(pointer_list_get_at(&list, 0) == &one);
 }
 
 /* Index 1 is free in [1]. A replacement there must not append 2. */
@@ -206,13 +209,13 @@ static void test_set_at_rejects_index_equal_to_count(void) {
 	int one = 1;
 	int two = 2;
 	void* items[2] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 2, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
 	bool replaced;
 
-	replaced = lwc_arraylist_set_at(&list, 1, &two);
+	replaced = pointer_list_set_at(&list, 1, &two);
 
 	assert(!replaced);
-	assert(lwc_arraylist_get_count(&list) == 1);
+	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &one && items[1] == NULL);
 }
 
@@ -223,13 +226,13 @@ static void test_remove_at_shifts_the_suffix_left(void) {
 	int three = 3;
 	int four = 4;
 	void* items[4] = { &one, &two, &three, &four };
-	struct lwc_arraylist list = { .items = items, .capacity = 4, .count = 4 };
+	pointer_list list = { .items = items, .capacity = 4, .count = 4 };
 	void* removed;
 
-	removed = lwc_arraylist_remove_at(&list, 1);
+	removed = pointer_list_remove_at(&list, 1);
 
 	assert(removed == &two);
-	assert(lwc_arraylist_get_count(&list) == 3);
+	assert(pointer_list_get_count(&list) == 3);
 	assert(items[0] == &one && items[1] == &three && items[2] == &four);
 	assert(items[3] == NULL);
 }
@@ -241,13 +244,13 @@ static void test_swap_remove_at_fills_gap_with_last_entry(void) {
 	int three = 3;
 	int four = 4;
 	void* items[4] = { &one, &two, &three, &four };
-	struct lwc_arraylist list = { .items = items, .capacity = 4, .count = 4 };
+	pointer_list list = { .items = items, .capacity = 4, .count = 4 };
 	void* removed;
 
-	removed = lwc_arraylist_swap_remove_at(&list, 1);
+	removed = pointer_list_swap_remove_at(&list, 1);
 
 	assert(removed == &two);
-	assert(lwc_arraylist_get_count(&list) == 3);
+	assert(pointer_list_get_count(&list) == 3);
 	assert(items[0] == &one && items[1] == &four && items[2] == &three);
 	assert(items[3] == NULL);
 }
@@ -256,13 +259,13 @@ static void test_swap_remove_at_fills_gap_with_last_entry(void) {
 static void test_swap_remove_at_handles_the_only_entry(void) {
 	int one = 1;
 	void* items[1] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 1, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	void* removed;
 
-	removed = lwc_arraylist_swap_remove_at(&list, 0);
+	removed = pointer_list_swap_remove_at(&list, 0);
 
 	assert(removed == &one);
-	assert(lwc_arraylist_is_empty(&list));
+	assert(pointer_list_is_empty(&list));
 	assert(items[0] == NULL);
 }
 
@@ -270,15 +273,15 @@ static void test_swap_remove_at_handles_the_only_entry(void) {
 static void test_removal_rejects_index_equal_to_count(void) {
 	int one = 1;
 	void* items[2] = { &one };
-	struct lwc_arraylist list = { .items = items, .capacity = 2, .count = 1 };
+	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
 	void* ordered;
 	void* unordered;
 
-	ordered = lwc_arraylist_remove_at(&list, 1);
-	unordered = lwc_arraylist_swap_remove_at(&list, 1);
+	ordered = pointer_list_remove_at(&list, 1);
+	unordered = pointer_list_swap_remove_at(&list, 1);
 
 	assert(ordered == NULL && unordered == NULL);
-	assert(lwc_arraylist_get_count(&list) == 1);
+	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &one && items[1] == NULL);
 }
 
@@ -288,15 +291,15 @@ static void test_remove_first_and_last_keep_entries_contiguous(void) {
 	int two = 2;
 	int three = 3;
 	void* items[3] = { &one, &two, &three };
-	struct lwc_arraylist list = { .items = items, .capacity = 3, .count = 3 };
+	pointer_list list = { .items = items, .capacity = 3, .count = 3 };
 	void* first;
 	void* last;
 
-	first = lwc_arraylist_remove_first(&list);
-	last = lwc_arraylist_remove_last(&list);
+	first = pointer_list_remove_first(&list);
+	last = pointer_list_remove_last(&list);
 
 	assert(first == &one && last == &three);
-	assert(lwc_arraylist_get_count(&list) == 1);
+	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &two && items[1] == NULL && items[2] == NULL);
 }
 
@@ -305,13 +308,13 @@ static void test_clear_preserves_slots_and_capacity(void) {
 	int one = 1;
 	int two = 2;
 	void* items[2] = { &one, &two };
-	struct lwc_arraylist list = { .items = items, .capacity = 2, .count = 2 };
+	pointer_list list = { .items = items, .capacity = 2, .count = 2 };
 
-	lwc_arraylist_clear(&list);
+	pointer_list_clear(&list);
 
-	assert(lwc_arraylist_is_empty(&list));
-	assert(lwc_arraylist_get_capacity(&list) == 2);
-	assert(lwc_arraylist_get_at(&list, 0) == NULL);
+	assert(pointer_list_is_empty(&list));
+	assert(pointer_list_get_capacity(&list) == 2);
+	assert(pointer_list_get_at(&list, 0) == NULL);
 	assert(items[0] == &one && items[1] == &two);
 }
 
@@ -320,21 +323,21 @@ static void test_iterator_preserves_duplicates_and_stays_exhausted(void) {
 	int one = 1;
 	int two = 2;
 	void* items[3] = { &two, &one, &two };
-	struct lwc_arraylist list = { .items = items, .capacity = 3, .count = 3 };
-	struct lwc_arraylist_iter iter;
+	pointer_list list = { .items = items, .capacity = 3, .count = 3 };
+	pointer_list_iter iter;
 	void* entry;
 
-	lwc_arraylist_get_iter(&list, &iter);
+	pointer_list_get_iter(&list, &iter);
 
-	entry = lwc_arraylist_iter_next(&iter);
+	entry = pointer_list_iter_next(&iter);
 	assert(entry == &two);
-	entry = lwc_arraylist_iter_next(&iter);
+	entry = pointer_list_iter_next(&iter);
 	assert(entry == &one);
-	entry = lwc_arraylist_iter_next(&iter);
+	entry = pointer_list_iter_next(&iter);
 	assert(entry == &two);
-	entry = lwc_arraylist_iter_next(&iter);
+	entry = pointer_list_iter_next(&iter);
 	assert(entry == NULL);
-	entry = lwc_arraylist_iter_next(&iter);
+	entry = pointer_list_iter_next(&iter);
 	assert(entry == NULL);
 }
 

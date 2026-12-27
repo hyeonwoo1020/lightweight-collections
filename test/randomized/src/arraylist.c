@@ -9,15 +9,18 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+#define LWC_TEMPLATE LWC_ARRAYLIST(int_list, int)
+#include <lwc/template.h>
+
 /* Check the contiguous entries after insertions, replacements and both removal modes. */
 int main(void) {
 	enum { CAPACITY = 5 };
-	struct lwc_arraylist list;
-	struct lwc_arraylist_iter iter;
-	void* items[CAPACITY];
-	void* expected[CAPACITY];
+	int_list list;
+	int_list_iter iter;
+	int* items[CAPACITY];
+	int* expected[CAPACITY];
 	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
-	void* item;
+	int* item;
 	size_t count = 0;
 	size_t index;
 	size_t i;
@@ -27,7 +30,7 @@ int main(void) {
 	bool inserted;
 	bool replaced;
 
-	initialized = lwc_arraylist_init(&list, items, CAPACITY);
+	initialized = int_list_init(&list, items, CAPACITY);
 	assert(initialized);
 
 	srand(42);
@@ -35,11 +38,11 @@ int main(void) {
 		operation = rand() % 41;
 		index = (size_t)rand() % (count + 2);
 		if(operation == 0) {
-			lwc_arraylist_clear(&list);
+			int_list_clear(&list);
 			count = 0;
 		} else if(operation <= 16) {
 			item = &values[rand() % CAPACITY];
-			inserted = lwc_arraylist_insert_at(&list, index, item);
+			inserted = int_list_insert_at(&list, index, item);
 			assert(inserted == (index <= count && count < CAPACITY));
 
 			if(index <= count && count < CAPACITY) {
@@ -52,13 +55,13 @@ int main(void) {
 			}
 		} else if(operation <= 24) {
 			item = &values[rand() % CAPACITY];
-			replaced = lwc_arraylist_set_at(&list, index, item);
+			replaced = int_list_set_at(&list, index, item);
 			assert(replaced == (index < count));
 
 			if(index < count)
 				expected[index] = item;
 		} else if(operation <= 32) {
-			item = lwc_arraylist_remove_at(&list, index);
+			item = int_list_remove_at(&list, index);
 			assert(item == (index < count ? expected[index] : NULL));
 
 			if(index < count) {
@@ -68,7 +71,7 @@ int main(void) {
 				}
 			}
 		} else {
-			item = lwc_arraylist_swap_remove_at(&list, index);
+			item = int_list_swap_remove_at(&list, index);
 			assert(item == (index < count ? expected[index] : NULL));
 
 			if(index < count) {
@@ -77,22 +80,22 @@ int main(void) {
 			}
 		}
 
-		assert(lwc_arraylist_get_count(&list) == count);
-		assert(lwc_arraylist_is_empty(&list) == (count == 0));
-		assert(lwc_arraylist_is_full(&list) == (count == CAPACITY));
-		assert(lwc_arraylist_get_first(&list) == (count == 0 ? NULL : expected[0]));
-		assert(lwc_arraylist_get_last(&list) == (count == 0 ? NULL : expected[count - 1]));
-		assert(lwc_arraylist_get_at(&list, count) == NULL);
+		assert(int_list_get_count(&list) == count);
+		assert(int_list_is_empty(&list) == (count == 0));
+		assert(int_list_is_full(&list) == (count == CAPACITY));
+		assert(int_list_get_first(&list) == (count == 0 ? NULL : expected[0]));
+		assert(int_list_get_last(&list) == (count == 0 ? NULL : expected[count - 1]));
+		assert(int_list_get_at(&list, count) == NULL);
 
-		lwc_arraylist_get_iter(&list, &iter);
+		int_list_get_iter(&list, &iter);
 		for(i = 0; i < count; i++) {
 			assert(items[i] == expected[i]);
-			assert(lwc_arraylist_get_at(&list, i) == expected[i]);
-			item = lwc_arraylist_iter_next(&iter);
+			assert(int_list_get_at(&list, i) == expected[i]);
+			item = int_list_iter_next(&iter);
 			assert(item == expected[i]);
 		}
 
-		item = lwc_arraylist_iter_next(&iter);
+		item = int_list_iter_next(&iter);
 		assert(item == NULL);
 	}
 

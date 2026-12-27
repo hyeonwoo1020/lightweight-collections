@@ -9,22 +9,32 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
+/** @brief A double-ended queue backed by a caller-owned circular array. */
 typedef struct LWC_TYPE {
-	LWC_ITEM_TYPE** items;
-	size_t capacity;
-	size_t count;
-	size_t head;
+	LWC_ITEM_TYPE** items; /**< Array of item pointers. */
+	size_t capacity; /**< Number of slots in the array. */
+	size_t count; /**< Number of occupied slots. */
+	size_t head; /**< Index of the first entry when nonempty. */
 } LWC_TYPE;
 
+/** @brief Iterator from the first entry to the last. */
 typedef struct LWC_NAME(_iter) {
-	const LWC_TYPE* self;
-	size_t next;
+	const LWC_TYPE* self; /**< Deque being traversed. */
+	size_t next; /**< Offset from the head of the deque. */
 } LWC_NAME(_iter);
 
 static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset) {
 	return lwc_circular_slot(lwc_self->head, lwc_self->capacity, lwc_offset);
 }
 
+/**
+ * @brief Initializes an empty deque.
+ * @param[out] lwc_self Deque to initialize.
+ * @param[in] lwc_items Storage for capacity item pointers.
+ * @param[in] lwc_capacity Number of usable slots.
+ * @return true on success, false if items is NULL or capacity is zero.
+ * @note Initialization leaves the array untouched. Failure preserves the deque.
+ */
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
 	if(lwc_items == NULL)
 		return false;
@@ -39,11 +49,23 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items
 	return true;
 }
 
+/**
+ * @brief Empties the deque.
+ * @param[in,out] lwc_self Deque to clear.
+ * @note Leaves the array untouched. Unused slots may contain stale pointers.
+ */
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 	lwc_self->count = 0;
 	lwc_self->head = 0;
 }
 
+/**
+ * @brief Prepends an item to the deque.
+ * @param[in,out] lwc_self Deque to update.
+ * @param[in] lwc_item Pointer to store.
+ * @return true on success, false if item is NULL or the deque is full.
+ * @note Failure leaves the deque and its entries unchanged.
+ */
 static inline bool LWC_NAME(_push_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
 	if(lwc_item == NULL)
 		return false;
@@ -57,6 +79,13 @@ static inline bool LWC_NAME(_push_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_
 	return true;
 }
 
+/**
+ * @brief Appends an item to the deque.
+ * @param[in,out] lwc_self Deque to update.
+ * @param[in] lwc_item Pointer to store.
+ * @return true on success, false if item is NULL or the deque is full.
+ * @note Failure leaves the deque and its entries unchanged.
+ */
 static inline bool LWC_NAME(_push_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
 	if(lwc_item == NULL)
 		return false;
@@ -69,6 +98,11 @@ static inline bool LWC_NAME(_push_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_i
 	return true;
 }
 
+/**
+ * @brief Removes and returns the first entry.
+ * @param[in,out] lwc_self Deque to update.
+ * @return The removed pointer or NULL if the deque is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_pop_first)(LWC_TYPE* lwc_self) {
 	LWC_ITEM_TYPE* lwc_item;
 
@@ -82,6 +116,11 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_pop_first)(LWC_TYPE* lwc_self) {
 	return lwc_item;
 }
 
+/**
+ * @brief Removes and returns the last entry.
+ * @param[in,out] lwc_self Deque to update.
+ * @return The removed pointer or NULL if the deque is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_pop_last)(LWC_TYPE* lwc_self) {
 	size_t lwc_index;
 	LWC_ITEM_TYPE* lwc_item;
@@ -96,10 +135,20 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_pop_last)(LWC_TYPE* lwc_self) {
 	return lwc_item;
 }
 
+/**
+ * @brief Gets the first entry without removing it.
+ * @param[in] lwc_self Deque to inspect.
+ * @return The first pointer or NULL if the deque is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == 0 ? NULL : lwc_self->items[lwc_self->head];
 }
 
+/**
+ * @brief Gets the last entry without removing it.
+ * @param[in] lwc_self Deque to inspect.
+ * @return The last pointer or NULL if the deque is empty.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
 	if(lwc_self->count == 0)
 		return NULL;
@@ -107,6 +156,12 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
 	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
 }
 
+/**
+ * @brief Gets an entry by its position in the deque.
+ * @param[in] lwc_self Deque to inspect.
+ * @param[in] lwc_index Zero-based offset from the front.
+ * @return The stored pointer or NULL if index is at least the entry count.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index) {
 	if(lwc_index >= lwc_self->count)
 		return NULL;
@@ -114,27 +169,58 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t 
 	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_index)];
 }
 
+/**
+ * @brief Gets the capacity of the deque.
+ * @param[in] lwc_self Deque to inspect.
+ * @return The number of usable slots.
+ */
 static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
 	return lwc_self->capacity;
 }
 
+/**
+ * @brief Counts the entries in the deque.
+ * @param[in] lwc_self Deque to inspect.
+ * @return The number of occupied slots.
+ */
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count;
 }
 
+/**
+ * @brief Checks whether the deque is empty.
+ * @param[in] lwc_self Deque to inspect.
+ * @return true if the deque has no entries, false otherwise.
+ */
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == 0;
 }
 
+/**
+ * @brief Checks whether the deque is full.
+ * @param[in] lwc_self Deque to inspect.
+ * @return true if all slots are occupied, false otherwise.
+ */
 static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
 	return lwc_self->count == lwc_self->capacity;
 }
 
+/**
+ * @brief Initializes an iterator from front to back.
+ * @param[in] lwc_self Deque to traverse.
+ * @param[out] lwc_iter Iterator to initialize.
+ */
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
 	lwc_iter->self = lwc_self;
 	lwc_iter->next = 0;
 }
 
+/**
+ * @brief Returns the next entry and advances the iterator.
+ * @param[in,out] lwc_iter Iterator initialized by the generated get_iter function.
+ * @return The next pointer or NULL when exhausted.
+ * @note Any change to the deque invalidates its iterators.
+ */
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	const LWC_TYPE* lwc_self = lwc_iter->self;
 

@@ -19,6 +19,30 @@ struct event {
 #error "lwc/template.h must undefine LWC_TEMPLATE after generating a queue"
 #endif
 
+#define LWC_TEMPLATE LWC_QUEUE(const_event_queue, const struct event)
+#include <lwc/template.h>
+
+/* A second queue type stores a read-only event in a typed slot. Pop [1] to leave []. */
+static void test_queue_preserves_const_event_pointers(void) {
+	const_event_queue queue;
+	const struct event* items[1];
+	const struct event one = { .id = 1 };
+	const struct event* popped;
+	bool initialized;
+	bool pushed;
+
+	initialized = const_event_queue_init(&queue, items, 1);
+	assert(initialized);
+	pushed = const_event_queue_push(&queue, &one);
+	assert(pushed);
+	assert(items[0] == &one);
+
+	popped = const_event_queue_pop(&queue);
+
+	assert(popped == &one);
+	assert(items[0] == NULL);
+}
+
 /* The queue must reject a missing pointer array. */
 static void test_init_rejects_null_array(void) {
 	event_queue queue;
@@ -140,6 +164,7 @@ static void test_clear_drops_all_occurrences_without_changing_the_item(void) {
 }
 
 int main(void) {
+	test_queue_preserves_const_event_pointers();
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
 	test_queue_rejects_null_and_returns_null_when_empty();

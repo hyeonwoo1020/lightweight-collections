@@ -106,7 +106,8 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*`, `lwc_stack_*`, `lwc_ringbuffer_*`, `lwc_deque_*` and `lwc_arraylist_*` store `void*` entries. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
+- **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists use only the generated API. They require no link to `lwc`. For an item type `T`, supply a `T* items[N]` array. To store pointers to different object types, use `LWC_QUEUE(pointer_queue, void)` with `void* items[N]`.
+- **Base API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 
 ### Node lifetime
 
@@ -415,7 +416,7 @@ struct event {
 #include <lwc/template.h>
 ```
 
-The queue uses a circular array. The stack stores pointers in consecutive slots starting at index zero, with the top at `items[count - 1]` when nonempty. The caller supplies a separate fixed-capacity array for each collection, such as `struct event* items[3]` for the typed API or `void* items[3]` for the base API. All three slots are usable. Any positive capacity works.
+The queue uses a circular array. The stack stores pointers in consecutive slots starting at index zero, with the top at `items[count - 1]` when nonempty. The caller supplies a separate fixed-capacity array for each collection, such as `struct event* items[3]`. All three slots are usable. Any positive capacity works.
 
 | Operation | FIFO queue | LIFO stack |
 |---|---|---|
@@ -427,7 +428,7 @@ The queue uses a circular array. The stack stores pointers in consecutive slots 
 - **Initialization** — `event_queue_init(&queue, items, 3)` initializes an empty queue. Both initializers return `false` for a NULL array or zero capacity and leave the collection unchanged.
 - **Ownership** — Keep the array available and each item alive until you remove its last entry. You can push the same pointer more than once.
 - **Boundary cases** — `push` returns `false` for a NULL item or a full collection and preserves all entries. Popping or inspecting an empty collection returns `NULL`.
-- **State** — Both APIs provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
+- **State** — Both collections provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
 - **Traversal** — Changes invalidate iterators. Traversal takes O(n) time. Each individual operation takes O(1).
 
 **[Event queue](examples/src/queue.c)** — With two slots, pop `connect` from the full queue and retry pushing `close`. The queue now returns `send`, then `close`.
@@ -449,7 +450,7 @@ struct event {
 #include <lwc/template.h>
 ```
 
-Use `struct event* items[2]` with `event_buffer_init(&buffer, items, 2)` or `void* items[2]` with `lwc_ringbuffer_init(&buffer, items, 2)`. Both APIs accept any positive capacity. A NULL array or zero capacity returns `false` and leaves the buffer unchanged.
+Use `struct event* items[2]` with `event_buffer_init(&buffer, items, 2)`. Any positive capacity is valid. A NULL array or zero capacity returns `false` and leaves the buffer unchanged.
 
 | Operation | Behavior |
 |---|---|
@@ -481,7 +482,7 @@ struct job {
 
 The deque stores pointers in a circular array. The array list keeps the first `count` slots contiguous. Both use zero-based indices and a fixed capacity.
 
-- **Storage** — Supply a separate array for each collection. Use `struct job* items[3]` with the typed API or `void* items[3]` with the base API. Keep the array at a stable address and each item alive until its last entry is removed. Duplicate pointers are allowed.
+- **Storage** — Supply a separate array for each collection. For example, declare `struct job* items[3]` to store three job pointers. Keep the array at a stable address and each item alive until its last entry is removed. Duplicate pointers are allowed.
 - **Initialization** — `job_deque_init(&jobs, deque_items, 3)` and `job_list_init(&list, list_items, 3)` each start with all three slots available. A NULL array or zero capacity returns `false` and leaves the collection unchanged.
 - **Insertion and replacement** — These operations return `true` on success. They return `false` for a NULL item, an invalid index or an insertion into a full collection. Failure leaves all entries unchanged.
 - **Lookup and removal** — These operations return the requested pointer or `NULL` if the collection is empty or the index is outside the occupied range.
@@ -675,7 +676,8 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`, `lwc_stack_*`, `lwc_ringbuffer_*`, `lwc_deque_*`, `lwc_arraylist_*`는 `void*`를 저장합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
+- **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 템플릿으로 생성한 API만 사용하며 `lwc`를 링크할 필요가 없습니다. 항목 타입이 `T`이면 `T* items[N]` 배열을 준비합니다. 여러 타입의 객체 포인터를 한 큐에 저장하려면 `LWC_QUEUE(pointer_queue, void)`로 선언하고 `void* items[N]`을 사용합니다.
+- **기본 API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 
 ### 노드 수명
 
@@ -984,7 +986,7 @@ struct event {
 #include <lwc/template.h>
 ```
 
-큐는 원형 배열을 사용합니다. 스택은 배열의 첫 칸부터 항목 포인터를 연속으로 저장하며, 비어 있지 않을 때 맨 위 항목은 `items[count - 1]`에 있습니다. 호출자가 자료구조마다 별도의 고정 용량 배열을 준비합니다. 타입별 API에서는 `struct event* items[3]`, 기본 API에서는 `void* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
+큐는 원형 배열을 사용합니다. 스택은 배열의 첫 칸부터 항목 포인터를 연속으로 저장하며, 비어 있지 않을 때 맨 위 항목은 `items[count - 1]`에 있습니다. 호출자가 자료구조마다 별도의 고정 용량 배열을 준비합니다. 예를 들어 `struct event* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
 
 | 연산 | FIFO 큐 | LIFO 스택 |
 |---|---|---|
@@ -996,7 +998,7 @@ struct event {
 - **초기화** — `event_queue_init(&queue, items, 3)`으로 빈 큐를 초기화합니다. 큐와 스택 모두 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 - **소유권** — 사용 중인 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 해당 포인터를 모두 제거할 때까지 항목을 유지합니다.
 - **경계 조건** — `push`는 항목이 `NULL`이거나 빈 칸이 없으면 기존 항목을 유지하고 `false`를 반환합니다. 비어 있을 때 항목을 조회하거나 꺼내면 `NULL`을 반환합니다.
-- **상태 관리** — 두 API 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
+- **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — 자료구조를 변경하면 반복자가 무효화됩니다. 전체 순회는 O(n), 개별 연산은 O(1)입니다.
 
 **[이벤트 큐](examples/src/queue.c)** — 용량이 2인 큐가 가득 차면 `connect`를 꺼내고 `close` 삽입을 다시 시도합니다. 이후 `send`, `close` 순서로 꺼냅니다.
@@ -1018,7 +1020,7 @@ struct event {
 #include <lwc/template.h>
 ```
 
-타입별 API는 `struct event* items[2]`를 준비해 `event_buffer_init(&buffer, items, 2)`를 호출하고, 기본 API는 `void* items[2]`를 준비해 `lwc_ringbuffer_init(&buffer, items, 2)`를 호출합니다. 두 API 모두 1 이상의 모든 용량을 지원합니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
+`struct event* items[2]`를 준비해 `event_buffer_init(&buffer, items, 2)`를 호출합니다. 1 이상의 모든 용량을 지원합니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 
 | 연산 | 동작 |
 |---|---|
@@ -1050,11 +1052,11 @@ struct job {
 
 덱은 원형 배열에 포인터를 저장합니다. 배열 리스트는 배열의 첫 칸부터 `count`개를 연속으로 사용합니다. 두 자료구조 모두 인덱스는 0부터 시작하며 용량은 고정됩니다.
 
-- **저장 공간** — 자료구조마다 별도의 배열을 준비합니다. 타입별 API에서는 `struct job* items[3]`, 기본 API에서는 `void* items[3]`을 사용합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
+- **저장 공간** — 자료구조마다 별도의 배열을 준비합니다. 예를 들어 작업 포인터 3개를 저장하려면 `struct job* items[3]`을 사용합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
 - **초기화** — `job_deque_init(&jobs, deque_items, 3)`과 `job_list_init(&list, list_items, 3)`은 각각 세 칸을 모두 사용할 수 있는 빈 자료구조를 만듭니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 - **삽입과 교체** — 성공하면 `true`를 반환합니다. 항목이 `NULL`이거나 인덱스가 범위를 벗어난 경우, 또는 가득 찬 상태에서 삽입하는 경우에는 기존 상태를 유지하고 `false`를 반환합니다.
 - **조회와 삭제** — 해당 항목의 포인터를 반환합니다. 자료구조가 비어 있거나 인덱스가 사용 중인 범위를 벗어나면 `NULL`을 반환합니다.
-- **상태 관리** — 두 API 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
+- **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — `LWC_FOREACH`는 첫 항목부터 마지막 항목까지 O(n)에 순회합니다. 자료구조를 변경하면 반복자가 무효화됩니다.
 
 | 연산 | 덱 | 배열 리스트 | 최악 시간 복잡도 |
