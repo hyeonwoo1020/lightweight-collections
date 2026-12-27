@@ -2,7 +2,7 @@
  * @file
  * @brief Checks item identity and traversal for typed singly linked lists.
  */
-#include <lwc/slinkedlist.h>
+#include <lwc/forwardlist.h>
 
 #undef NDEBUG
 #include <assert.h>
@@ -10,14 +10,14 @@
 
 struct item {
 	int value;
-	struct lwc_slinkedlist_node node;
-	struct lwc_slinkedlist_node other_node;
+	struct lwc_forwardlist_node node;
+	struct lwc_forwardlist_node other_node;
 };
 
-#define LWC_TEMPLATE LWC_SLINKEDLIST(item_list, struct item, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_SLINKEDLIST(other_list, struct item, other_node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(other_list, struct item, other_node)
 #include <lwc/template.h>
 
 #ifdef LWC_TEMPLATE

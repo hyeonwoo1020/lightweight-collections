@@ -37,6 +37,6 @@ independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_dlinkedlist_test randomized_slinkedlist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

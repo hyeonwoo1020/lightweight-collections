@@ -2,83 +2,83 @@
  * @file
  * @brief Generates a typed intrusive singly linked list for lwc/template.h.
  */
-#include "lwc/slinkedlist.h"
+#include "lwc/forwardlist.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
 typedef struct LWC_TYPE {
-	struct lwc_slinkedlist list;
+	struct lwc_forwardlist list;
 } LWC_TYPE;
 
 typedef struct LWC_NAME(_iter) {
-	struct lwc_slinkedlist_iter iter;
+	struct lwc_forwardlist_iter iter;
 } LWC_NAME(_iter);
 
-#define LWC_TMPL_NODE_TYPE struct lwc_slinkedlist_node
+#define LWC_TMPL_NODE_TYPE struct lwc_forwardlist_node
 #include "../internal/from_node.h"
 #undef LWC_TMPL_NODE_TYPE
 
 static inline void LWC_NAME(_init)(LWC_TYPE* lwc_self) {
-	lwc_slinkedlist_init(&lwc_self->list);
+	lwc_forwardlist_init(&lwc_self->list);
 }
 
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
-	lwc_slinkedlist_clear(&lwc_self->list);
+	lwc_forwardlist_clear(&lwc_self->list);
 }
 
 static inline void LWC_NAME(_add_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_slinkedlist_add_last(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
+	lwc_forwardlist_add_last(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
 }
 
 static inline void LWC_NAME(_add_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_slinkedlist_add_first(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
+	lwc_forwardlist_add_first(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
 }
 
 static inline void LWC_NAME(_insert_after)(LWC_TYPE* lwc_self,
 		LWC_ITEM_TYPE* lwc_position, LWC_ITEM_TYPE* lwc_item) {
-	lwc_slinkedlist_insert_after(&lwc_self->list, &lwc_position->LWC_NODE_MEMBER, &lwc_item->LWC_NODE_MEMBER);
+	lwc_forwardlist_insert_after(&lwc_self->list, &lwc_position->LWC_NODE_MEMBER, &lwc_item->LWC_NODE_MEMBER);
 }
 
 static inline void LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_slinkedlist_remove(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
+	lwc_forwardlist_remove(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_remove_first)(LWC_TYPE* lwc_self) {
-	return LWC_NAME(_from_node)(lwc_slinkedlist_remove_first(&lwc_self->list));
+	return LWC_NAME(_from_node)(lwc_forwardlist_remove_first(&lwc_self->list));
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_remove_after)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_position) {
-	return LWC_NAME(_from_node)(lwc_slinkedlist_remove_after(&lwc_self->list, &lwc_position->LWC_NODE_MEMBER));
+	return LWC_NAME(_from_node)(lwc_forwardlist_remove_after(&lwc_self->list, &lwc_position->LWC_NODE_MEMBER));
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
-	return LWC_NAME(_from_node)(lwc_slinkedlist_get_first(&lwc_self->list));
+	return LWC_NAME(_from_node)(lwc_forwardlist_get_first(&lwc_self->list));
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
-	return LWC_NAME(_from_node)(lwc_slinkedlist_get_last(&lwc_self->list));
+	return LWC_NAME(_from_node)(lwc_forwardlist_get_last(&lwc_self->list));
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_next)(const LWC_ITEM_TYPE* lwc_item) {
-	return LWC_NAME(_from_node)(lwc_slinkedlist_get_next(&lwc_item->LWC_NODE_MEMBER));
+	return LWC_NAME(_from_node)(lwc_forwardlist_get_next(&lwc_item->LWC_NODE_MEMBER));
 }
 
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
-	return lwc_slinkedlist_get_count(&lwc_self->list);
+	return lwc_forwardlist_get_count(&lwc_self->list);
 }
 
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return lwc_slinkedlist_is_empty(&lwc_self->list);
+	return lwc_forwardlist_is_empty(&lwc_self->list);
 }
 
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
-	lwc_slinkedlist_get_iter(&lwc_self->list, &lwc_iter->iter);
+	lwc_forwardlist_get_iter(&lwc_self->list, &lwc_iter->iter);
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
-	return LWC_NAME(_from_node)(lwc_slinkedlist_iter_next(&lwc_iter->iter));
+	return LWC_NAME(_from_node)(lwc_forwardlist_iter_next(&lwc_iter->iter));
 }
 
 #endif

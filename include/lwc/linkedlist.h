@@ -7,8 +7,8 @@
  * @note A const list still provides mutable node pointers. Use list operations
  *       to change the links of a node while it belongs to a list.
  */
-#ifndef LWC_DLINKEDLIST_H
-#define LWC_DLINKEDLIST_H
+#ifndef LWC_LINKEDLIST_H
+#define LWC_LINKEDLIST_H
 
 #include "lwc/foreach.h"
 
@@ -20,21 +20,21 @@
  *
  * @note Use a separate node for each list the item belongs to at the same time.
  */
-struct lwc_dlinkedlist_node {
-	struct lwc_dlinkedlist_node* prev; /**< Previous node, or NULL at the head. */
-	struct lwc_dlinkedlist_node* next; /**< Next node, or NULL at the tail. */
+struct lwc_linkedlist_node {
+	struct lwc_linkedlist_node* prev; /**< Previous node, or NULL at the head. */
+	struct lwc_linkedlist_node* next; /**< Next node, or NULL at the tail. */
 };
 
 /** @brief An intrusive doubly linked list. */
-struct lwc_dlinkedlist {
-	struct lwc_dlinkedlist_node* head; /**< First node, or NULL if empty. */
-	struct lwc_dlinkedlist_node* tail; /**< Last node, or NULL if empty. */
+struct lwc_linkedlist {
+	struct lwc_linkedlist_node* head; /**< First node, or NULL if empty. */
+	struct lwc_linkedlist_node* tail; /**< Last node, or NULL if empty. */
 	size_t count; /**< Number of nodes in the list. */
 };
 
 /** @brief Forward iterator for a doubly linked list. */
-struct lwc_dlinkedlist_iter {
-	struct lwc_dlinkedlist_node* next; /**< Next node to visit, or NULL when exhausted. */
+struct lwc_linkedlist_iter {
+	struct lwc_linkedlist_node* next; /**< Next node to visit, or NULL when exhausted. */
 };
 
 #ifdef __cplusplus
@@ -47,7 +47,7 @@ extern "C" {
  *
  * @note Reinitializing a list does not unlink its existing nodes.
  */
-void lwc_dlinkedlist_init(struct lwc_dlinkedlist* self);
+void lwc_linkedlist_init(struct lwc_linkedlist* self);
 
 /**
  * @brief Empties the list in O(1) time.
@@ -56,7 +56,7 @@ void lwc_dlinkedlist_init(struct lwc_dlinkedlist* self);
  *       nodes and their links untouched. You may reinsert the nodes, but
  *       do not follow their old links or remove them from the cleared list.
  */
-void lwc_dlinkedlist_clear(struct lwc_dlinkedlist* self);
+void lwc_linkedlist_clear(struct lwc_linkedlist* self);
 
 /**
  * @brief Appends a node to the end of the list.
@@ -64,7 +64,7 @@ void lwc_dlinkedlist_clear(struct lwc_dlinkedlist* self);
  * @param[in,out] node Node to append.
  * @pre The node must not belong to any list.
  */
-void lwc_dlinkedlist_add_last(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node);
+void lwc_linkedlist_add_last(struct lwc_linkedlist* self, struct lwc_linkedlist_node* node);
 
 /**
  * @brief Inserts a node at the start of the list.
@@ -72,7 +72,7 @@ void lwc_dlinkedlist_add_last(struct lwc_dlinkedlist* self, struct lwc_dlinkedli
  * @param[in,out] node Node to insert.
  * @pre The node must not belong to any list.
  */
-void lwc_dlinkedlist_add_first(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node);
+void lwc_linkedlist_add_first(struct lwc_linkedlist* self, struct lwc_linkedlist_node* node);
 
 /**
  * @brief Inserts a node immediately before another node.
@@ -81,8 +81,8 @@ void lwc_dlinkedlist_add_first(struct lwc_dlinkedlist* self, struct lwc_dlinkedl
  * @param[in,out] node Node to insert.
  * @pre The position must belong to this list and the new node must not belong to any list.
  */
-void lwc_dlinkedlist_insert_before(struct lwc_dlinkedlist* self,
-		struct lwc_dlinkedlist_node* position, struct lwc_dlinkedlist_node* node);
+void lwc_linkedlist_insert_before(struct lwc_linkedlist* self,
+		struct lwc_linkedlist_node* position, struct lwc_linkedlist_node* node);
 
 /**
  * @brief Inserts a node immediately after another node.
@@ -91,8 +91,8 @@ void lwc_dlinkedlist_insert_before(struct lwc_dlinkedlist* self,
  * @param[in,out] node Node to insert.
  * @pre The position must belong to this list and the new node must not belong to any list.
  */
-void lwc_dlinkedlist_insert_after(struct lwc_dlinkedlist* self,
-		struct lwc_dlinkedlist_node* position, struct lwc_dlinkedlist_node* node);
+void lwc_linkedlist_insert_after(struct lwc_linkedlist* self,
+		struct lwc_linkedlist_node* position, struct lwc_linkedlist_node* node);
 
 /**
  * @brief Removes a specific node from the list.
@@ -100,35 +100,35 @@ void lwc_dlinkedlist_insert_after(struct lwc_dlinkedlist* self,
  * @param[in,out] node Node to remove.
  * @pre The node must be non-NULL and belong to this list.
  */
-void lwc_dlinkedlist_remove(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node);
+void lwc_linkedlist_remove(struct lwc_linkedlist* self, struct lwc_linkedlist_node* node);
 
 /**
  * @brief Removes the first node.
  * @param[in,out] self List to update.
  * @return The removed node, or NULL if the list is empty.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_remove_first(struct lwc_dlinkedlist* self);
+struct lwc_linkedlist_node* lwc_linkedlist_remove_first(struct lwc_linkedlist* self);
 
 /**
  * @brief Removes the last node.
  * @param[in,out] self List to update.
  * @return The removed node, or NULL if the list is empty.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_remove_last(struct lwc_dlinkedlist* self);
+struct lwc_linkedlist_node* lwc_linkedlist_remove_last(struct lwc_linkedlist* self);
 
 /**
  * @brief Gets the first node without removing it.
  * @param[in] self List to inspect.
  * @return A pointer to the first node, or NULL if the list is empty.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_get_first(const struct lwc_dlinkedlist* self);
+struct lwc_linkedlist_node* lwc_linkedlist_get_first(const struct lwc_linkedlist* self);
 
 /**
  * @brief Gets the last node without removing it.
  * @param[in] self List to inspect.
  * @return A pointer to the last node, or NULL if the list is empty.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_get_last(const struct lwc_dlinkedlist* self);
+struct lwc_linkedlist_node* lwc_linkedlist_get_last(const struct lwc_linkedlist* self);
 
 /**
  * @brief Gets the next node.
@@ -136,7 +136,7 @@ struct lwc_dlinkedlist_node* lwc_dlinkedlist_get_last(const struct lwc_dlinkedli
  * @return The next node, or NULL if there is no successor.
  * @pre The node must be non-NULL.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_get_next(const struct lwc_dlinkedlist_node* node);
+struct lwc_linkedlist_node* lwc_linkedlist_get_next(const struct lwc_linkedlist_node* node);
 
 /**
  * @brief Gets the previous node.
@@ -144,39 +144,39 @@ struct lwc_dlinkedlist_node* lwc_dlinkedlist_get_next(const struct lwc_dlinkedli
  * @return The previous node, or NULL if there is no predecessor.
  * @pre The node must be non-NULL.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_get_prev(const struct lwc_dlinkedlist_node* node);
+struct lwc_linkedlist_node* lwc_linkedlist_get_prev(const struct lwc_linkedlist_node* node);
 
 /**
  * @brief Counts the nodes in the list.
  * @param[in] self List to inspect.
  * @return The number of nodes in the list.
  */
-size_t lwc_dlinkedlist_get_count(const struct lwc_dlinkedlist* self);
+size_t lwc_linkedlist_get_count(const struct lwc_linkedlist* self);
 
 /**
  * @brief Checks whether the list is empty.
  * @param[in] self List to inspect.
  * @return true if the list contains no nodes, false otherwise.
  */
-bool lwc_dlinkedlist_is_empty(const struct lwc_dlinkedlist* self);
+bool lwc_linkedlist_is_empty(const struct lwc_linkedlist* self);
 
 /**
  * @brief Initializes a forward iterator at the head of the list.
  * @param[in] self List to traverse.
  * @param[out] iter Iterator to initialize.
  */
-void lwc_dlinkedlist_get_iter(const struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_iter* iter);
+void lwc_linkedlist_get_iter(const struct lwc_linkedlist* self, struct lwc_linkedlist_iter* iter);
 
 /**
  * @brief Returns the next node and advances the iterator.
- * @param[in,out] iter Iterator initialized by lwc_dlinkedlist_get_iter().
+ * @param[in,out] iter Iterator initialized by lwc_linkedlist_get_iter().
  * @return The next node, or NULL if the iterator is exhausted.
  * @note The iterator saves the successor before returning. You may remove
  *       the returned node, but keep the saved successor linked and alive.
  * @note An exhausted iterator continues to return NULL. Call
- *       lwc_dlinkedlist_get_iter() again to restart traversal.
+ *       lwc_linkedlist_get_iter() again to restart traversal.
  */
-struct lwc_dlinkedlist_node* lwc_dlinkedlist_iter_next(struct lwc_dlinkedlist_iter* iter);
+struct lwc_linkedlist_node* lwc_linkedlist_iter_next(struct lwc_linkedlist_iter* iter);
 
 #ifdef __cplusplus
 }
@@ -186,17 +186,17 @@ struct lwc_dlinkedlist_node* lwc_dlinkedlist_iter_next(struct lwc_dlinkedlist_it
  * @brief Configures a typed doubly linked list for lwc/template.h.
  * @param list_type Name of the list type and prefix for its functions.
  * @param item_type Complete type of the items in the list.
- * @param node_member Name of the embedded struct lwc_dlinkedlist_node.
+ * @param node_member Name of the embedded struct lwc_linkedlist_node.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per list type.
  * @code{.c}
- * #include <lwc/dlinkedlist.h>
+ * #include <lwc/linkedlist.h>
  *
  * struct item {
  *     int value;
- *     struct lwc_dlinkedlist_node node;
+ *     struct lwc_linkedlist_node node;
  * };
  *
- * #define LWC_TEMPLATE LWC_DLINKEDLIST(item_list, struct item, node)
+ * #define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
  * #include <lwc/template.h>
  * @endcode
  * @note The generated functions take and return item pointers. A const list
@@ -208,7 +208,7 @@ struct lwc_dlinkedlist_node* lwc_dlinkedlist_iter_next(struct lwc_dlinkedlist_it
  *       item_list_iter_next until it returns NULL. You may remove the current
  *       item. Clearing the list invalidates its iterators and leaves nodes intact.
  */
-#define LWC_DLINKEDLIST(list_type, item_type, node_member) \
-	("lwc/tmpl/dlinkedlist.h", list_type, item_type, node_member, ())
+#define LWC_LINKEDLIST(list_type, item_type, node_member) \
+	("lwc/tmpl/linkedlist.h", list_type, item_type, node_member, ())
 
-#endif /* LWC_DLINKEDLIST_H */
+#endif /* LWC_LINKEDLIST_H */

@@ -15,8 +15,8 @@
 
 | Collection | Public header | Examples |
 |---|---|---|
-| [Intrusive doubly linked list](#doubly-linked-list) | [`<lwc/dlinkedlist.h>`](include/lwc/dlinkedlist.h) | [Basic operations](examples/src/dlinkedlist.c) |
-| [Intrusive singly linked list](#singly-linked-list) | [`<lwc/slinkedlist.h>`](include/lwc/slinkedlist.h) | [Job queue](examples/src/slinkedlist.c) |
+| [Intrusive doubly linked list](#doubly-linked-list) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [Basic operations](examples/src/linkedlist.c) |
+| [Intrusive singly linked list](#singly-linked-list) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [Job queue](examples/src/forwardlist.c) |
 | [Intrusive N-ary tree](#n-ary-tree) | [`<lwc/tree.h>`](include/lwc/tree.h) | [Device hierarchy](examples/src/tree.c) |
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
@@ -35,16 +35,16 @@
 - **Operations** — Append two items, then print and remove each one during traversal
 
 ```c
-#include <lwc/dlinkedlist.h>
+#include <lwc/linkedlist.h>
 
 #include <stdio.h>
 
 struct item {
 	int value;
-	struct lwc_dlinkedlist_node node;
+	struct lwc_linkedlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_DLINKEDLIST(item_list, struct item, node)
+#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 
 int main(void) {
@@ -69,7 +69,7 @@ int main(void) {
 **Compile and run**
 
 ```sh
-cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
+cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 ./demo
 ```
 
@@ -89,8 +89,8 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 
 | Macro | Arguments in order |
 |---|---|
-| `LWC_DLINKEDLIST` | List type, item type, node member |
-| `LWC_SLINKEDLIST` | List type, item type, node member |
+| `LWC_LINKEDLIST` | List type, item type, node member |
+| `LWC_FORWARDLIST` | List type, item type, node member |
 | `LWC_TREE` | Tree type, item type, node member |
 | `LWC_HASHTABLE` | Table type, item type, node member, key definition |
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
@@ -107,7 +107,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
 - **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists use only the generated API. They require no link to `lwc`. For an item type `T`, supply a `T* items[N]` array. To store pointers to different object types, use `LWC_QUEUE(pointer_queue, void)` with `void* items[N]`.
-- **Base API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
+- **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 
 ### Node lifetime
 
@@ -118,7 +118,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 
 ### Doubly linked list
 
-- **Embedded node** — `struct lwc_dlinkedlist_node`
+- **Embedded node** — `struct lwc_linkedlist_node`
 - **Positional insertion** — The reference item for `insert_before` or `insert_after` must belong to the list.
 - **Traversal** — [`LWC_FOREACH`](include/lwc/foreach.h) saves the next node before visiting the current item.
 - **Removal during traversal** — You may remove the current item. Keep the saved node alive and linked until traversal resumes.
@@ -135,14 +135,14 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 ### Singly linked list
 
 ```c
-#include <lwc/slinkedlist.h>
+#include <lwc/forwardlist.h>
 
 struct job {
     const char* name;
-    struct lwc_slinkedlist_node node;
+    struct lwc_forwardlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_SLINKEDLIST(job_queue, struct job, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(job_queue, struct job, node)
 #include <lwc/template.h>
 ```
 
@@ -161,7 +161,7 @@ struct job {
 | `get_first`, `get_last`, `get_next` | Return the requested item or `NULL` if absent. | O(1) |
 | `get_count`, `is_empty` | Get the item count or check for an empty list. | O(1) |
 
-**[Job queue example](examples/src/slinkedlist.c)** — Start with `sample → log → send`. Call `job_queue_remove_after(&queue, &sample)` to cancel `log`, then insert `encode` after `sample`. Repeated calls to `job_queue_remove_first` return `sample`, `encode` and `send` in order.
+**[Job queue example](examples/src/forwardlist.c)** — Start with `sample → log → send`. Call `job_queue_remove_after(&queue, &sample)` to cancel `log`, then insert `encode` after `sample`. Repeated calls to `job_queue_remove_first` return `sample`, `encode` and `send` in order.
 
 ### N-ary tree
 
@@ -585,8 +585,8 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 | 자료구조 | 공개 헤더 | 예제 |
 |---|---|---|
-| [침투형 이중 연결 리스트](#이중-연결-리스트) | [`<lwc/dlinkedlist.h>`](include/lwc/dlinkedlist.h) | [기본 연산](examples/src/dlinkedlist.c) |
-| [침투형 단일 연결 리스트](#단일-연결-리스트) | [`<lwc/slinkedlist.h>`](include/lwc/slinkedlist.h) | [작업 큐](examples/src/slinkedlist.c) |
+| [침투형 이중 연결 리스트](#이중-연결-리스트) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [기본 연산](examples/src/linkedlist.c) |
+| [침투형 단일 연결 리스트](#단일-연결-리스트) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [작업 큐](examples/src/forwardlist.c) |
 | [침투형 일반 트리](#일반-트리) | [`<lwc/tree.h>`](include/lwc/tree.h) | [장치 계층](examples/src/tree.c) |
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
@@ -605,16 +605,16 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 - **동작** — 리스트 끝에 항목 두 개를 추가한 뒤 순회하면서 각 항목의 값을 출력하고 삭제
 
 ```c
-#include <lwc/dlinkedlist.h>
+#include <lwc/linkedlist.h>
 
 #include <stdio.h>
 
 struct item {
 	int value;
-	struct lwc_dlinkedlist_node node;
+	struct lwc_linkedlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_DLINKEDLIST(item_list, struct item, node)
+#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 
 int main(void) {
@@ -639,7 +639,7 @@ int main(void) {
 **컴파일 및 실행**
 
 ```sh
-cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
+cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 ./demo
 ```
 
@@ -659,8 +659,8 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 
 | 매크로 | 인자 순서 |
 |---|---|
-| `LWC_DLINKEDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
-| `LWC_SLINKEDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
+| `LWC_LINKEDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
+| `LWC_FORWARDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
 | `LWC_TREE` | 트리 타입, 항목 타입, 노드 멤버 |
 | `LWC_HASHTABLE` | 테이블 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
@@ -677,7 +677,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
 - **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 템플릿으로 생성한 API만 사용하며 `lwc`를 링크할 필요가 없습니다. 항목 타입이 `T`이면 `T* items[N]` 배열을 준비합니다. 여러 타입의 객체 포인터를 한 큐에 저장하려면 `LWC_QUEUE(pointer_queue, void)`로 선언하고 `void* items[N]`을 사용합니다.
-- **기본 API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
+- **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 
 ### 노드 수명
 
@@ -688,7 +688,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 
 ### 이중 연결 리스트
 
-- **노드 타입** — `struct lwc_dlinkedlist_node`
+- **노드 타입** — `struct lwc_linkedlist_node`
 - **위치 지정 삽입** — `insert_before`와 `insert_after`의 기준 항목은 대상 리스트에 속해야 합니다.
 - **순회** — [`LWC_FOREACH`](include/lwc/foreach.h)는 현재 항목을 방문하기 전에 다음 노드를 저장합니다.
 - **순회 중 삭제** — 현재 항목은 삭제할 수 있습니다. 순회를 이어갈 때까지 다음 노드의 연결과 메모리를 유지합니다.
@@ -705,14 +705,14 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 ### 단일 연결 리스트
 
 ```c
-#include <lwc/slinkedlist.h>
+#include <lwc/forwardlist.h>
 
 struct job {
     const char* name;
-    struct lwc_slinkedlist_node node;
+    struct lwc_forwardlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_SLINKEDLIST(job_queue, struct job, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(job_queue, struct job, node)
 #include <lwc/template.h>
 ```
 
@@ -731,7 +731,7 @@ struct job {
 | `get_first`, `get_last`, `get_next` | 첫 항목, 마지막 항목 또는 다음 항목을 반환. 해당 항목이 없으면 `NULL` 반환 | O(1) |
 | `get_count`, `is_empty` | 항목 수 조회 또는 빈 리스트 확인 | O(1) |
 
-**[작업 큐 예제](examples/src/slinkedlist.c)** — `sample → log → send`에서 `job_queue_remove_after(&queue, &sample)`로 `log`를 취소하고 `sample` 뒤에 `encode`를 삽입합니다. `job_queue_remove_first`를 반복 호출하면 `sample`, `encode`, `send` 순서로 꺼낼 수 있습니다.
+**[작업 큐 예제](examples/src/forwardlist.c)** — `sample → log → send`에서 `job_queue_remove_after(&queue, &sample)`로 `log`를 취소하고 `sample` 뒤에 `encode`를 삽입합니다. `job_queue_remove_first`를 반복 호출하면 `sample`, `encode`, `send` 순서로 꺼낼 수 있습니다.
 
 ### 일반 트리
 

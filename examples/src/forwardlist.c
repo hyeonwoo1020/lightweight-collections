@@ -1,13 +1,13 @@
-#include <lwc/slinkedlist.h>
+#include <lwc/forwardlist.h>
 
 #include <stdio.h>
 
 struct job {
 	const char* name;
-	struct lwc_slinkedlist_node node;
+	struct lwc_forwardlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_SLINKEDLIST(job_queue, struct job, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(job_queue, struct job, node)
 #include <lwc/template.h>
 
 int main(void) {
