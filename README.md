@@ -575,6 +575,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for all collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for all collections](test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
@@ -1145,4 +1146,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 벤치마크](test/benchmark/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |
