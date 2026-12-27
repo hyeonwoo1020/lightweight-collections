@@ -18,20 +18,14 @@ typedef struct LWC_NAME(_iter) {
 
 #include "../internal/key_begin.h"
 
-static inline LWC_ITEM_TYPE* LWC_NAME(_from_node)(struct lwc_heap_node* lwc_node) {
-	void* lwc_item;
-
-	if(lwc_node == NULL)
-		return NULL;
-
-	lwc_item = (char*)lwc_node - offsetof(LWC_ITEM_TYPE, LWC_NODE_MEMBER);
-	return (LWC_ITEM_TYPE*)lwc_item;
-}
+#define LWC_TMPL_NODE_TYPE struct lwc_heap_node
+#include "../internal/from_node.h"
+#undef LWC_TMPL_NODE_TYPE
 
 static inline int LWC_NAME(_compare_nodes)(const struct lwc_heap_node* lwc_a,
 		const struct lwc_heap_node* lwc_b) {
-	const void* lwc_left = (const char*)lwc_a - offsetof(LWC_ITEM_TYPE, LWC_NODE_MEMBER);
-	const void* lwc_right = (const char*)lwc_b - offsetof(LWC_ITEM_TYPE, LWC_NODE_MEMBER);
+	const void* lwc_left = LWC_TMPL_ITEM_ADDRESS((const char*)lwc_a);
+	const void* lwc_right = LWC_TMPL_ITEM_ADDRESS((const char*)lwc_b);
 	const LWC_NAME(_key_type)* lwc_key_a = &((const LWC_ITEM_TYPE*)lwc_left)->LWC_KEY_MEMBER;
 	const LWC_NAME(_key_type)* lwc_key_b = &((const LWC_ITEM_TYPE*)lwc_right)->LWC_KEY_MEMBER;
 

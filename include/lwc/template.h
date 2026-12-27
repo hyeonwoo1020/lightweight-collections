@@ -29,6 +29,9 @@
 #define LWC_NODE_MEMBER LWC_TMPL_APPLY(LWC_TMPL_NODE, LWC_TEMPLATE)
 #define LWC_OPTIONS LWC_TMPL_APPLY(LWC_TMPL_OPTIONS, LWC_TEMPLATE)
 
+/* Accept a non-NULL char* or const char* to preserve the node's const qualification. */
+#define LWC_TMPL_ITEM_ADDRESS(node_bytes) ((node_bytes) - offsetof(LWC_ITEM_TYPE, LWC_NODE_MEMBER))
+
 #define LWC_TMPL_CONCAT_IMPL(prefix, suffix) prefix##suffix
 #define LWC_TMPL_CONCAT(prefix, suffix) LWC_TMPL_CONCAT_IMPL(prefix, suffix)
 #define LWC_NAME(suffix) LWC_TMPL_CONCAT(LWC_TYPE, suffix)
@@ -38,6 +41,7 @@
 #undef LWC_NAME
 #undef LWC_TMPL_CONCAT
 #undef LWC_TMPL_CONCAT_IMPL
+#undef LWC_TMPL_ITEM_ADDRESS
 #undef LWC_OPTIONS
 #undef LWC_NODE_MEMBER
 #undef LWC_ITEM_TYPE

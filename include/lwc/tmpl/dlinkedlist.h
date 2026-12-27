@@ -16,15 +16,9 @@ typedef struct LWC_NAME(_iter) {
 	struct lwc_dlinkedlist_iter iter;
 } LWC_NAME(_iter);
 
-static inline LWC_ITEM_TYPE* LWC_NAME(_from_node)(struct lwc_dlinkedlist_node* lwc_node) {
-	void* lwc_item;
-
-	if(lwc_node == NULL)
-		return NULL;
-
-	lwc_item = (char*)lwc_node - offsetof(LWC_ITEM_TYPE, LWC_NODE_MEMBER);
-	return (LWC_ITEM_TYPE*)lwc_item;
-}
+#define LWC_TMPL_NODE_TYPE struct lwc_dlinkedlist_node
+#include "../internal/from_node.h"
+#undef LWC_TMPL_NODE_TYPE
 
 static inline void LWC_NAME(_init)(LWC_TYPE* lwc_self) {
 	lwc_dlinkedlist_init(&lwc_self->list);
