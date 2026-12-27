@@ -1,10 +1,10 @@
-add_executable(dlist_example src/dlist.c)
-target_link_libraries(dlist_example PRIVATE lwc)
-lwc_enable_warnings(dlist_example)
+add_executable(dlinkedlist_example src/dlinkedlist.c)
+target_link_libraries(dlinkedlist_example PRIVATE lwc)
+lwc_enable_warnings(dlinkedlist_example)
 
-add_executable(slist_example src/slist.c)
-target_link_libraries(slist_example PRIVATE lwc)
-lwc_enable_warnings(slist_example)
+add_executable(slinkedlist_example src/slinkedlist.c)
+target_link_libraries(slinkedlist_example PRIVATE lwc)
+lwc_enable_warnings(slinkedlist_example)
 
 add_executable(tree_example src/tree.c)
 target_link_libraries(tree_example PRIVATE lwc)

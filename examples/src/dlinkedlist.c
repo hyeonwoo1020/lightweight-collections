@@ -1,13 +1,13 @@
-#include <lwc/dlist.h>
+#include <lwc/dlinkedlist.h>
 
 #include <stdio.h>
 
 struct item {
 	int value;
-	struct lwc_dlist_node node;
+	struct lwc_dlinkedlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_DLIST(item_list, struct item, node)
+#define LWC_TEMPLATE LWC_DLINKEDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 
 static void example_add_last(void) {

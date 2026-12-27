@@ -5,7 +5,7 @@
  * Items may have equal values. Comparing addresses verifies that each
  * wrapper returns the exact object supplied by the caller.
  */
-#include "dlist_tmpl.h"
+#include "dlinkedlist_tmpl.h"
 
 /* Keep assertions active even when the build defines NDEBUG. */
 #undef NDEBUG

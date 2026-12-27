@@ -6,7 +6,7 @@
  * tracks order by index, so a broken link cannot change the expected order.
  * An assertion failure aborts the test and CTest reports the failing check.
  */
-#include <lwc/dlist.h>
+#include <lwc/dlinkedlist.h>
 
 /* Keep assertions active even when the build defines NDEBUG. */
 #undef NDEBUG
@@ -24,12 +24,12 @@
  *       expressions skip both array accesses, so the first check is safe
  *       before the array has been populated.
  */
-static void check_list(struct lwc_dlist* list, struct lwc_dlist_node** expected, size_t count) {
+static void check_list(struct lwc_dlinkedlist* list, struct lwc_dlinkedlist_node** expected, size_t count) {
 	size_t i;
 
-	assert(lwc_dlist_get_count(list) == count);
-	assert(lwc_dlist_get_first(list) == (count == 0 ? NULL : expected[0]));
-	assert(lwc_dlist_get_last(list) == (count == 0 ? NULL : expected[count - 1]));
+	assert(lwc_dlinkedlist_get_count(list) == count);
+	assert(lwc_dlinkedlist_get_first(list) == (count == 0 ? NULL : expected[0]));
+	assert(lwc_dlinkedlist_get_last(list) == (count == 0 ? NULL : expected[count - 1]));
 
 	/*
 	 * Check each node by address. Even if a faulty update creates a cycle,
@@ -49,17 +49,17 @@ int main(void) {
 	 * length, and C99 forbids the {0} initializer on a variable-length array.
 	 */
 	enum { CAPACITY = 16 };
-	struct lwc_dlist list;
-	struct lwc_dlist_node nodes[CAPACITY] = {0};
-	struct lwc_dlist_node* expected[CAPACITY];
-	struct lwc_dlist_node* node;
+	struct lwc_dlinkedlist list;
+	struct lwc_dlinkedlist_node nodes[CAPACITY] = {0};
+	struct lwc_dlinkedlist_node* expected[CAPACITY];
+	struct lwc_dlinkedlist_node* node;
 	size_t count = 0;
 	size_t i;
 	size_t index;
 	int step;
 	int op;
 
-	lwc_dlist_init(&list);
+	lwc_dlinkedlist_init(&list);
 	check_list(&list, expected, count);
 
 	/*
@@ -90,7 +90,7 @@ int main(void) {
 
 		if(op == 0) {
 			/* The first free slot is already at the new tail position. */
-			lwc_dlist_add_last(&list, expected[count]);
+			lwc_dlinkedlist_add_last(&list, expected[count]);
 			count++;
 		} else if(op == 1) {
 			/*
@@ -98,7 +98,7 @@ int main(void) {
 			 * Copy from right to left to avoid overwriting unread entries.
 			 */
 			node = expected[count];
-			lwc_dlist_add_first(&list, node);
+			lwc_dlinkedlist_add_first(&list, node);
 			for(i = count; i > 0; i--) {
 				expected[i] = expected[i - 1];
 			}
@@ -108,15 +108,15 @@ int main(void) {
 		} else {
 			if(op == 2) {
 				index = 0;
-				node = lwc_dlist_remove_first(&list);
+				node = lwc_dlinkedlist_remove_first(&list);
 			} else if(op == 3) {
 				index = count - 1;
-				node = lwc_dlist_remove_last(&list);
+				node = lwc_dlinkedlist_remove_last(&list);
 			} else {
 				/* Any active node is valid here, including either endpoint. */
 				index = (size_t)rand() % count;
 				node = expected[index];
-				lwc_dlist_remove(&list, node);
+				lwc_dlinkedlist_remove(&list, node);
 			}
 
 			/*

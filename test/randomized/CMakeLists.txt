@@ -1,16 +1,16 @@
-add_executable(randomized_dlist_test src/dlist.c)
-target_link_libraries(randomized_dlist_test PRIVATE lwc)
-lwc_enable_warnings(randomized_dlist_test)
+add_executable(randomized_dlinkedlist_test src/dlinkedlist.c)
+target_link_libraries(randomized_dlinkedlist_test PRIVATE lwc)
+lwc_enable_warnings(randomized_dlinkedlist_test)
 
-add_test(NAME randomized_dlist_test COMMAND randomized_dlist_test)
-set_tests_properties(randomized_dlist_test PROPERTIES LABELS randomized)
+add_test(NAME randomized_dlinkedlist_test COMMAND randomized_dlinkedlist_test)
+set_tests_properties(randomized_dlinkedlist_test PROPERTIES LABELS randomized)
 
-add_executable(randomized_slist_test src/slist.c)
-target_link_libraries(randomized_slist_test PRIVATE lwc)
-lwc_enable_warnings(randomized_slist_test)
+add_executable(randomized_slinkedlist_test src/slinkedlist.c)
+target_link_libraries(randomized_slinkedlist_test PRIVATE lwc)
+lwc_enable_warnings(randomized_slinkedlist_test)
 
-add_test(NAME randomized_slist_test COMMAND randomized_slist_test)
-set_tests_properties(randomized_slist_test PROPERTIES LABELS randomized)
+add_test(NAME randomized_slinkedlist_test COMMAND randomized_slinkedlist_test)
+set_tests_properties(randomized_slinkedlist_test PROPERTIES LABELS randomized)
 
 add_executable(randomized_tree_test src/tree.c)
 target_link_libraries(randomized_tree_test PRIVATE lwc)

@@ -2,7 +2,7 @@
  * @file
  * @brief Compares singly linked list updates with an array of node pointers.
  */
-#include <lwc/slist.h>
+#include <lwc/slinkedlist.h>
 
 #undef NDEBUG
 #include <assert.h>
@@ -10,13 +10,13 @@
 #include <stdlib.h>
 
 /* Check the endpoints and every link without following a potentially cyclic list. */
-static void check_list(const struct lwc_slist* list, struct lwc_slist_node** expected, size_t count) {
+static void check_list(const struct lwc_slinkedlist* list, struct lwc_slinkedlist_node** expected, size_t count) {
 	size_t i;
 
-	assert(lwc_slist_get_count(list) == count);
-	assert(lwc_slist_is_empty(list) == (count == 0));
-	assert(lwc_slist_get_first(list) == (count == 0 ? NULL : expected[0]));
-	assert(lwc_slist_get_last(list) == (count == 0 ? NULL : expected[count - 1]));
+	assert(lwc_slinkedlist_get_count(list) == count);
+	assert(lwc_slinkedlist_is_empty(list) == (count == 0));
+	assert(lwc_slinkedlist_get_first(list) == (count == 0 ? NULL : expected[0]));
+	assert(lwc_slinkedlist_get_last(list) == (count == 0 ? NULL : expected[count - 1]));
 
 	for(i = 0; i < count; i++) {
 		assert(expected[i]->next == (i + 1 == count ? NULL : expected[i + 1]));
@@ -28,10 +28,10 @@ int main(void) {
 	enum { CAPACITY = 16 };
 	enum { ADD_FIRST, ADD_LAST, INSERT_AFTER };
 	enum { REMOVE_FIRST, REMOVE_AFTER, REMOVE };
-	struct lwc_slist list;
-	struct lwc_slist_node nodes[CAPACITY] = {0};
-	struct lwc_slist_node* expected[CAPACITY];
-	struct lwc_slist_node* node;
+	struct lwc_slinkedlist list;
+	struct lwc_slinkedlist_node nodes[CAPACITY] = {0};
+	struct lwc_slinkedlist_node* expected[CAPACITY];
+	struct lwc_slinkedlist_node* node;
 	size_t count = 0;
 	size_t i;
 	size_t index;
@@ -43,7 +43,7 @@ int main(void) {
 		expected[i] = &nodes[i];
 	}
 
-	lwc_slist_init(&list);
+	lwc_slinkedlist_init(&list);
 	check_list(&list, expected, count);
 	srand(42);
 	for(step = 0; step < 10000; step++) {
@@ -52,13 +52,13 @@ int main(void) {
 			node = expected[count];
 			if(op == ADD_FIRST) {
 				index = 0;
-				lwc_slist_add_first(&list, node);
+				lwc_slinkedlist_add_first(&list, node);
 			} else if(op == ADD_LAST) {
 				index = count;
-				lwc_slist_add_last(&list, node);
+				lwc_slinkedlist_add_last(&list, node);
 			} else {
 				index = 1 + (size_t)rand() % count;
-				lwc_slist_insert_after(&list, expected[index - 1], node);
+				lwc_slinkedlist_insert_after(&list, expected[index - 1], node);
 			}
 
 			for(i = count; i > index; i--) {
@@ -71,14 +71,14 @@ int main(void) {
 			op = rand() % 3;
 			if(op == REMOVE_FIRST) {
 				index = 0;
-				node = lwc_slist_remove_first(&list);
+				node = lwc_slinkedlist_remove_first(&list);
 			} else if(op == REMOVE_AFTER) {
 				index = 1 + (size_t)rand() % count;
-				node = lwc_slist_remove_after(&list, expected[index - 1]);
+				node = lwc_slinkedlist_remove_after(&list, expected[index - 1]);
 			} else {
 				index = (size_t)rand() % count;
 				node = expected[index];
-				lwc_slist_remove(&list, node);
+				lwc_slinkedlist_remove(&list, node);
 			}
 
 			/* Removing after the tail leaves the entire array unchanged. */
