@@ -1,0 +1,220 @@
+/**
+ * @file
+ * @brief Checks the 32-bit and 64-bit x86 memory requirements in the README.
+ */
+#if defined(__i386__) || defined(_M_IX86) || defined(__x86_64__) || defined(_M_X64)
+
+#include <lwc/arraylist.h>
+#include <lwc/avltree.h>
+#include <lwc/deque.h>
+#include <lwc/forwardlist.h>
+#include <lwc/hashtable.h>
+#include <lwc/heap.h>
+#include <lwc/linkedlist.h>
+#include <lwc/mempool.h>
+#include <lwc/queue.h>
+#include <lwc/rbtree.h>
+#include <lwc/ringbuffer.h>
+#include <lwc/stack.h>
+#include <lwc/tree.h>
+
+#undef NDEBUG
+#include <assert.h>
+#include <stdbool.h>
+
+static const bool is_32_bit = sizeof(void*) == 4;
+
+/* Keep the quick-start item separate so its padding is part of the example. */
+struct item {
+	int value;
+	struct lwc_linkedlist_node node;
+};
+
+struct record {
+	int key;
+	struct lwc_forwardlist_node link;
+	struct lwc_tree_node tree;
+	struct lwc_hashtable_node hash;
+	struct lwc_rbtree_node rb;
+	struct lwc_avltree_node avl;
+	struct lwc_heap_node heap;
+};
+
+#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_FORWARDLIST(record_list, struct record, link)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_TREE(record_tree, struct record, tree)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_HASHTABLE(record_table, struct record, hash, LWC_KEY_INT(key))
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RBTREE(record_rbtree, struct record, rb, LWC_KEY_INT(key))
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_AVLTREE(record_avltree, struct record, avl, LWC_KEY_INT(key))
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_HEAP(record_heap, struct record, heap, LWC_KEY_INT(key))
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_QUEUE(int_queue, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_STACK(int_stack, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_DEQUE(int_deque, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_ARRAYLIST(int_array, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_MEMPOOL(int_pool, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
+#include <lwc/template.h>
+
+/* Check the fixed list object and the two links embedded in each item. */
+static void test_linkedlist_object_and_node_sizes(void) {
+	assert(sizeof(struct lwc_linkedlist) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(item_list) == sizeof(struct lwc_linkedlist));
+	assert(sizeof(struct lwc_linkedlist_node) == (is_32_bit ? 8u : 16u));
+}
+
+/* The two quick-start items already include their nodes and alignment padding. */
+static void test_quick_start_list_with_two_items(void) {
+	assert(sizeof(struct item) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(item_list) + sizeof(struct item[2]) == (is_32_bit ? 36u : 72u));
+}
+
+/* Check the list object and the single link per item. */
+static void test_forwardlist_object_and_node_sizes(void) {
+	assert(sizeof(struct lwc_forwardlist) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(record_list) == sizeof(struct lwc_forwardlist));
+	assert(sizeof(struct lwc_forwardlist_node) == (is_32_bit ? 4u : 8u));
+}
+
+/* The root pointer belongs to the tree. Each node, including the root, has five links. */
+static void test_tree_object_and_node_sizes(void) {
+	assert(sizeof(struct lwc_tree) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(record_tree) == sizeof(struct lwc_tree));
+	assert(sizeof(struct lwc_tree_node) == (is_32_bit ? 20u : 40u));
+}
+
+/* Check the fixed table, embedded node and separate bucket head independently. */
+static void test_hashtable_object_node_and_bucket_sizes(void) {
+	struct lwc_hashtable table;
+
+	assert(sizeof(struct lwc_hashtable) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(record_table) == sizeof(struct lwc_hashtable));
+	assert(sizeof(struct lwc_hashtable_node) == (is_32_bit ? 8u : 16u));
+	assert(sizeof(table.buckets[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* The red-black node size includes the color and trailing padding. */
+static void test_rbtree_object_and_node_sizes(void) {
+	assert(sizeof(struct lwc_rbtree) == (is_32_bit ? 8u : 16u));
+	assert(sizeof(record_rbtree) == sizeof(struct lwc_rbtree));
+	assert(sizeof(struct lwc_rbtree_node) == (is_32_bit ? 16u : 32u));
+}
+
+/* The AVL node size includes the balance factor and trailing padding. */
+static void test_avltree_object_and_node_sizes(void) {
+	assert(sizeof(struct lwc_avltree) == (is_32_bit ? 8u : 16u));
+	assert(sizeof(record_avltree) == sizeof(struct lwc_avltree));
+	assert(sizeof(struct lwc_avltree_node) == (is_32_bit ? 16u : 32u));
+}
+
+/* The heap stores an index per item and a node pointer per capacity slot. */
+static void test_heap_object_node_and_slot_sizes(void) {
+	struct lwc_heap heap;
+
+	assert(sizeof(struct lwc_heap) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(record_heap) == sizeof(struct lwc_heap));
+	assert(sizeof(struct lwc_heap_node) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(heap.nodes[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* Count all 100 slots in the README queue example, even when the queue is empty. */
+static void test_queue_with_one_hundred_slots(void) {
+	int_queue queue;
+
+	assert(sizeof(int_queue) == (is_32_bit ? 16u : 32u));
+	assert(sizeof(queue.items[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(queue) + 100 * sizeof(queue.items[0]) == (is_32_bit ? 416u : 832u));
+}
+
+/* Check the stack object and its caller-provided pointer slots. */
+static void test_stack_object_and_slot_sizes(void) {
+	int_stack stack;
+
+	assert(sizeof(stack) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(stack.items[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* Check the circular buffer object and the pointer stored in each slot. */
+static void test_ringbuffer_object_and_slot_sizes(void) {
+	int_buffer buffer;
+
+	assert(sizeof(buffer) == (is_32_bit ? 16u : 32u));
+	assert(sizeof(buffer.items[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* Check the deque object and the pointer stored in each slot. */
+static void test_deque_object_and_slot_sizes(void) {
+	int_deque deque;
+
+	assert(sizeof(deque) == (is_32_bit ? 16u : 32u));
+	assert(sizeof(deque.items[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* Check the array list object and the pointer stored in each slot. */
+static void test_arraylist_object_and_slot_sizes(void) {
+	int_array list;
+
+	assert(sizeof(list) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(list.items[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* A block shares storage between its item and the free link. */
+static void test_mempool_object_and_block_sizes(void) {
+	assert(sizeof(struct lwc_mempool) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(int_pool) == sizeof(struct lwc_mempool));
+	assert(sizeof(int_pool_block) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(item_pool_block) == (is_32_bit ? 12u : 24u));
+}
+
+int main(void) {
+	test_linkedlist_object_and_node_sizes();
+	test_quick_start_list_with_two_items();
+	test_forwardlist_object_and_node_sizes();
+	test_tree_object_and_node_sizes();
+	test_hashtable_object_node_and_bucket_sizes();
+	test_rbtree_object_and_node_sizes();
+	test_avltree_object_and_node_sizes();
+	test_heap_object_node_and_slot_sizes();
+	test_queue_with_one_hundred_slots();
+	test_stack_object_and_slot_sizes();
+	test_ringbuffer_object_and_slot_sizes();
+	test_deque_object_and_slot_sizes();
+	test_arraylist_object_and_slot_sizes();
+	test_mempool_object_and_block_sizes();
+	return 0;
+}
+
+#else
+
+/* The README lists byte counts only for x86 targets. */
+int main(void) {
+	return 77;
+}
+
+#endif

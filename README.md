@@ -9,7 +9,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -113,6 +113,42 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
 - **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists use only the generated API. They require no link to `lwc`. For an item type `T`, supply a `T* items[N]` array. To store pointers to different object types, use `LWC_QUEUE(pointer_queue, void)` with `void* items[N]`.
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
+
+### Memory requirements
+
+The table shows how much memory one collection needs with GCC's default x86 layouts. The first term is the size of the collection object. The other terms cover embedded nodes and caller-provided arrays or buffers. Use `sizeof` on your target to account for differences in pointer size, alignment and padding.
+
+- **N** — Number of items with an embedded node, including the root of a tree.
+- **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
+- **B** — Number of hash table buckets.
+- **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
+
+| Collection | 32-bit x86 (bytes) | x86-64 (bytes) |
+|---|---|---|
+| Doubly linked list | `12 + 8 × N` | `24 + 16 × N` |
+| Singly linked list | `12 + 4 × N` | `24 + 8 × N` |
+| N-ary tree | `4 + 20 × N` | `8 + 40 × N` |
+| Hash table | `12 + 8 × N + 4 × B` | `24 + 16 × N + 8 × B` |
+| Red-black tree | `8 + 16 × N` | `16 + 32 × N` |
+| AVL tree | `8 + 16 × N` | `16 + 32 × N` |
+| Binary heap | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
+| Queue | `16 + 4 × C` | `32 + 8 × C` |
+| Stack | `12 + 4 × C` | `24 + 8 × C` |
+| Ring buffer | `16 + 4 × C` | `32 + 8 × C` |
+| Deque | `16 + 4 × C` | `32 + 8 × C` |
+| Array list | `12 + 4 × C` | `24 + 8 × C` |
+| Memory pool | `4 + C × S` | `8 + C × S` |
+
+To include the items themselves, count each object once. Allow extra space for any active iterators.
+
+- **Intrusive collections** — Replace the term containing `N` with `N × sizeof(your_item_type)` to include the node, payload and padding. Keep the bucket array term for hash tables and the node pointer array term for heaps.
+- **Queues, stacks, ring buffers, deques and array lists** — Add the sizes of the distinct objects referenced by the pointer array.
+- **Memory pools** — The blocks already include space for the items.
+
+**Examples on x86-64**
+
+- The [quick start](#quick-start) uses 24 bytes for `item_list` and 24 bytes for each `struct item`. The list and its two items total 72 bytes. Each item already includes its 16-byte node.
+- A queue with 100 slots needs `32 + 8 × 100 = 832` bytes for the queue and its pointer array, plus the items it references.
 
 ### Node lifetime
 
@@ -580,7 +616,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -684,6 +720,42 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
 - **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 템플릿으로 생성한 API만 사용하며 `lwc`를 링크할 필요가 없습니다. 항목 타입이 `T`이면 `T* items[N]` 배열을 준비합니다. 여러 타입의 객체 포인터를 한 큐에 저장하려면 `LWC_QUEUE(pointer_queue, void)`로 선언하고 `void* items[N]`을 사용합니다.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
+
+### 메모리 요구 사항
+
+아래 표는 GCC의 x86 기본 설정에서 자료구조 하나를 유지하는 데 필요한 메모리 크기를 나타냅니다. 첫 항은 자료구조 본체의 크기이고, 나머지 항은 내장 노드와 호출자가 준비하는 배열 또는 버퍼의 크기입니다. 포인터 크기, 정렬, 패딩은 환경에 따라 달라질 수 있으므로 대상 환경에서 `sizeof`로 확인합니다.
+
+- **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
+- **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
+- **B** — 해시 테이블의 버킷 수입니다.
+- **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
+
+| 자료구조 | 32비트 x86 (바이트) | x86-64 (바이트) |
+|---|---|---|
+| 이중 연결 리스트 | `12 + 8 × N` | `24 + 16 × N` |
+| 단일 연결 리스트 | `12 + 4 × N` | `24 + 8 × N` |
+| 일반 트리 | `4 + 20 × N` | `8 + 40 × N` |
+| 해시 테이블 | `12 + 8 × N + 4 × B` | `24 + 16 × N + 8 × B` |
+| 레드 블랙 트리 | `8 + 16 × N` | `16 + 32 × N` |
+| AVL 트리 | `8 + 16 × N` | `16 + 32 × N` |
+| 이진 힙 | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
+| 큐 | `16 + 4 × C` | `32 + 8 × C` |
+| 스택 | `12 + 4 × C` | `24 + 8 × C` |
+| 링 버퍼 | `16 + 4 × C` | `32 + 8 × C` |
+| 덱 | `16 + 4 × C` | `32 + 8 × C` |
+| 배열 리스트 | `12 + 4 × C` | `24 + 8 × C` |
+| 메모리 풀 | `4 + C × S` | `8 + C × S` |
+
+항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
+
+- **노드 내장형 자료구조** — `N`이 들어간 항을 `N × sizeof(항목 타입)`으로 바꾸면 노드, 항목 데이터, 패딩이 모두 포함됩니다. 해시 테이블의 버킷 배열과 이진 힙의 노드 포인터 배열은 계산식에 그대로 둡니다.
+- **큐, 스택, 링 버퍼, 덱, 배열 리스트** — 포인터 배열이 가리키는 각 객체의 크기를 더합니다.
+- **메모리 풀** — 블록 크기에 항목을 저장할 공간이 이미 포함됩니다.
+
+**x86-64 계산 예시**
+
+- [빠른 시작](#빠른-시작)의 `item_list`는 24바이트이고 `struct item`은 각각 24바이트입니다. 리스트와 항목 두 개의 합은 72바이트입니다. 항목 크기에 16바이트 노드가 이미 포함됩니다.
+- 용량이 100인 큐의 본체와 포인터 배열에는 `32 + 8 × 100 = 832`바이트가 필요합니다. 포인터가 가리키는 항목의 크기는 별도입니다.
 
 ### 노드 수명
 
