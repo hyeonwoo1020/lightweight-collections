@@ -11,7 +11,7 @@ struct edit {
 
 int main(void) {
 	undo_stack stack;
-	void* items[3];
+	struct edit* items[3];
 	struct edit insert = { .name = "insert" };
 	struct edit move = { .name = "move" };
 	struct edit resize = { .name = "resize" };

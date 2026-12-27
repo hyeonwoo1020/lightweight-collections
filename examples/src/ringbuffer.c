@@ -11,7 +11,7 @@ struct event {
 
 int main(void) {
 	event_buffer buffer;
-	void* items[2];
+	struct event* items[2];
 	struct event connect = { .name = "connect" };
 	struct event send = { .name = "send" };
 	struct event close = { .name = "close" };

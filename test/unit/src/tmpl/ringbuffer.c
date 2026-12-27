@@ -22,8 +22,8 @@ struct event {
 /* A missing array must leave the existing event in [1]. */
 static void test_init_rejects_null_array(void) {
 	struct event one = { .id = 1 };
-	void* items[1] = { &one };
-	event_buffer buffer = { .buffer = { .items = items, .capacity = 1, .count = 1 } };
+	struct event* items[1] = { &one };
+	event_buffer buffer = { .items = items, .capacity = 1, .count = 1 };
 	bool initialized;
 
 	initialized = event_buffer_init(&buffer, NULL, 2);
@@ -37,8 +37,8 @@ static void test_init_rejects_null_array(void) {
 static void test_init_rejects_zero_capacity(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	void* items[2] = { &one, &two };
-	event_buffer buffer = { .buffer = { .items = items, .capacity = 2, .count = 2, .head = 1 } };
+	struct event* items[2] = { &one, &two };
+	event_buffer buffer = { .items = items, .capacity = 2, .count = 2, .head = 1 };
 	bool initialized;
 
 	initialized = event_buffer_init(&buffer, items, 0);
@@ -52,8 +52,8 @@ static void test_init_rejects_zero_capacity(void) {
 /* A NULL push must not overwrite the only event in [1]. */
 static void test_push_ignores_null_when_full(void) {
 	struct event one = { .id = 1 };
-	void* items[1] = { &one };
-	event_buffer buffer = { .buffer = { .items = items, .capacity = 1, .count = 1 } };
+	struct event* items[1] = { &one };
+	event_buffer buffer = { .items = items, .capacity = 1, .count = 1 };
 	struct event* evicted;
 
 	evicted = event_buffer_push(&buffer, NULL);
@@ -66,7 +66,7 @@ static void test_push_ignores_null_when_full(void) {
 /* A one-slot buffer replaces [1] with [2] and returns the original pointer. */
 static void test_push_replaces_single_entry(void) {
 	event_buffer buffer;
-	void* items[1];
+	struct event* items[1];
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event* evicted;
@@ -88,7 +88,7 @@ static void test_push_replaces_single_entry(void) {
 /* Overwriting [1, 2] with 3 makes indexing and traversal visit [2, 3]. */
 static void test_foreach_visits_retained_events_oldest_first(void) {
 	event_buffer buffer;
-	void* items[2];
+	struct event* items[2];
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
@@ -128,8 +128,8 @@ static void test_push_after_pop_wraps_without_eviction(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
-	void* items[2] = { &one, &two };
-	event_buffer buffer = { .buffer = { .items = items, .capacity = 2, .count = 2 } };
+	struct event* items[2] = { &one, &two };
+	event_buffer buffer = { .items = items, .capacity = 2, .count = 2 };
 	struct event* popped;
 	struct event* evicted;
 
@@ -150,8 +150,8 @@ static void test_push_after_pop_wraps_without_eviction(void) {
 /* Clearing [1, 1] leaves [] and no stale entry can be read or popped. */
 static void test_clear_discards_duplicates_without_modifying_the_item(void) {
 	struct event one = { .id = 1 };
-	void* items[2] = { &one, &one };
-	event_buffer buffer = { .buffer = { .items = items, .capacity = 2, .count = 2 } };
+	struct event* items[2] = { &one, &one };
+	event_buffer buffer = { .items = items, .capacity = 2, .count = 2 };
 	struct event* popped;
 
 	event_buffer_clear(&buffer);

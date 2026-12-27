@@ -9,55 +9,87 @@
 #else
 
 typedef struct LWC_TYPE {
-	struct lwc_stack stack;
+	LWC_ITEM_TYPE** items;
+	size_t capacity;
+	size_t count;
 } LWC_TYPE;
 
 typedef struct LWC_NAME(_iter) {
-	struct lwc_stack_iter iter;
+	const LWC_TYPE* self;
+	size_t next;
 } LWC_NAME(_iter);
 
-static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, void** lwc_items, size_t lwc_capacity) {
-	return lwc_stack_init(&lwc_self->stack, lwc_items, lwc_capacity);
+static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
+	if(lwc_items == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
+		return false;
+
+	lwc_self->items = lwc_items;
+	lwc_self->capacity = lwc_capacity;
+	lwc_self->count = 0;
+	return true;
 }
 
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
-	lwc_stack_clear(&lwc_self->stack);
+	lwc_self->count = 0;
 }
 
 static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	return lwc_stack_push(&lwc_self->stack, (void*)lwc_item);
+	if(lwc_item == NULL)
+		return false;
+
+	if(lwc_self->count == lwc_self->capacity)
+		return false;
+
+	lwc_self->items[lwc_self->count] = lwc_item;
+	lwc_self->count++;
+	return true;
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_pop)(LWC_TYPE* lwc_self) {
-	return (LWC_ITEM_TYPE*)lwc_stack_pop(&lwc_self->stack);
+	LWC_ITEM_TYPE* lwc_item;
+
+	if(lwc_self->count == 0)
+		return NULL;
+
+	lwc_self->count--;
+	lwc_item = lwc_self->items[lwc_self->count];
+	lwc_self->items[lwc_self->count] = NULL;
+	return lwc_item;
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_top)(const LWC_TYPE* lwc_self) {
-	return (LWC_ITEM_TYPE*)lwc_stack_get_top(&lwc_self->stack);
+	return lwc_self->count == 0 ? NULL : lwc_self->items[lwc_self->count - 1];
 }
 
 static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
-	return lwc_stack_get_capacity(&lwc_self->stack);
+	return lwc_self->capacity;
 }
 
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
-	return lwc_stack_get_count(&lwc_self->stack);
+	return lwc_self->count;
 }
 
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return lwc_stack_is_empty(&lwc_self->stack);
+	return lwc_self->count == 0;
 }
 
 static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
-	return lwc_stack_is_full(&lwc_self->stack);
+	return lwc_self->count == lwc_self->capacity;
 }
 
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
-	lwc_stack_get_iter(&lwc_self->stack, &lwc_iter->iter);
+	lwc_iter->self = lwc_self;
+	lwc_iter->next = lwc_self->count;
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
-	return (LWC_ITEM_TYPE*)lwc_stack_iter_next(&lwc_iter->iter);
+	if(lwc_iter->next == 0)
+		return NULL;
+
+	return lwc_iter->self->items[--lwc_iter->next];
 }
 
 #endif

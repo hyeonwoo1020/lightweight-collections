@@ -32,7 +32,7 @@ static void test_init_rejects_null_array(void) {
 /* The deque must reject zero capacity even when storage is available. */
 static void test_init_rejects_zero_capacity(void) {
 	event_deque deque;
-	void* items[1];
+	struct event* items[1];
 	bool initialized;
 
 	initialized = event_deque_init(&deque, items, 0);
@@ -43,7 +43,7 @@ static void test_init_rejects_zero_capacity(void) {
 /* An empty deque returns NULL for all lookups and pops. */
 static void test_empty_deque_has_no_endpoints(void) {
 	event_deque deque;
-	void* items[1];
+	struct event* items[1];
 	struct event* first;
 	struct event* last;
 	bool initialized;
@@ -63,8 +63,8 @@ static void test_empty_deque_has_no_endpoints(void) {
 
 /* Neither end may store a NULL pointer, even with a free slot. */
 static void test_push_rejects_null_at_both_ends(void) {
-	void* items[1] = { NULL };
-	event_deque deque = { .deque = { .items = items, .capacity = 1 } };
+	struct event* items[1] = { NULL };
+	event_deque deque = { .items = items, .capacity = 1 };
 	bool first;
 	bool last;
 
@@ -80,8 +80,8 @@ static void test_push_rejects_null_at_both_ends(void) {
 static void test_full_deque_rejects_both_pushes(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	void* items[1] = { &one };
-	event_deque deque = { .deque = { .items = items, .capacity = 1, .count = 1 } };
+	struct event* items[1] = { &one };
+	event_deque deque = { .items = items, .capacity = 1, .count = 1 };
 	bool first;
 	bool last;
 
@@ -99,8 +99,8 @@ static void test_mixed_pops_leave_middle_entry_at_the_front(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
-	void* items[3] = { &three };
-	event_deque deque = { .deque = { .items = items, .capacity = 3, .count = 1 } };
+	struct event* items[3] = { &three };
+	event_deque deque = { .items = items, .capacity = 3, .count = 1 };
 	struct event* first;
 	struct event* last;
 	bool pushed;
@@ -125,8 +125,8 @@ static void test_pop_first_wraps_and_frees_the_last_slot(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
-	void* items[2] = { &two, &one };
-	event_deque deque = { .deque = { .items = items, .capacity = 2, .count = 2, .head = 1 } };
+	struct event* items[2] = { &two, &one };
+	event_deque deque = { .items = items, .capacity = 2, .count = 2, .head = 1 };
 	struct event* popped;
 	bool pushed;
 
@@ -143,8 +143,8 @@ static void test_pop_first_wraps_and_frees_the_last_slot(void) {
 static void test_foreach_visits_wrapped_duplicates_from_front_to_back(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	void* items[3] = { &two, NULL, &one };
-	event_deque deque = { .deque = { .items = items, .capacity = 3, .count = 2, .head = 2 } };
+	struct event* items[3] = { &two, NULL, &one };
+	event_deque deque = { .items = items, .capacity = 3, .count = 2, .head = 2 };
 	struct event* event;
 	struct event* visited[3];
 	size_t count = 0;
@@ -167,8 +167,8 @@ static void test_foreach_visits_wrapped_duplicates_from_front_to_back(void) {
 static void test_clear_allows_reuse(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	void* items[1] = { &one };
-	event_deque deque = { .deque = { .items = items, .capacity = 1, .count = 1 } };
+	struct event* items[1] = { &one };
+	event_deque deque = { .items = items, .capacity = 1, .count = 1 };
 	bool pushed;
 
 	event_deque_clear(&deque);

@@ -21,7 +21,7 @@ int main(void) {
 	int_buffer typed;
 	int_buffer_iter typed_iter;
 	void* items[CAPACITY];
-	void* typed_items[CAPACITY];
+	int* typed_items[CAPACITY];
 	int* expected[CAPACITY];
 	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
 	int* item;

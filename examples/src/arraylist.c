@@ -11,7 +11,7 @@ struct device {
 
 int main(void) {
 	device_list devices;
-	void* items[4];
+	struct device* items[4];
 	struct device led = { .name = "led" };
 	struct device fan = { .name = "fan" };
 	struct device sensor = { .name = "sensor" };

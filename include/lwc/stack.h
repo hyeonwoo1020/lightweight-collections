@@ -132,8 +132,7 @@ void* lwc_stack_iter_next(struct lwc_stack_iter* iter);
  * #define LWC_TEMPLATE LWC_STACK(undo_stack, struct edit)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass a caller-owned array of @c void* slots to undo_stack_init.
- *       Use the generated functions to store and retrieve item pointers.
+ * @note Pass an array of struct edit pointers to undo_stack_init.
  *       Items need no embedded node. LWC_FOREACH visits entries in pop order.
  */
 #define LWC_STACK(stack_type, item_type) \

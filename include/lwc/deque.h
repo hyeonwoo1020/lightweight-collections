@@ -164,8 +164,7 @@ void* lwc_deque_iter_next(struct lwc_deque_iter* iter);
  * #define LWC_TEMPLATE LWC_DEQUE(event_deque, struct event)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass a caller-owned array of @c void* slots to event_deque_init.
- *       Use the generated functions to store and retrieve item pointers.
+ * @note Pass an array of struct event pointers to event_deque_init.
  *       Items need no embedded node. LWC_FOREACH visits entries from front to back.
  */
 #define LWC_DEQUE(deque_type, item_type) \

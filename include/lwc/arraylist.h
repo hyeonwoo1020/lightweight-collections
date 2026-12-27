@@ -203,8 +203,7 @@ void* lwc_arraylist_iter_next(struct lwc_arraylist_iter* iter);
  * #define LWC_TEMPLATE LWC_ARRAYLIST(event_list, struct event)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass a caller-owned array of @c void* slots to event_list_init.
- *       Use the generated functions to store and retrieve item pointers.
+ * @note Pass an array of struct event pointers to event_list_init.
  *       Items need no embedded node. LWC_FOREACH visits entries in index order.
  */
 #define LWC_ARRAYLIST(list_type, item_type) \

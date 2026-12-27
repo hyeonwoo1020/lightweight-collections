@@ -32,7 +32,7 @@ static void test_init_rejects_null_array(void) {
 /* The stack must reject zero capacity even when storage is available. */
 static void test_init_rejects_zero_capacity(void) {
 	event_stack stack;
-	void* items[1];
+	struct event* items[1];
 	bool initialized;
 
 	initialized = event_stack_init(&stack, items, 0);
@@ -43,7 +43,7 @@ static void test_init_rejects_zero_capacity(void) {
 /* A NULL push leaves [] empty. A subsequent stack pop returns NULL. */
 static void test_stack_rejects_null_and_returns_null_when_empty(void) {
 	event_stack stack;
-	void* items[1];
+	struct event* items[1];
 	struct event* popped;
 	bool initialized;
 	bool pushed;
@@ -63,7 +63,7 @@ static void test_stack_rejects_null_and_returns_null_when_empty(void) {
 /* Slots [1, 2, 3] stay intact after rejecting 4. Traversal visits [3, 2, 1]. */
 static void test_stack_foreach_visits_full_stack_newest_first(void) {
 	event_stack stack;
-	void* items[3];
+	struct event* items[3];
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
@@ -109,7 +109,7 @@ static void test_stack_foreach_visits_full_stack_newest_first(void) {
 /* Store the same pointer twice. Clear [1, 1] to [] without modifying the item. */
 static void test_clear_drops_all_occurrences_without_changing_the_item(void) {
 	event_stack stack;
-	void* items[2];
+	struct event* items[2];
 	struct event one = { .id = 1 };
 	bool initialized;
 	bool pushed;
