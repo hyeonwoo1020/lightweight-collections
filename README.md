@@ -4,12 +4,12 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Deque and array list](#deque-and-array-list) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — Caller-owned items with embedded nodes, or arrays of item pointers for queues and stacks
+- **Storage** — Caller-owned items with embedded nodes, or arrays of item pointers for queues, stacks, deques and array lists
 - **Insertion and removal** — No dynamic allocation or item copies
 - **License** — [MIT](LICENSE)
 
@@ -24,6 +24,8 @@
 | [Intrusive binary heap](#binary-heap) | [`<lwc/heap.h>`](include/lwc/heap.h) | [Timer deadlines](examples/src/heap.c) |
 | [FIFO queue](#queue-and-stack) | [`<lwc/queue.h>`](include/lwc/queue.h) | [Event processing](examples/src/queue.c) |
 | [LIFO stack](#queue-and-stack) | [`<lwc/stack.h>`](include/lwc/stack.h) | [Undo history](examples/src/stack.c) |
+| [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
+| [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
 
 ### Quick start
 
@@ -94,11 +96,13 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 | `LWC_HEAP` | Heap type, item type, node member, key definition |
 | `LWC_QUEUE` | Queue type, item type |
 | `LWC_STACK` | Stack type, item type |
+| `LWC_DEQUE` | Deque type, item type |
+| `LWC_ARRAYLIST` | List type, item type |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*` and `lwc_stack_*` store `void*` entries.
+- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*` and `lwc_arraylist_*` store `void*` entries.
 
 ### Node lifetime
 
@@ -425,6 +429,48 @@ Both collections store pointers in a fixed-capacity circular array. The caller s
 
 **[Undo stack](examples/src/stack.c)** — Push `insert`, `move` and `resize`. Undo the edits in reverse order with repeated calls to `pop`.
 
+### Deque and array list
+
+```c
+#include <lwc/arraylist.h>
+#include <lwc/deque.h>
+
+struct job {
+    int id;
+};
+
+#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job)
+#include <lwc/template.h>
+```
+
+The deque stores pointers in a circular array. The array list keeps the first `count` slots contiguous. Both use zero-based indices and a fixed capacity.
+
+- **Storage** — Supply a separate array for each collection. Use `struct job* items[3]` with the typed API or `void* items[3]` with the base API. Keep the array at a stable address and each item alive until its last entry is removed. Duplicate pointers are allowed.
+- **Initialization** — `job_deque_init(&jobs, deque_items, 3)` and `job_list_init(&list, list_items, 3)` each start with all three slots available. A NULL array or zero capacity returns `false` and leaves the collection unchanged.
+- **Insertion and replacement** — These operations return `true` on success. They return `false` for a NULL item, an invalid index or an insertion into a full collection. Failure leaves all entries unchanged.
+- **Lookup and removal** — These operations return the requested pointer or `NULL` if the collection is empty or the index is outside the occupied range.
+- **State** — Both provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` empties the collection without writing to the array.
+- **Traversal** — `LWC_FOREACH` visits entries from first to last in O(n) time. Changes invalidate iterators.
+
+| Operation | Deque | Array list | Worst-case time |
+|---|---|---|---|
+| Insert at the front | `push_first` | `add_first` | O(1) for deque, O(n) for array list |
+| Insert at the back | `push_last` | `add_last` | O(1) |
+| Remove and return the first entry | `pop_first` | `remove_first` | O(1) for deque, O(n) for array list |
+| Remove and return the last entry | `pop_last` | `remove_last` | O(1) |
+| Inspect an entry | `get_first`, `get_last`, `get_at` | `get_first`, `get_last`, `get_at` | O(1) |
+| Insert at an index from 0 through `count` | — | `insert_at(&list, index, item)` | O(n), O(1) at the end |
+| Replace an existing entry, even when full | — | `set_at(&list, index, item)` | O(1) |
+| Remove and preserve order | — | `remove_at(&list, index)` | O(n) |
+| Remove and fill the gap with the last entry | — | `swap_remove_at(&list, index)` | O(1) |
+
+**[Job deque](examples/src/deque.c)** — Append `sample` and `log`, then prepend `alarm`. Cancel `log` with `pop_last`. Two calls to `pop_first` return `alarm` and `sample`, in that order.
+
+**[Device array list](examples/src/arraylist.c)** — Start from `[led, fan, sensor, motor]` and remove index 1. Both removals return `fan`. The remaining entries are `[led, sensor, motor]` with `remove_at` and `[led, motor, sensor]` with `swap_remove_at`.
+
 ### Build and test
 
 - **Build tool** — CMake 3.20 or later
@@ -446,17 +492,17 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues and stacks](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues, stacks and deques](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [덱과 배열 리스트](#덱과-배열-리스트) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 호출자가 관리하는 항목에 노드를 내장하며 큐와 스택은 항목 포인터 배열 사용
+- **저장 방식** — 호출자가 관리하는 항목에 노드를 내장하며 큐, 스택, 덱, 배열 리스트는 항목 포인터 배열 사용
 - **삽입 및 삭제** — 동적 메모리 할당과 항목 복사 없음
 - **라이선스** — [MIT](LICENSE)
 
@@ -471,6 +517,8 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | [침투형 이진 힙](#이진-힙) | [`<lwc/heap.h>`](include/lwc/heap.h) | [타이머 예약 관리](examples/src/heap.c) |
 | [FIFO 큐](#큐와-스택) | [`<lwc/queue.h>`](include/lwc/queue.h) | [이벤트 처리](examples/src/queue.c) |
 | [LIFO 스택](#큐와-스택) | [`<lwc/stack.h>`](include/lwc/stack.h) | [실행 취소](examples/src/stack.c) |
+| [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
+| [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
 
 ### 빠른 시작
 
@@ -541,11 +589,13 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 | `LWC_HEAP` | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_QUEUE` | 큐 타입, 항목 타입 |
 | `LWC_STACK` | 스택 타입, 항목 타입 |
+| `LWC_DEQUE` | 덱 타입, 항목 타입 |
+| `LWC_ARRAYLIST` | 리스트 타입, 항목 타입 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`와 `lwc_stack_*`은 `void*`를 저장합니다.
+- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*`, `lwc_arraylist_*`는 `void*`를 저장합니다.
 
 ### 노드 수명
 
@@ -872,6 +922,48 @@ struct event {
 
 **[실행 취소 스택](examples/src/stack.c)** — `insert`, `move`, `resize`를 차례로 넣은 다음 `pop`을 반복 호출해 역순으로 작업을 취소합니다.
 
+### 덱과 배열 리스트
+
+```c
+#include <lwc/arraylist.h>
+#include <lwc/deque.h>
+
+struct job {
+    int id;
+};
+
+#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job)
+#include <lwc/template.h>
+```
+
+덱은 원형 배열에 포인터를 저장합니다. 배열 리스트는 배열의 첫 칸부터 `count`개를 연속으로 사용합니다. 두 자료구조 모두 인덱스는 0부터 시작하며 용량은 고정됩니다.
+
+- **저장 공간** — 자료구조마다 별도의 배열을 준비합니다. 타입별 API에서는 `struct job* items[3]`, 기본 API에서는 `void* items[3]`을 사용합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
+- **초기화** — `job_deque_init(&jobs, deque_items, 3)`과 `job_list_init(&list, list_items, 3)`은 각각 세 칸을 모두 사용할 수 있는 빈 자료구조를 만듭니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
+- **삽입과 교체** — 성공하면 `true`를 반환합니다. 항목이 `NULL`이거나 인덱스가 범위를 벗어난 경우, 또는 가득 찬 상태에서 삽입하는 경우에는 기존 상태를 유지하고 `false`를 반환합니다.
+- **조회와 삭제** — 해당 항목의 포인터를 반환합니다. 자료구조가 비어 있거나 인덱스가 사용 중인 범위를 벗어나면 `NULL`을 반환합니다.
+- **상태 관리** — 두 API 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
+- **순회** — `LWC_FOREACH`는 첫 항목부터 마지막 항목까지 O(n)에 순회합니다. 자료구조를 변경하면 반복자가 무효화됩니다.
+
+| 연산 | 덱 | 배열 리스트 | 최악 시간 복잡도 |
+|---|---|---|---|
+| 맨 앞에 삽입 | `push_first` | `add_first` | 덱 O(1), 배열 리스트 O(n) |
+| 맨 뒤에 삽입 | `push_last` | `add_last` | O(1) |
+| 첫 항목 삭제 및 반환 | `pop_first` | `remove_first` | 덱 O(1), 배열 리스트 O(n) |
+| 마지막 항목 삭제 및 반환 | `pop_last` | `remove_last` | O(1) |
+| 항목 조회 | `get_first`, `get_last`, `get_at` | `get_first`, `get_last`, `get_at` | O(1) |
+| 0 이상 `count` 이하의 위치에 삽입 | — | `insert_at(&list, index, item)` | O(n), 맨 뒤는 O(1) |
+| 기존 항목 교체, 가득 찬 경우에도 가능 | — | `set_at(&list, index, item)` | O(1) |
+| 순서를 유지하며 삭제 | — | `remove_at(&list, index)` | O(n) |
+| 삭제한 자리에 마지막 항목 이동 | — | `swap_remove_at(&list, index)` | O(1) |
+
+**[작업 덱](examples/src/deque.c)** — `sample`과 `log`를 맨 뒤에 추가한 뒤 `alarm`을 맨 앞에 추가합니다. `pop_last`로 `log`를 취소하고 `pop_first`를 두 번 호출하면 `alarm`, `sample` 순서로 작업을 꺼냅니다.
+
+**[장치 배열 리스트](examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 두 방식 모두 `fan`을 반환하며, `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
+
 ### 빌드 및 테스트
 
 - **빌드 도구** — CMake 3.20 이상
@@ -893,5 +985,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 트리, 이진 힙, 큐, 스택 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [리스트, 트리, 이진 힙, 큐, 스택, 덱 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

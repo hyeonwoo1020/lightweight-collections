@@ -33,3 +33,11 @@ lwc_enable_warnings(queue_example)
 add_executable(stack_example src/stack.c)
 target_link_libraries(stack_example PRIVATE lwc)
 lwc_enable_warnings(stack_example)
+
+add_executable(deque_example src/deque.c)
+target_link_libraries(deque_example PRIVATE lwc)
+lwc_enable_warnings(deque_example)
+
+add_executable(arraylist_example src/arraylist.c)
+target_link_libraries(arraylist_example PRIVATE lwc)
+lwc_enable_warnings(arraylist_example)
