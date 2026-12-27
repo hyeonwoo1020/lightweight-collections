@@ -150,7 +150,8 @@ void* lwc_ringbuffer_iter_next(struct lwc_ringbuffer_iter* iter);
  * #define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event pointers to event_buffer_init.
+ * @note Pass a caller-owned array of @c void* slots to event_buffer_init.
+ *       Use the generated functions to store and retrieve item pointers.
  *       Items need no embedded node. LWC_FOREACH visits entries in pop order.
  */
 #define LWC_RINGBUFFER(buffer_type, item_type) \

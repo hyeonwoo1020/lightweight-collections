@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks typed queue operations with caller-owned item pointers.
+ * @brief Checks typed queue operations with caller-owned void pointer slots.
  */
 #include <lwc/queue.h>
 
@@ -15,9 +15,34 @@ struct event {
 #define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
 #include <lwc/template.h>
 
+#define LWC_TEMPLATE LWC_QUEUE(const_event_queue, const struct event)
+#include <lwc/template.h>
+
 #ifdef LWC_TEMPLATE
 #error "lwc/template.h must undefine LWC_TEMPLATE after generating a queue"
 #endif
+
+/* A void pointer slot holds [1] until pop returns the original read-only event. */
+static void test_const_event_round_trip_through_void_storage(void) {
+	const_event_queue queue;
+	void* items[1];
+	const struct event one = { .id = 1 };
+	const struct event* popped;
+	bool initialized;
+	bool pushed;
+
+	initialized = const_event_queue_init(&queue, items, 1);
+	assert(initialized);
+
+	pushed = const_event_queue_push(&queue, &one);
+	assert(pushed);
+	assert(items[0] == &one);
+
+	popped = const_event_queue_pop(&queue);
+
+	assert(popped == &one);
+	assert(items[0] == NULL);
+}
 
 /* The queue must reject a missing pointer array. */
 static void test_init_rejects_null_array(void) {
@@ -32,7 +57,7 @@ static void test_init_rejects_null_array(void) {
 /* The queue must reject zero capacity even when storage is available. */
 static void test_init_rejects_zero_capacity(void) {
 	event_queue queue;
-	struct event* items[1];
+	void* items[1];
 	bool initialized;
 
 	initialized = event_queue_init(&queue, items, 0);
@@ -43,7 +68,7 @@ static void test_init_rejects_zero_capacity(void) {
 /* A NULL push leaves [] empty. A subsequent queue pop returns NULL. */
 static void test_queue_rejects_null_and_returns_null_when_empty(void) {
 	event_queue queue;
-	struct event* items[1];
+	void* items[1];
 	struct event* popped;
 	bool initialized;
 	bool pushed;
@@ -65,8 +90,8 @@ static void test_queue_rejects_null_and_returns_null_when_empty(void) {
 static void test_pop_wraps_to_first_slot(void) {
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
-	struct event* items[2] = { &three, &two };
-	event_queue queue = { .items = items, .capacity = 2, .count = 2, .head = 1 };
+	void* items[2] = { &three, &two };
+	event_queue queue = { .queue = { .items = items, .capacity = 2, .count = 2, .head = 1 } };
 	struct event* popped;
 
 	popped = event_queue_pop(&queue);
@@ -79,7 +104,7 @@ static void test_pop_wraps_to_first_slot(void) {
 /* Queue [1, 2] rejects 3 when full. Pop 1 and push 3 to visit [2, 3]. */
 static void test_queue_foreach_visits_wrapped_entries_oldest_first(void) {
 	event_queue queue;
-	struct event* items[2];
+	void* items[2];
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
@@ -119,7 +144,7 @@ static void test_queue_foreach_visits_wrapped_entries_oldest_first(void) {
 /* Store the same pointer twice. Clear [1, 1] to [] without modifying the item. */
 static void test_clear_drops_all_occurrences_without_changing_the_item(void) {
 	event_queue queue;
-	struct event* items[2];
+	void* items[2];
 	struct event one = { .id = 1 };
 	bool initialized;
 	bool pushed;
@@ -140,6 +165,7 @@ static void test_clear_drops_all_occurrences_without_changing_the_item(void) {
 }
 
 int main(void) {
+	test_const_event_round_trip_through_void_storage();
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
 	test_queue_rejects_null_and_returns_null_when_empty();

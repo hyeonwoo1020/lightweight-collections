@@ -140,7 +140,8 @@ void* lwc_queue_iter_next(struct lwc_queue_iter* iter);
  * #define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event pointers to event_queue_init.
+ * @note Pass a caller-owned array of @c void* slots to event_queue_init.
+ *       Use the generated functions to store and retrieve item pointers.
  *       Items need no embedded node. LWC_FOREACH visits entries in pop order.
  */
 #define LWC_QUEUE(queue_type, item_type) \

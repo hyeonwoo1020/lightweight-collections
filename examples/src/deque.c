@@ -11,7 +11,7 @@ struct job {
 
 int main(void) {
 	job_deque jobs;
-	struct job* items[3];
+	void* items[3];
 	struct job sample = { .name = "sample" };
 	struct job log = { .name = "log" };
 	struct job alarm = { .name = "alarm" };
