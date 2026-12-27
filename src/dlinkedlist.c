@@ -10,62 +10,43 @@ void lwc_dlinkedlist_clear(struct lwc_dlinkedlist* self) {
 	lwc_dlinkedlist_init(self);
 }
 
-void lwc_dlinkedlist_add_last(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node) {
-	node->prev = self->tail;
-	node->next = NULL;
+/* A missing neighbor makes the new node the head or tail, or both in an empty list. */
+static void link_node(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* prev,
+		struct lwc_dlinkedlist_node* next, struct lwc_dlinkedlist_node* node) {
+	node->prev = prev;
+	node->next = next;
 
-	if(self->tail != NULL) {
-		self->tail->next = node;
+	if(prev != NULL) {
+		prev->next = node;
 	} else {
 		self->head = node;
 	}
 
-	self->tail = node;
-	self->count++;
-}
-
-void lwc_dlinkedlist_add_first(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node) {
-	node->prev = NULL;
-	node->next = self->head;
-
-	if(self->head != NULL) {
-		self->head->prev = node;
+	if(next != NULL) {
+		next->prev = node;
 	} else {
 		self->tail = node;
 	}
 
-	self->head = node;
 	self->count++;
+}
+
+void lwc_dlinkedlist_add_last(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node) {
+	link_node(self, self->tail, NULL, node);
+}
+
+void lwc_dlinkedlist_add_first(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node) {
+	link_node(self, NULL, self->head, node);
 }
 
 void lwc_dlinkedlist_insert_before(struct lwc_dlinkedlist* self,
 		struct lwc_dlinkedlist_node* position, struct lwc_dlinkedlist_node* node) {
-	node->prev = position->prev;
-	node->next = position;
-
-	if(position->prev != NULL) {
-		position->prev->next = node;
-	} else {
-		self->head = node;
-	}
-
-	position->prev = node;
-	self->count++;
+	link_node(self, position->prev, position, node);
 }
 
 void lwc_dlinkedlist_insert_after(struct lwc_dlinkedlist* self,
 		struct lwc_dlinkedlist_node* position, struct lwc_dlinkedlist_node* node) {
-	node->prev = position;
-	node->next = position->next;
-
-	if(position->next != NULL) {
-		position->next->prev = node;
-	} else {
-		self->tail = node;
-	}
-
-	position->next = node;
-	self->count++;
+	link_node(self, position, position->next, node);
 }
 
 void lwc_dlinkedlist_remove(struct lwc_dlinkedlist* self, struct lwc_dlinkedlist_node* node) {
