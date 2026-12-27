@@ -8,14 +8,6 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-#define LWC_TMPL_KEY_TYPE(type, member, hash_fn, match_fn, match_value, compare_fn) type
-#define LWC_TMPL_KEY_MEMBER(type, member, hash_fn, match_fn, match_value, compare_fn) member
-#define LWC_TMPL_COMPARE_FN(type, member, hash_fn, match_fn, match_value, compare_fn) compare_fn
-
-#define LWC_KEY_TYPE LWC_TMPL_APPLY(LWC_TMPL_KEY_TYPE, LWC_OPTIONS)
-#define LWC_KEY_MEMBER LWC_TMPL_APPLY(LWC_TMPL_KEY_MEMBER, LWC_OPTIONS)
-#define LWC_COMPARE_FN LWC_TMPL_APPLY(LWC_TMPL_COMPARE_FN, LWC_OPTIONS)
-
 typedef struct LWC_TYPE {
 	struct lwc_avltree tree;
 } LWC_TYPE;
@@ -24,7 +16,7 @@ typedef struct LWC_NAME(_iter) {
 	struct lwc_avltree_iter iter;
 } LWC_NAME(_iter);
 
-typedef LWC_KEY_TYPE LWC_NAME(_key_type);
+#include "../internal/key_begin.h"
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_from_node)(struct lwc_avltree_node* lwc_node) {
 	void* lwc_item;
@@ -169,11 +161,6 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	return LWC_NAME(_from_node)(lwc_avltree_iter_next(&lwc_iter->iter));
 }
 
-#undef LWC_COMPARE_FN
-#undef LWC_KEY_MEMBER
-#undef LWC_KEY_TYPE
-#undef LWC_TMPL_COMPARE_FN
-#undef LWC_TMPL_KEY_MEMBER
-#undef LWC_TMPL_KEY_TYPE
+#include "../internal/key_end.h"
 
 #endif

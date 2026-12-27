@@ -170,6 +170,20 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 	assert(priority_heap_get_top(&heap) == &low);
 }
 
+/* Mixing hash tables, trees and heaps must leave no temporary key macros. */
+#if defined(LWC_TMPL_KEY_TYPE) || defined(LWC_TMPL_KEY_MEMBER) || defined(LWC_KEY_MEMBER)
+#error "Key type or member helpers leaked from a template"
+#endif
+
+#if defined(LWC_TMPL_HASHTABLE) || defined(LWC_TMPL_HASH_FN) || defined(LWC_TMPL_MATCH_FN) || \
+	defined(LWC_TMPL_MATCH_VALUE) || defined(LWC_HASH_FN) || defined(LWC_MATCH_FN) || defined(LWC_MATCH_VALUE)
+#error "Hash table helpers leaked from a template"
+#endif
+
+#if defined(LWC_TMPL_COMPARE_FN) || defined(LWC_COMPARE_FN)
+#error "Comparison helpers leaked from a template"
+#endif
+
 int main(void) {
 	test_uint_asc_orders_bounds_from_smallest_to_largest();
 	test_uint_desc_orders_bounds_from_largest_to_smallest();

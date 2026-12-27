@@ -8,18 +8,6 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-#define LWC_TMPL_KEY_TYPE(type, member, hash_fn, match_fn, match_value, compare_fn) type
-#define LWC_TMPL_KEY_MEMBER(type, member, hash_fn, match_fn, match_value, compare_fn) member
-#define LWC_TMPL_HASH_FN(type, member, hash_fn, match_fn, match_value, compare_fn) hash_fn
-#define LWC_TMPL_MATCH_FN(type, member, hash_fn, match_fn, match_value, compare_fn) match_fn
-#define LWC_TMPL_MATCH_VALUE(type, member, hash_fn, match_fn, match_value, compare_fn) match_value
-
-#define LWC_KEY_TYPE LWC_TMPL_APPLY(LWC_TMPL_KEY_TYPE, LWC_OPTIONS)
-#define LWC_KEY_MEMBER LWC_TMPL_APPLY(LWC_TMPL_KEY_MEMBER, LWC_OPTIONS)
-#define LWC_HASH_FN LWC_TMPL_APPLY(LWC_TMPL_HASH_FN, LWC_OPTIONS)
-#define LWC_MATCH_FN LWC_TMPL_APPLY(LWC_TMPL_MATCH_FN, LWC_OPTIONS)
-#define LWC_MATCH_VALUE LWC_TMPL_APPLY(LWC_TMPL_MATCH_VALUE, LWC_OPTIONS)
-
 typedef struct LWC_TYPE {
 	struct lwc_hashtable table;
 } LWC_TYPE;
@@ -28,8 +16,8 @@ typedef struct LWC_NAME(_iter) {
 	struct lwc_hashtable_iter iter;
 } LWC_NAME(_iter);
 
-/* Qualifying the typedef also works when the key is a pointer. */
-typedef LWC_KEY_TYPE LWC_NAME(_key_type);
+#define LWC_TMPL_HASHTABLE
+#include "../internal/key_begin.h"
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_from_node)(struct lwc_hashtable_node* lwc_node) {
 	void* lwc_item;
@@ -104,15 +92,7 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	return LWC_NAME(_from_node)(lwc_hashtable_iter_next(&lwc_iter->iter));
 }
 
-#undef LWC_MATCH_VALUE
-#undef LWC_MATCH_FN
-#undef LWC_HASH_FN
-#undef LWC_KEY_MEMBER
-#undef LWC_KEY_TYPE
-#undef LWC_TMPL_MATCH_VALUE
-#undef LWC_TMPL_MATCH_FN
-#undef LWC_TMPL_HASH_FN
-#undef LWC_TMPL_KEY_MEMBER
-#undef LWC_TMPL_KEY_TYPE
+#include "../internal/key_end.h"
+#undef LWC_TMPL_HASHTABLE
 
 #endif
