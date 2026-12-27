@@ -170,7 +170,11 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 	assert(priority_heap_get_top(&heap) == &low);
 }
 
-/* Mixing hash tables, trees and heaps must leave no temporary key macros. */
+/* Mixing hash tables, trees and heaps must leave no temporary macros. */
+#if defined(LWC_TMPL_NODE_TYPE) || defined(LWC_TMPL_TREE_INSERT)
+#error "Tree helpers leaked from a template"
+#endif
+
 #if defined(LWC_TMPL_KEY_TYPE) || defined(LWC_TMPL_KEY_MEMBER) || defined(LWC_KEY_MEMBER)
 #error "Key type or member helpers leaked from a template"
 #endif
