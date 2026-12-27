@@ -102,21 +102,38 @@ static void test_full_stack_preserves_only_entry_until_popped(void) {
 	assert(pointer_stack_get_top(&stack) == &two);
 }
 
-/* Push 2 and 3 onto [1]. Slots [1, 2, 3] must pop in order [3, 2, 1]. */
+/* Check [1] -> [1, 2] -> [1, 2, 3] after each push, then pop in order [3, 2, 1]. */
 static void test_push_fills_consecutive_slots_and_pop_restores_previous_top(void) {
 	int one = 1;
 	int two = 2;
 	int three = 3;
-	void* items[3] = { &one, NULL, NULL };
-	pointer_stack stack = { .items = items, .capacity = 3, .count = 1 };
+	void* items[3] = {0};
+	pointer_stack stack;
+	bool initialized;
 	bool pushed;
 	void* popped;
 
-	pushed = pointer_stack_push(&stack, &two);
+	initialized = pointer_stack_init(&stack, items, 3);
+	assert(initialized);
+
+	pushed = pointer_stack_push(&stack, &one);
+
 	assert(pushed);
+	assert(stack.count == 1);
+	assert(items[0] == &one);
+	assert(pointer_stack_get_top(&stack) == &one);
+
+	pushed = pointer_stack_push(&stack, &two);
+
+	assert(pushed);
+	assert(stack.count == 2);
+	assert(items[0] == &one && items[1] == &two);
+	assert(pointer_stack_get_top(&stack) == &two);
+
 	pushed = pointer_stack_push(&stack, &three);
 
 	assert(pushed);
+	assert(stack.count == 3);
 	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 	assert(pointer_stack_is_full(&stack));
 	assert(pointer_stack_get_top(&stack) == &three);

@@ -21,6 +21,7 @@ int main(void) {
 	int* expected[CAPACITY];
 	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
 	int* item;
+	size_t head = 0;
 	size_t count = 0;
 	size_t i;
 	int step;
@@ -36,6 +37,7 @@ int main(void) {
 		operation = rand() % 33;
 		if(operation == 0) {
 			int_deque_clear(&deque);
+			head = 0;
 			count = 0;
 		} else if(operation <= 8) {
 			item = &values[rand() % CAPACITY];
@@ -47,6 +49,7 @@ int main(void) {
 					expected[i] = expected[i - 1];
 				}
 
+				head = (head + CAPACITY - 1) % CAPACITY;
 				expected[0] = item;
 				count++;
 			}
@@ -62,6 +65,7 @@ int main(void) {
 			assert(item == (count == 0 ? NULL : expected[0]));
 
 			if(count > 0) {
+				head = (head + 1) % CAPACITY;
 				count--;
 				for(i = 0; i < count; i++) {
 					expected[i] = expected[i + 1];
@@ -75,6 +79,7 @@ int main(void) {
 				count--;
 		}
 
+		assert(deque.head == head);
 		assert(int_deque_get_count(&deque) == count);
 		assert(int_deque_is_empty(&deque) == (count == 0));
 		assert(int_deque_is_full(&deque) == (count == CAPACITY));
@@ -84,6 +89,7 @@ int main(void) {
 
 		int_deque_get_iter(&deque, &iter);
 		for(i = 0; i < count; i++) {
+			assert(items[(head + i) % CAPACITY] == expected[i]);
 			assert(int_deque_get_at(&deque, i) == expected[i]);
 			item = int_deque_iter_next(&iter);
 			assert(item == expected[i]);

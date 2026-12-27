@@ -74,6 +74,85 @@ static void test_find_handles_full_signed_range(void) {
 	assert(id_tree_find_greater(&tree, INT_MAX) == NULL);
 }
 
+static void check_id_node(const struct item* item, const struct item* parent,
+		const struct item* left, const struct item* right, bool red) {
+	assert(item->id_node.parent == (parent == NULL ? NULL : &parent->id_node));
+	assert(item->id_node.left == (left == NULL ? NULL : &left->id_node));
+	assert(item->id_node.right == (right == NULL ? NULL : &right->id_node));
+	assert(item->id_node.red == red);
+}
+
+/* Check each link and color as 3, 1, 2 form 2(1,3) and 5, 6, 4 grow it to 2(1,5(3(-,4),6)). */
+static void test_insertions_rotate_at_root_then_recolor_below_root(void) {
+	id_tree tree;
+	struct item one = { .id = 1 };
+	struct item two = { .id = 2 };
+	struct item three = { .id = 3 };
+	struct item four = { .id = 4 };
+	struct item five = { .id = 5 };
+	struct item six = { .id = 6 };
+	bool inserted;
+
+	id_tree_init(&tree);
+
+	inserted = id_tree_insert(&tree, &three);
+
+	assert(inserted);
+	assert(id_tree_get_count(&tree) == 1);
+	assert(tree.tree.root == &three.id_node);
+	check_id_node(&three, NULL, NULL, NULL, false);
+
+	inserted = id_tree_insert(&tree, &one);
+
+	assert(inserted);
+	assert(id_tree_get_count(&tree) == 2);
+	assert(tree.tree.root == &three.id_node);
+	check_id_node(&three, NULL, &one, NULL, false);
+	check_id_node(&one, &three, NULL, NULL, true);
+
+	inserted = id_tree_insert(&tree, &two);
+
+	assert(inserted);
+	assert(id_tree_get_count(&tree) == 3);
+	assert(tree.tree.root == &two.id_node);
+	check_id_node(&two, NULL, &one, &three, false);
+	check_id_node(&one, &two, NULL, NULL, true);
+	check_id_node(&three, &two, NULL, NULL, true);
+
+	inserted = id_tree_insert(&tree, &five);
+
+	assert(inserted);
+	assert(id_tree_get_count(&tree) == 4);
+	assert(tree.tree.root == &two.id_node);
+	check_id_node(&two, NULL, &one, &three, false);
+	check_id_node(&one, &two, NULL, NULL, false);
+	check_id_node(&three, &two, NULL, &five, false);
+	check_id_node(&five, &three, NULL, NULL, true);
+
+	inserted = id_tree_insert(&tree, &six);
+
+	assert(inserted);
+	assert(id_tree_get_count(&tree) == 5);
+	assert(tree.tree.root == &two.id_node);
+	check_id_node(&two, NULL, &one, &five, false);
+	check_id_node(&one, &two, NULL, NULL, false);
+	check_id_node(&five, &two, &three, &six, false);
+	check_id_node(&three, &five, NULL, NULL, true);
+	check_id_node(&six, &five, NULL, NULL, true);
+
+	inserted = id_tree_insert(&tree, &four);
+
+	assert(inserted);
+	assert(id_tree_get_count(&tree) == 6);
+	assert(tree.tree.root == &two.id_node);
+	check_id_node(&two, NULL, &one, &five, false);
+	check_id_node(&one, &two, NULL, NULL, false);
+	check_id_node(&five, &two, &three, &six, true);
+	check_id_node(&three, &five, NULL, &four, false);
+	check_id_node(&four, &three, NULL, NULL, true);
+	check_id_node(&six, &five, NULL, NULL, false);
+}
+
 /* Reject a second 3 below the root of [1, 3] without touching either item. */
 static void test_duplicate_does_not_change_tree_or_candidate(void) {
 	id_tree tree;
@@ -339,6 +418,7 @@ static void test_custom_struct_key_orders_jobs_by_decreasing_priority(void) {
 int main(void) {
 	test_empty_tree_has_no_matches();
 	test_find_handles_full_signed_range();
+	test_insertions_rotate_at_root_then_recolor_below_root();
 	test_duplicate_does_not_change_tree_or_candidate();
 	test_comparison_searches_at_exact_key();
 	test_comparison_searches_between_keys();

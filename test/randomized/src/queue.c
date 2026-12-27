@@ -21,6 +21,7 @@ int main(void) {
 	int* expected[CAPACITY];
 	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
 	int* item;
+	size_t head = 0;
 	size_t count = 0;
 	size_t i;
 	int step;
@@ -36,6 +37,7 @@ int main(void) {
 		operation = rand() % 32;
 		if(operation == 0) {
 			int_queue_clear(&queue);
+			head = 0;
 			count = 0;
 		} else if(operation <= 16) {
 			item = &values[rand() % CAPACITY];
@@ -51,6 +53,7 @@ int main(void) {
 			assert(item == (count == 0 ? NULL : expected[0]));
 
 			if(count > 0) {
+				head = (head + 1) % CAPACITY;
 				count--;
 				for(i = 0; i < count; i++) {
 					expected[i] = expected[i + 1];
@@ -58,12 +61,14 @@ int main(void) {
 			}
 		}
 
+		assert(queue.head == head);
 		assert(int_queue_get_count(&queue) == count);
 		assert(int_queue_get_first(&queue) == (count == 0 ? NULL : expected[0]));
 		assert(int_queue_get_last(&queue) == (count == 0 ? NULL : expected[count - 1]));
 
 		int_queue_get_iter(&queue, &iter);
 		for(i = 0; i < count; i++) {
+			assert(items[(head + i) % CAPACITY] == expected[i]);
 			item = int_queue_iter_next(&iter);
 			assert(item == expected[i]);
 		}

@@ -31,6 +31,7 @@ int main(void) {
 	int* removed;
 	void* result;
 	int* typed_result;
+	size_t head = 0;
 	size_t count = 0;
 	size_t i;
 	int step;
@@ -48,6 +49,7 @@ int main(void) {
 		if(operation == 0) {
 			pointer_buffer_clear(&buffer);
 			int_buffer_clear(&typed);
+			head = 0;
 			count = 0;
 		} else if(operation <= 22) {
 			item = operation == 1 ? NULL : &values[rand() % CAPACITY];
@@ -58,6 +60,7 @@ int main(void) {
 			if(item != NULL) {
 				if(count == CAPACITY) {
 					removed = expected[0];
+					head = (head + 1) % CAPACITY;
 					count--;
 					memmove(expected, expected + 1, count * sizeof(*expected));
 				}
@@ -75,11 +78,13 @@ int main(void) {
 			assert(typed_result == removed);
 
 			if(count > 0) {
+				head = (head + 1) % CAPACITY;
 				count--;
 				memmove(expected, expected + 1, count * sizeof(*expected));
 			}
 		}
 
+		assert(buffer.head == head && typed.head == head);
 		assert(pointer_buffer_get_count(&buffer) == count);
 		assert(int_buffer_get_count(&typed) == count);
 		assert(pointer_buffer_is_full(&buffer) == (count == CAPACITY));
@@ -94,6 +99,8 @@ int main(void) {
 		pointer_buffer_get_iter(&buffer, &iter);
 		int_buffer_get_iter(&typed, &typed_iter);
 		for(i = 0; i < count; i++) {
+			assert(items[(head + i) % CAPACITY] == expected[i]);
+			assert(typed_items[(head + i) % CAPACITY] == expected[i]);
 			assert(pointer_buffer_get_at(&buffer, i) == expected[i]);
 			assert(int_buffer_get_at(&typed, i) == expected[i]);
 			result = pointer_buffer_iter_next(&iter);

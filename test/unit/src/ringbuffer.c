@@ -78,7 +78,7 @@ static void test_null_push_does_not_evict_from_full_buffer(void) {
 /* Both pushes fit without eviction, even the one that fills [1, 2]. */
 static void test_push_returns_null_until_all_slots_are_used(void) {
 	pointer_buffer buffer;
-	void* items[2];
+	void* items[2] = {0};
 	int one = 1;
 	int two = 2;
 	bool initialized;
@@ -90,6 +90,8 @@ static void test_push_returns_null_until_all_slots_are_used(void) {
 	evicted = pointer_buffer_push(&buffer, &one);
 
 	assert(evicted == NULL);
+	assert(buffer.head == 0 && buffer.count == 1);
+	assert(items[0] == &one);
 	assert(!pointer_buffer_is_empty(&buffer));
 	assert(!pointer_buffer_is_full(&buffer));
 	assert(pointer_buffer_get_at(&buffer, 1) == NULL);
@@ -97,6 +99,8 @@ static void test_push_returns_null_until_all_slots_are_used(void) {
 	evicted = pointer_buffer_push(&buffer, &two);
 
 	assert(evicted == NULL);
+	assert(buffer.head == 0);
+	assert(items[0] == &one && items[1] == &two);
 	assert(pointer_buffer_is_full(&buffer));
 	assert(pointer_buffer_get_count(&buffer) == 2);
 	assert(pointer_buffer_get_first(&buffer) == &one);
@@ -132,11 +136,17 @@ static void test_repeated_pushes_evict_in_order_and_keep_logical_indices(void) {
 	void* evicted;
 
 	evicted = pointer_buffer_push(&buffer, &four);
+
 	assert(evicted == &one);
+	assert(buffer.head == 1 && buffer.count == 3);
+	assert(items[0] == &four && items[1] == &two && items[2] == &three);
+	assert(pointer_buffer_get_first(&buffer) == &two);
+	assert(pointer_buffer_get_last(&buffer) == &four);
 
 	evicted = pointer_buffer_push(&buffer, &five);
 
 	assert(evicted == &two);
+	assert(buffer.head == 2);
 	assert(items[0] == &four && items[1] == &five && items[2] == &three);
 	assert(pointer_buffer_get_count(&buffer) == 3);
 	assert(pointer_buffer_is_full(&buffer));

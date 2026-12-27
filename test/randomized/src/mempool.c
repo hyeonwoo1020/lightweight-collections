@@ -25,6 +25,8 @@ int main(void) {
 	unsigned char fill[CAPACITY];
 	unsigned char* block;
 	unsigned char* item;
+	void* next;
+	void* typed_next;
 	size_t count = 0;
 	size_t index;
 	size_t i;
@@ -81,6 +83,21 @@ int main(void) {
 
 		assert(lwc_mempool_is_full(&pool) == (count == CAPACITY));
 		assert(byte_pool_is_full(&typed) == (count == CAPACITY));
+
+		/* The unused suffix lists the free blocks in allocation order. */
+		next = pool.head;
+		typed_next = typed.pool.head;
+		for(i = count; i < CAPACITY; i++) {
+			index = available[i];
+			assert(next == buf + index * BLOCK_SIZE);
+			assert(typed_next == &blocks[index]);
+			memcpy(&next, buf + index * BLOCK_SIZE, sizeof(next));
+			typed_next = blocks[index].next;
+		}
+
+		assert(next == NULL);
+		assert(typed_next == NULL);
+
 		for(i = 0; i < count; i++) {
 			assert(blocks[live[i]].item == fill[i]);
 			for(j = 0; j < BLOCK_SIZE; j++) {

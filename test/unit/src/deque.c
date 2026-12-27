@@ -174,6 +174,48 @@ static void test_push_last_and_pop_last_use_the_wrapped_slot(void) {
 	assert(pointer_deque_get_last(&deque) == &two);
 }
 
+/* Alternate ends to build [3] -> [2, 3] -> [2, 3, 4] -> [1, 2, 3, 4] in slots [3, 4, 1, 2]. */
+static void test_alternating_pushes_preserve_wrapped_slots(void) {
+	pointer_deque deque;
+	void* items[4] = {0};
+	int one = 1;
+	int two = 2;
+	int three = 3;
+	int four = 4;
+	bool initialized;
+	bool pushed;
+
+	initialized = pointer_deque_init(&deque, items, 4);
+	assert(initialized);
+
+	pushed = pointer_deque_push_last(&deque, &three);
+
+	assert(pushed);
+	assert(deque.count == 1 && deque.head == 0);
+	assert(items[0] == &three);
+
+	pushed = pointer_deque_push_first(&deque, &two);
+
+	assert(pushed);
+	assert(deque.count == 2 && deque.head == 3);
+	assert(items[3] == &two && items[0] == &three);
+
+	pushed = pointer_deque_push_last(&deque, &four);
+
+	assert(pushed);
+	assert(deque.count == 3 && deque.head == 3);
+	assert(items[3] == &two && items[0] == &three && items[1] == &four);
+
+	pushed = pointer_deque_push_first(&deque, &one);
+
+	assert(pushed);
+	assert(deque.count == 4 && deque.head == 2);
+	assert(items[2] == &one && items[3] == &two);
+	assert(items[0] == &three && items[1] == &four);
+	assert(pointer_deque_get_first(&deque) == &one);
+	assert(pointer_deque_get_last(&deque) == &four);
+}
+
 /* Pop 1 from [1, 2] at the final physical slot. The new front is 2 at slot zero. */
 static void test_pop_first_wraps_the_head_to_zero(void) {
 	int one = 1;
@@ -239,6 +281,7 @@ int main(void) {
 	test_single_slot_rejects_overflow_and_allows_reuse();
 	test_push_first_wraps_and_indexes_from_the_front();
 	test_push_last_and_pop_last_use_the_wrapped_slot();
+	test_alternating_pushes_preserve_wrapped_slots();
 	test_pop_first_wraps_the_head_to_zero();
 	test_clear_preserves_storage_and_capacity();
 	test_iterator_visits_wrapped_duplicates_from_front_to_back();

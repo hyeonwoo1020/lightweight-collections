@@ -301,6 +301,80 @@ static void test_insert_after_interior_child(void) {
 	assert(c.prev_sibling == &b);
 }
 
+static void check_node_links(const struct lwc_tree_node* node, const struct lwc_tree_node* parent,
+		const struct lwc_tree_node* prev, const struct lwc_tree_node* next,
+		const struct lwc_tree_node* first_child, const struct lwc_tree_node* last_child) {
+	assert(node->parent == parent);
+	assert(node->prev_sibling == prev);
+	assert(node->next_sibling == next);
+	assert(node->first_child == first_child);
+	assert(node->last_child == last_child);
+}
+
+/* Preserve C's child X as R(C(X)) grows to R(A,C(X)), R(A,B,C(X)) and R(A,B,C(X),D). */
+static void test_mixed_sibling_insertions_preserve_every_level(void) {
+	struct lwc_tree tree;
+	struct lwc_tree_node root = {0};
+	struct lwc_tree_node a = {0};
+	struct lwc_tree_node b = {0};
+	struct lwc_tree_node c = {0};
+	struct lwc_tree_node d = {0};
+	struct lwc_tree_node x = {0};
+	bool inserted;
+
+	lwc_tree_init(&tree);
+	inserted = lwc_tree_set_root(&tree, &root);
+	assert(inserted);
+	assert(tree.root == &root);
+	check_node_links(&root, NULL, NULL, NULL, NULL, NULL);
+
+	inserted = lwc_tree_add_last_child(&tree, &root, &c);
+
+	assert(inserted);
+	assert(tree.root == &root);
+	check_node_links(&root, NULL, NULL, NULL, &c, &c);
+	check_node_links(&c, &root, NULL, NULL, NULL, NULL);
+
+	inserted = lwc_tree_add_first_child(&tree, &c, &x);
+
+	assert(inserted);
+	assert(tree.root == &root);
+	check_node_links(&root, NULL, NULL, NULL, &c, &c);
+	check_node_links(&c, &root, NULL, NULL, &x, &x);
+	check_node_links(&x, &c, NULL, NULL, NULL, NULL);
+
+	inserted = lwc_tree_add_first_child(&tree, &root, &a);
+
+	assert(inserted);
+	assert(tree.root == &root);
+	check_node_links(&root, NULL, NULL, NULL, &a, &c);
+	check_node_links(&a, &root, NULL, &c, NULL, NULL);
+	check_node_links(&c, &root, &a, NULL, &x, &x);
+	check_node_links(&x, &c, NULL, NULL, NULL, NULL);
+
+	inserted = lwc_tree_insert_before(&tree, &c, &b);
+
+	assert(inserted);
+	assert(tree.root == &root);
+	check_node_links(&root, NULL, NULL, NULL, &a, &c);
+	check_node_links(&a, &root, NULL, &b, NULL, NULL);
+	check_node_links(&b, &root, &a, &c, NULL, NULL);
+	check_node_links(&c, &root, &b, NULL, &x, &x);
+	check_node_links(&x, &c, NULL, NULL, NULL, NULL);
+
+	inserted = lwc_tree_insert_after(&tree, &c, &d);
+
+	assert(inserted);
+	assert(tree.root == &root);
+	check_node_links(&root, NULL, NULL, NULL, &a, &d);
+	check_node_links(&a, &root, NULL, &b, NULL, NULL);
+	check_node_links(&b, &root, &a, &c, NULL, NULL);
+	check_node_links(&c, &root, &b, &d, &x, &x);
+	check_node_links(&x, &c, NULL, NULL, NULL, NULL);
+	check_node_links(&d, &root, &c, NULL, NULL, NULL);
+	assert(lwc_tree_get_count(&tree) == 6);
+}
+
 /* A root cannot have a preceding sibling. A and B stay separate. */
 static void test_insert_before_root_fails(void) {
 	struct lwc_tree tree;
@@ -840,6 +914,7 @@ int main(void) {
 	test_insert_after_last_child();
 	test_insert_before_interior_child();
 	test_insert_after_interior_child();
+	test_mixed_sibling_insertions_preserve_every_level();
 	test_insert_before_root_fails();
 	test_insert_after_root_fails();
 	test_cannot_attach_root_below_descendant();

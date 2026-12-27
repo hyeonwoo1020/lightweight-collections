@@ -187,6 +187,42 @@ static void test_insert_after_interior_link(void) {
 	assert(c.next == NULL);
 }
 
+/* Check every link as [C] -> [A,C] -> [A,B,C] -> [A,B,C,D] extends the tail. */
+static void test_mixed_insertions_preserve_the_chain_at_each_step(void) {
+	struct lwc_forwardlist list;
+	struct lwc_forwardlist_node a = {0};
+	struct lwc_forwardlist_node b = {0};
+	struct lwc_forwardlist_node c = {0};
+	struct lwc_forwardlist_node d = {0};
+
+	lwc_forwardlist_init(&list);
+
+	lwc_forwardlist_add_last(&list, &c);
+
+	assert(list.count == 1);
+	assert(list.head == &c && list.tail == &c);
+	assert(c.next == NULL);
+
+	lwc_forwardlist_add_first(&list, &a);
+
+	assert(list.count == 2);
+	assert(list.head == &a && list.tail == &c);
+	assert(a.next == &c && c.next == NULL);
+
+	lwc_forwardlist_insert_after(&list, &a, &b);
+
+	assert(list.count == 3);
+	assert(list.head == &a && list.tail == &c);
+	assert(a.next == &b && b.next == &c && c.next == NULL);
+
+	lwc_forwardlist_insert_after(&list, &c, &d);
+
+	assert(list.count == 4);
+	assert(list.head == &a && list.tail == &d);
+	assert(a.next == &b && b.next == &c);
+	assert(c.next == &d && d.next == NULL);
+}
+
 /* Remove A from [A] by address. Both endpoints must become NULL. */
 static void test_remove_only_node(void) {
 	struct lwc_forwardlist list;
@@ -582,6 +618,7 @@ int main(void) {
 	test_add_first_to_nonempty_list();
 	test_insert_after_tail();
 	test_insert_after_interior_link();
+	test_mixed_insertions_preserve_the_chain_at_each_step();
 	test_remove_only_node();
 	test_remove_head_by_address();
 	test_remove_middle_node();

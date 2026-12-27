@@ -73,12 +73,12 @@ static void test_init_rejects_zero_capacity(void) {
 	assert(lwc_heap_get_top(&heap) == &one);
 }
 
-/* Inserting 1 into [2, 4, 3] produces [1, 2, 3, 4] and updates both ancestors. */
+/* Check slots and indices through [2] -> [2, 4] -> [2, 4, 3] -> [1, 2, 3, 4]. */
 static void test_insert_moves_new_minimum_up_two_levels(void) {
 	struct lwc_heap heap;
-	struct lwc_heap_node* nodes[4];
+	struct lwc_heap_node* nodes[4] = {0};
 	struct item one = { .key = 1 };
-	struct item two = { .key = 2 };
+	struct item two = { .node.index = SIZE_MAX, .key = 2 };
 	struct item three = { .key = 3 };
 	struct item four = { .key = 4 };
 	bool initialized;
@@ -86,12 +86,27 @@ static void test_insert_moves_new_minimum_up_two_levels(void) {
 
 	initialized = lwc_heap_init(&heap, nodes, 4);
 	assert(initialized);
+
 	inserted = lwc_heap_insert(&heap, &two.node, compare_nodes);
+
 	assert(inserted);
+	assert(lwc_heap_get_count(&heap) == 1);
+	assert(nodes[0] == &two.node && two.node.index == 0);
+
 	inserted = lwc_heap_insert(&heap, &four.node, compare_nodes);
+
 	assert(inserted);
+	assert(lwc_heap_get_count(&heap) == 2);
+	assert(nodes[0] == &two.node && two.node.index == 0);
+	assert(nodes[1] == &four.node && four.node.index == 1);
+
 	inserted = lwc_heap_insert(&heap, &three.node, compare_nodes);
+
 	assert(inserted);
+	assert(lwc_heap_get_count(&heap) == 3);
+	assert(nodes[0] == &two.node && two.node.index == 0);
+	assert(nodes[1] == &four.node && four.node.index == 1);
+	assert(nodes[2] == &three.node && three.node.index == 2);
 
 	inserted = lwc_heap_insert(&heap, &one.node, compare_nodes);
 

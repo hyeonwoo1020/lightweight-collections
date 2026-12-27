@@ -128,22 +128,49 @@ static void test_full_queue_preserves_only_entry_until_popped(void) {
 	assert(pointer_queue_get_first(&queue) == &two);
 }
 
-/* The physical array becomes [4, 2, 3] while the FIFO order is [2, 3, 4]. */
+/* Fill [1, 2, 3], pop 1 and push 4. Slots [4, 2, 3] must drain as [2, 3, 4]. */
 static void test_push_reuses_front_slot_and_pop_wraps_in_fifo_order(void) {
 	int one = 1;
 	int two = 2;
 	int three = 3;
 	int four = 4;
-	void* items[3] = { &one, &two, &three };
-	pointer_queue queue = { .items = items, .capacity = 3, .count = 3 };
+	void* items[3] = {0};
+	pointer_queue queue;
 	void* popped;
+	bool initialized;
 	bool pushed;
 
+	initialized = pointer_queue_init(&queue, items, 3);
+	assert(initialized);
+
+	pushed = pointer_queue_push(&queue, &one);
+
+	assert(pushed);
+	assert(queue.head == 0 && queue.count == 1);
+	assert(items[0] == &one);
+
+	pushed = pointer_queue_push(&queue, &two);
+
+	assert(pushed);
+	assert(queue.head == 0 && queue.count == 2);
+	assert(items[0] == &one && items[1] == &two);
+
+	pushed = pointer_queue_push(&queue, &three);
+
+	assert(pushed);
+	assert(queue.head == 0 && queue.count == 3);
+	assert(items[0] == &one && items[1] == &two && items[2] == &three);
+
 	popped = pointer_queue_pop(&queue);
+
 	assert(popped == &one);
+	assert(queue.head == 1 && queue.count == 2);
+	assert(items[0] == NULL && items[1] == &two && items[2] == &three);
+
 	pushed = pointer_queue_push(&queue, &four);
 
 	assert(pushed);
+	assert(queue.head == 1 && queue.count == 3);
 	assert(items[0] == &four && items[1] == &two && items[2] == &three);
 	assert(pointer_queue_is_full(&queue));
 	assert(pointer_queue_get_first(&queue) == &two);

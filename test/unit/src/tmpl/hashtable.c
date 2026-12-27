@@ -96,6 +96,55 @@ static void test_find_compares_keys_along_chain(void) {
 	assert(id_table_find(&table, 7) == NULL);
 }
 
+/* Inserting 1, 3, 2, 5 grows the odd chain [1] -> [3, 1] -> [5, 3, 1] alongside [2]. */
+static void test_interleaved_insertions_preserve_both_bucket_chains(void) {
+	id_table table;
+	struct lwc_hashtable_node* buckets[2];
+	struct item one = { .id = 1 };
+	struct item two = { .id = 2 };
+	struct item three = { .id = 3 };
+	struct item five = { .id = 5 };
+	bool initialized;
+	bool inserted;
+
+	initialized = id_table_init(&table, buckets, 2);
+	assert(initialized);
+
+	inserted = id_table_insert(&table, &one);
+
+	assert(inserted);
+	assert(id_table_get_count(&table) == 1);
+	assert(buckets[0] == NULL && buckets[1] == &one.id_node);
+	assert(one.id_node.prev_next == &buckets[1] && one.id_node.next == NULL);
+
+	inserted = id_table_insert(&table, &three);
+
+	assert(inserted);
+	assert(id_table_get_count(&table) == 2);
+	assert(buckets[0] == NULL && buckets[1] == &three.id_node);
+	assert(three.id_node.prev_next == &buckets[1] && three.id_node.next == &one.id_node);
+	assert(one.id_node.prev_next == &three.id_node.next && one.id_node.next == NULL);
+
+	inserted = id_table_insert(&table, &two);
+
+	assert(inserted);
+	assert(id_table_get_count(&table) == 3);
+	assert(buckets[0] == &two.id_node && buckets[1] == &three.id_node);
+	assert(two.id_node.prev_next == &buckets[0] && two.id_node.next == NULL);
+	assert(three.id_node.prev_next == &buckets[1] && three.id_node.next == &one.id_node);
+	assert(one.id_node.prev_next == &three.id_node.next && one.id_node.next == NULL);
+
+	inserted = id_table_insert(&table, &five);
+
+	assert(inserted);
+	assert(id_table_get_count(&table) == 4);
+	assert(buckets[0] == &two.id_node && buckets[1] == &five.id_node);
+	assert(two.id_node.prev_next == &buckets[0] && two.id_node.next == NULL);
+	assert(five.id_node.prev_next == &buckets[1] && five.id_node.next == &three.id_node);
+	assert(three.id_node.prev_next == &five.id_node.next && three.id_node.next == &one.id_node);
+	assert(one.id_node.prev_next == &three.id_node.next && one.id_node.next == NULL);
+}
+
 /* Reject another 1 behind 4 without changing [4, 1] or the candidate node. */
 static void test_insert_rejects_duplicate_at_tail(void) {
 	id_table table;
@@ -279,6 +328,7 @@ int main(void) {
 	test_init_rejects_zero_buckets();
 	test_find_returns_enclosing_item_or_null();
 	test_find_compares_keys_along_chain();
+	test_interleaved_insertions_preserve_both_bucket_chains();
 	test_insert_rejects_duplicate_at_tail();
 	test_insert_rejects_equal_strings_at_different_addresses();
 	test_remove_preserves_membership_in_other_table();

@@ -248,6 +248,47 @@ static void test_insert_after_interior_link(void) {
 	assert(c.next == NULL);
 }
 
+/* Check both links after each insertion in [D] -> [A,D] -> [A,C,D] -> [A,B,C,D]. */
+static void test_mixed_insertions_preserve_both_links_at_each_step(void) {
+	struct lwc_linkedlist list;
+	struct lwc_linkedlist_node a = {0};
+	struct lwc_linkedlist_node b = {0};
+	struct lwc_linkedlist_node c = {0};
+	struct lwc_linkedlist_node d = {0};
+
+	lwc_linkedlist_init(&list);
+
+	lwc_linkedlist_add_last(&list, &d);
+
+	assert(list.count == 1);
+	assert(list.head == &d && list.tail == &d);
+	assert(d.prev == NULL && d.next == NULL);
+
+	lwc_linkedlist_add_first(&list, &a);
+
+	assert(list.count == 2);
+	assert(list.head == &a && list.tail == &d);
+	assert(a.prev == NULL && a.next == &d);
+	assert(d.prev == &a && d.next == NULL);
+
+	lwc_linkedlist_insert_before(&list, &d, &c);
+
+	assert(list.count == 3);
+	assert(list.head == &a && list.tail == &d);
+	assert(a.prev == NULL && a.next == &c);
+	assert(c.prev == &a && c.next == &d);
+	assert(d.prev == &c && d.next == NULL);
+
+	lwc_linkedlist_insert_after(&list, &a, &b);
+
+	assert(list.count == 4);
+	assert(list.head == &a && list.tail == &d);
+	assert(a.prev == NULL && a.next == &b);
+	assert(b.prev == &a && b.next == &c);
+	assert(c.prev == &b && c.next == &d);
+	assert(d.prev == &c && d.next == NULL);
+}
+
 /* Remove A from [A] by address. Both endpoints must become NULL. */
 static void test_remove_only_node(void) {
 	struct lwc_linkedlist list;
@@ -724,6 +765,7 @@ int main(void) {
 	test_insert_before_interior_link();
 	test_insert_after_tail();
 	test_insert_after_interior_link();
+	test_mixed_insertions_preserve_both_links_at_each_step();
 	test_remove_only_node();
 	test_remove_head_by_address();
 	test_remove_middle_node();

@@ -115,6 +115,46 @@ static void test_insert_at_shifts_the_suffix_right(void) {
 	assert(items[2] == &three && items[3] == &four);
 }
 
+/* Check every occupied slot as [3] -> [1, 3] -> [1, 3, 4] -> [1, 2, 3, 4]. */
+static void test_mixed_insertions_keep_all_entries_contiguous(void) {
+	pointer_list list;
+	void* items[4] = {0};
+	int one = 1;
+	int two = 2;
+	int three = 3;
+	int four = 4;
+	bool initialized;
+	bool inserted;
+
+	initialized = pointer_list_init(&list, items, 4);
+	assert(initialized);
+
+	inserted = pointer_list_add_last(&list, &three);
+
+	assert(inserted);
+	assert(list.count == 1);
+	assert(items[0] == &three);
+
+	inserted = pointer_list_add_first(&list, &one);
+
+	assert(inserted);
+	assert(list.count == 2);
+	assert(items[0] == &one && items[1] == &three);
+
+	inserted = pointer_list_add_last(&list, &four);
+
+	assert(inserted);
+	assert(list.count == 3);
+	assert(items[0] == &one && items[1] == &three && items[2] == &four);
+
+	inserted = pointer_list_insert_at(&list, 1, &two);
+
+	assert(inserted);
+	assert(list.count == 4);
+	assert(items[0] == &one && items[1] == &two);
+	assert(items[2] == &three && items[3] == &four);
+}
+
 /* Insert at count to append 2 to [1] and obtain [1, 2]. */
 static void test_insert_at_count_appends(void) {
 	int one = 1;
@@ -348,6 +388,7 @@ int main(void) {
 	test_remove_from_empty_list_returns_null();
 	test_add_first_and_last_fill_contiguous_slots();
 	test_insert_at_shifts_the_suffix_right();
+	test_mixed_insertions_keep_all_entries_contiguous();
 	test_insert_at_count_appends();
 	test_insert_at_rejects_index_past_count();
 	test_insert_at_rejects_null();

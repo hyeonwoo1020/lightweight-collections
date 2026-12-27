@@ -215,12 +215,14 @@ static void test_alloc_uses_unaligned_buffer_without_padding(void) {
 	assert(buf[sizeof(buf) - 1] == 22);
 }
 
-/* After allocating A and B, return A then B. The free order is B -> A -> C. */
+/* Returning A then B changes the free list from C to A -> C and then B -> A -> C. */
 static void test_free_reuses_returned_blocks_before_unused_blocks(void) {
 	struct lwc_mempool pool;
 	unsigned char buf[3 * sizeof(void*)];
 	void* first;
 	void* second;
+	void* third = buf + 2 * sizeof(void*);
+	void* next;
 	void* block;
 	bool initialized;
 
@@ -234,8 +236,22 @@ static void test_free_reuses_returned_blocks_before_unused_blocks(void) {
 	memset(second, 0x22, sizeof(void*));
 
 	lwc_mempool_free(&pool, first);
+
+	assert(pool.head == first);
+	memcpy(&next, first, sizeof(next));
+	assert(next == third);
+	memcpy(&next, third, sizeof(next));
+	assert(next == NULL);
+
 	lwc_mempool_free(&pool, second);
 
+	assert(pool.head == second);
+	memcpy(&next, second, sizeof(next));
+	assert(next == first);
+	memcpy(&next, first, sizeof(next));
+	assert(next == third);
+	memcpy(&next, third, sizeof(next));
+	assert(next == NULL);
 	assert(!lwc_mempool_is_full(&pool));
 	block = lwc_mempool_alloc(&pool);
 	assert(block == second);

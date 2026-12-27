@@ -49,6 +49,8 @@ int main(void) {
 	 * length, and C99 forbids the {0} initializer on a variable-length array.
 	 */
 	enum { CAPACITY = 16 };
+	enum { ADD_FIRST, ADD_LAST, INSERT_BEFORE, INSERT_AFTER };
+	enum { REMOVE_FIRST, REMOVE_LAST, REMOVE };
 	struct lwc_linkedlist list;
 	struct lwc_linkedlist_node nodes[CAPACITY] = {0};
 	struct lwc_linkedlist_node* expected[CAPACITY];
@@ -75,41 +77,36 @@ int main(void) {
 	/* A fixed seed reproduces the same sequence with the same C library. */
 	srand(42);
 	for(step = 0; step < 10000; step++) {
-		/*
-		 * Choose among append, prepend, remove first, remove last and
-		 * remove by address. Restrict the choice to insertions when empty
-		 * and removals when all nodes are in use.
-		 */
-		op = rand() % 5;
-
-		if(count == 0)
-			op = rand() % 2;
-
-		if(count == CAPACITY)
-			op = 2 + rand() % 3;
-
-		if(op == 0) {
-			/* The first free slot is already at the new tail position. */
-			lwc_linkedlist_add_last(&list, expected[count]);
-			count++;
-		} else if(op == 1) {
-			/*
-			 * Save the free pointer before shifting the active range.
-			 * Copy from right to left to avoid overwriting unread entries.
-			 */
+		if(count < CAPACITY && (count == 0 || rand() % 2 == 0)) {
+			/* Only the two endpoint operations work without an existing node. */
+			op = rand() % (count == 0 ? 2 : 4);
 			node = expected[count];
-			lwc_linkedlist_add_first(&list, node);
-			for(i = count; i > 0; i--) {
+			if(op == ADD_FIRST) {
+				index = 0;
+				lwc_linkedlist_add_first(&list, node);
+			} else if(op == ADD_LAST) {
+				index = count;
+				lwc_linkedlist_add_last(&list, node);
+			} else if(op == INSERT_BEFORE) {
+				index = (size_t)rand() % count;
+				lwc_linkedlist_insert_before(&list, expected[index], node);
+			} else {
+				index = 1 + (size_t)rand() % count;
+				lwc_linkedlist_insert_after(&list, expected[index - 1], node);
+			}
+
+			for(i = count; i > index; i--) {
 				expected[i] = expected[i - 1];
 			}
 
-			expected[0] = node;
+			expected[index] = node;
 			count++;
 		} else {
-			if(op == 2) {
+			op = rand() % 3;
+			if(op == REMOVE_FIRST) {
 				index = 0;
 				node = lwc_linkedlist_remove_first(&list);
-			} else if(op == 3) {
+			} else if(op == REMOVE_LAST) {
 				index = count - 1;
 				node = lwc_linkedlist_remove_last(&list);
 			} else {

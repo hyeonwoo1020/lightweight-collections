@@ -3,7 +3,9 @@
 Each optional test runs 10,000 operations. The fixed seed reproduces the
 sequence with the same C library.
 
-- The doubly linked list test compares node links and order with an array.
+- The doubly linked list test compares both links of every node with an array
+  after insertions at either end, insertions before or after a chosen node,
+  and removals.
 - The singly linked list test checks the head, tail, count and each forward
   link against an array, including insertions and removals after a given node.
 - The N-ary tree test moves subtrees between parents and compares links,
@@ -11,29 +13,34 @@ sequence with the same C library.
 - The hash table test distributes 32 keys across five buckets. It checks
   lookups, collision chains and traversal order after insertions, duplicate
   attempts, removals and clears.
-- The red-black tree test checks parent links, root color, red children
-  and black height after each insertion or removal. It compares traversal,
-  exact lookup and all four comparison searches with an array indexed by key.
-- The AVL tree test recomputes both subtree heights at each node after every
-  update. It checks balance factors, parent links, traversal and all five
-  searches against the expected keys.
+- The red-black tree test predicts the exact shape and colors after each
+  insertion. It checks parent links, root color, red children, black height,
+  traversal and all five searches after every update.
+- The AVL tree test predicts the exact shape after each insertion. It
+  recomputes subtree heights to check balance factors and verifies parent
+  links, traversal and all five searches after every update.
 - The binary heap test checks node indices, parent order and the minimum
   priority after insertions, removals, pops and priority changes. The input
   includes equal priorities and insertions into a full heap.
-- The queue test checks FIFO order, both endpoints and traversal against
-  a linear array as entries wrap around a five-slot buffer.
+- The queue test checks FIFO order, both endpoints, physical slots and
+  traversal against a linear array as entries wrap around a five-slot buffer.
 - The stack test checks LIFO order, the top and traversal against a linear
   array after pushes, pops and clears in a five-slot buffer.
 - The ring buffer test compares buffers of `void*` and `int*` with a linear
-  array of the five most recent entries. It checks evictions, pops, indexing
-  and traversal.
-- The deque test checks logical indices and traversal against a linear array
-  after pushes and pops at either end of a five-slot circular buffer.
+  array of the five most recent entries. It checks evictions, pops, physical
+  slots, indexing and traversal.
+- The deque test checks physical slots, logical indices and traversal against
+  a linear array after pushes and pops at either end of a five-slot buffer.
 - The array list test checks contiguous storage, indexing and traversal after
   insertions, replacements, ordered removals and swap removals.
 - The memory pool test checks both APIs against an array of block indices.
-  It verifies allocation order, full status and live data after allocations,
-  releases and reinitializations.
+  It verifies each free-list link, allocation order, full status and live
+  data after allocations, releases and reinitializations.
+
+The red-black and AVL tests use separate reference trees with only child
+links. Each model predicts the root and children before the library inserts
+a key. After a removal, the test checks the tree invariants and expected
+keys, then copies the resulting shape into the model for the next insertion.
 
 Use a separate build with coverage disabled to keep the unit test counts
 independent of this run.
