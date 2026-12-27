@@ -3,7 +3,10 @@
 #include <string.h>
 
 bool lwc_arraylist_init(struct lwc_arraylist* self, void** items, size_t capacity) {
-	if(items == NULL || capacity == 0)
+	if(items == NULL)
+		return false;
+
+	if(capacity == 0)
 		return false;
 
 	self->items = items;
@@ -17,7 +20,13 @@ void lwc_arraylist_clear(struct lwc_arraylist* self) {
 }
 
 bool lwc_arraylist_insert_at(struct lwc_arraylist* self, size_t index, void* item) {
-	if(item == NULL || index > self->count || self->count == self->capacity)
+	if(item == NULL)
+		return false;
+
+	if(index > self->count)
+		return false;
+
+	if(self->count == self->capacity)
 		return false;
 
 	if(index < self->count) {
@@ -92,7 +101,10 @@ void* lwc_arraylist_get_at(const struct lwc_arraylist* self, size_t index) {
 }
 
 bool lwc_arraylist_set_at(struct lwc_arraylist* self, size_t index, void* item) {
-	if(item == NULL || index >= self->count)
+	if(item == NULL)
+		return false;
+
+	if(index >= self->count)
 		return false;
 
 	self->items[index] = item;

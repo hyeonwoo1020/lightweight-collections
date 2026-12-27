@@ -11,7 +11,10 @@ static size_t deque_slot(const struct lwc_deque* self, size_t offset) {
 }
 
 bool lwc_deque_init(struct lwc_deque* self, void** items, size_t capacity) {
-	if(items == NULL || capacity == 0)
+	if(items == NULL)
+		return false;
+
+	if(capacity == 0)
 		return false;
 
 	self->items = items;
@@ -27,7 +30,10 @@ void lwc_deque_clear(struct lwc_deque* self) {
 }
 
 bool lwc_deque_push_first(struct lwc_deque* self, void* item) {
-	if(item == NULL || self->count == self->capacity)
+	if(item == NULL)
+		return false;
+
+	if(self->count == self->capacity)
 		return false;
 
 	self->head = self->head == 0 ? self->capacity - 1 : self->head - 1;
@@ -37,7 +43,10 @@ bool lwc_deque_push_first(struct lwc_deque* self, void* item) {
 }
 
 bool lwc_deque_push_last(struct lwc_deque* self, void* item) {
-	if(item == NULL || self->count == self->capacity)
+	if(item == NULL)
+		return false;
+
+	if(self->count == self->capacity)
 		return false;
 
 	self->items[deque_slot(self, self->count)] = item;

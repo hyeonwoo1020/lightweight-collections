@@ -7,7 +7,16 @@ bool lwc_mempool_init(struct lwc_mempool* self, void* buf, size_t block_size, si
 	unsigned char* bytes = buf;
 	size_t i;
 
-	if(buf == NULL || block_size < sizeof(void*) || capacity == 0 || capacity > SIZE_MAX / block_size)
+	if(buf == NULL)
+		return false;
+
+	if(block_size < sizeof(void*))
+		return false;
+
+	if(capacity == 0)
+		return false;
+
+	if(capacity > SIZE_MAX / block_size)
 		return false;
 
 	/* Start full and return blocks in reverse order so allocation starts at buf. */

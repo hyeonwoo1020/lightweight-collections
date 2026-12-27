@@ -40,7 +40,10 @@ static void heap_sift(struct lwc_heap* self, size_t start, struct lwc_heap_node*
 }
 
 bool lwc_heap_init(struct lwc_heap* self, struct lwc_heap_node** nodes, size_t capacity) {
-	if(nodes == NULL || capacity == 0)
+	if(nodes == NULL)
+		return false;
+
+	if(capacity == 0)
 		return false;
 
 	self->nodes = nodes;

@@ -17,7 +17,10 @@ void lwc_tree_clear(struct lwc_tree* self) {
 }
 
 bool lwc_tree_set_root(struct lwc_tree* self, struct lwc_tree_node* node) {
-	if(self->root != NULL || node->parent != NULL)
+	if(self->root != NULL)
+		return false;
+
+	if(node->parent != NULL)
 		return false;
 
 	self->root = node;
@@ -31,7 +34,13 @@ struct lwc_tree_node* lwc_tree_get_root(const struct lwc_tree* self) {
 /* A missing neighbor marks the corresponding end of the parent's child list. */
 static bool link_child(struct lwc_tree* self, struct lwc_tree_node* parent,
 		struct lwc_tree_node* prev, struct lwc_tree_node* next, struct lwc_tree_node* node) {
-	if(parent == NULL || node == self->root || node->parent != NULL)
+	if(parent == NULL)
+		return false;
+
+	if(node == self->root)
+		return false;
+
+	if(node->parent != NULL)
 		return false;
 
 	node->parent = parent;

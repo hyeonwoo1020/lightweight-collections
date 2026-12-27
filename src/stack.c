@@ -1,7 +1,10 @@
 #include "lwc/stack.h"
 
 bool lwc_stack_init(struct lwc_stack* self, void** items, size_t capacity) {
-	if(items == NULL || capacity == 0)
+	if(items == NULL)
+		return false;
+
+	if(capacity == 0)
 		return false;
 
 	self->items = items;
@@ -15,7 +18,10 @@ void lwc_stack_clear(struct lwc_stack* self) {
 }
 
 bool lwc_stack_push(struct lwc_stack* self, void* item) {
-	if(item == NULL || self->count == self->capacity)
+	if(item == NULL)
+		return false;
+
+	if(self->count == self->capacity)
 		return false;
 
 	self->items[self->count] = item;

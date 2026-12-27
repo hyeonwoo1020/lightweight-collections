@@ -20,7 +20,10 @@ typedef struct LWC_NAME(_iter) {
 } LWC_NAME(_iter);
 
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
-	if(lwc_items == NULL || lwc_capacity == 0)
+	if(lwc_items == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
 		return false;
 
 	lwc_self->items = lwc_items;
@@ -34,7 +37,10 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 }
 
 static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	if(lwc_item == NULL || lwc_self->count == lwc_self->capacity)
+	if(lwc_item == NULL)
+		return false;
+
+	if(lwc_self->count == lwc_self->capacity)
 		return false;
 
 	lwc_self->items[lwc_self->count] = lwc_item;

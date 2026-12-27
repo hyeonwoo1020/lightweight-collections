@@ -11,7 +11,10 @@ static size_t queue_slot(const struct lwc_queue* self, size_t offset) {
 }
 
 bool lwc_queue_init(struct lwc_queue* self, void** items, size_t capacity) {
-	if(items == NULL || capacity == 0)
+	if(items == NULL)
+		return false;
+
+	if(capacity == 0)
 		return false;
 
 	self->items = items;
@@ -27,7 +30,10 @@ void lwc_queue_clear(struct lwc_queue* self) {
 }
 
 bool lwc_queue_push(struct lwc_queue* self, void* item) {
-	if(item == NULL || self->count == self->capacity)
+	if(item == NULL)
+		return false;
+
+	if(self->count == self->capacity)
 		return false;
 
 	self->items[queue_slot(self, self->count)] = item;

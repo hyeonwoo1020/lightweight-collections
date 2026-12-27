@@ -21,7 +21,10 @@ int main(void) {
 
 	sample = job_pool_alloc(&pool);
 	log = job_pool_alloc(&pool);
-	if(sample == NULL || log == NULL)
+	if(sample == NULL)
+		return 1;
+
+	if(log == NULL)
 		return 1;
 
 	sample->name = "sample";

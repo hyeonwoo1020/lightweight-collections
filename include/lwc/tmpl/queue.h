@@ -31,7 +31,10 @@ static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset
 }
 
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
-	if(lwc_items == NULL || lwc_capacity == 0)
+	if(lwc_items == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
 		return false;
 
 	lwc_self->items = lwc_items;
@@ -47,7 +50,10 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 }
 
 static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	if(lwc_item == NULL || lwc_self->count == lwc_self->capacity)
+	if(lwc_item == NULL)
+		return false;
+
+	if(lwc_self->count == lwc_self->capacity)
 		return false;
 
 	lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count)] = lwc_item;

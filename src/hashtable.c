@@ -1,7 +1,10 @@
 #include "lwc/hashtable.h"
 
 bool lwc_hashtable_init(struct lwc_hashtable* self, struct lwc_hashtable_node** buckets, size_t bucket_count) {
-	if(buckets == NULL || bucket_count == 0)
+	if(buckets == NULL)
+		return false;
+
+	if(bucket_count == 0)
 		return false;
 
 	self->buckets = buckets;

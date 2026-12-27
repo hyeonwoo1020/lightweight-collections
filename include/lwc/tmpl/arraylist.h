@@ -22,7 +22,10 @@ typedef struct LWC_NAME(_iter) {
 } LWC_NAME(_iter);
 
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
-	if(lwc_items == NULL || lwc_capacity == 0)
+	if(lwc_items == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
 		return false;
 
 	lwc_self->items = lwc_items;
@@ -37,7 +40,13 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 
 static inline bool LWC_NAME(_insert_at)(LWC_TYPE* lwc_self,
 		size_t lwc_index, LWC_ITEM_TYPE* lwc_item) {
-	if(lwc_item == NULL || lwc_index > lwc_self->count || lwc_self->count == lwc_self->capacity)
+	if(lwc_item == NULL)
+		return false;
+
+	if(lwc_index > lwc_self->count)
+		return false;
+
+	if(lwc_self->count == lwc_self->capacity)
 		return false;
 
 	if(lwc_index < lwc_self->count) {
@@ -113,7 +122,10 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t 
 
 static inline bool LWC_NAME(_set_at)(LWC_TYPE* lwc_self,
 		size_t lwc_index, LWC_ITEM_TYPE* lwc_item) {
-	if(lwc_item == NULL || lwc_index >= lwc_self->count)
+	if(lwc_item == NULL)
+		return false;
+
+	if(lwc_index >= lwc_self->count)
 		return false;
 
 	lwc_self->items[lwc_index] = lwc_item;
