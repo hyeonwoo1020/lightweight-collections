@@ -10,12 +10,15 @@ sequence with the same C library.
 - The AVL tree test recomputes both subtree heights at each node after every
   update. It checks balance factors, parent links, traversal and all five
   searches against the expected keys.
+- The binary heap test checks node indices, parent order and the minimum
+  priority after insertions, removals, pops and priority changes. The input
+  includes equal priorities and insertions into a full heap.
 
 Use a separate build with coverage disabled to keep the unit test counts
 independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_rbtree_test randomized_avltree_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_rbtree_test randomized_avltree_test randomized_heap_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

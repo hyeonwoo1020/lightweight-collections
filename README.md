@@ -4,7 +4,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -19,6 +19,7 @@
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
+| [Intrusive binary heap](#binary-heap) | [`<lwc/heap.h>`](include/lwc/heap.h) | [Timer deadlines](examples/src/heap.c) |
 
 ### Quick start
 
@@ -84,11 +85,12 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_HASHTABLE` | Table type, item type, node member, key definition |
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
 | `LWC_AVLTREE` | Tree type, item type, node member, key definition |
+| `LWC_HEAP` | Heap type, item type, node member, key definition |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*` and `lwc_avltree_*` operate directly on node pointers.
+- **Base API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers.
 
 ### Node lifetime
 
@@ -154,7 +156,7 @@ struct item {
 
 #### Built-in keys
 
-- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashtable.h>`, `<lwc/rbtree.h>` and `<lwc/avltree.h>`
+- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashtable.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>` and `<lwc/heap.h>`
 - **Argument** — Name of the key member
 
 | Member type | Key macro |
@@ -176,9 +178,9 @@ struct item {
 
 | Key definition | Collections | Equality test |
 |---|---|---|
-| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash table, red-black tree and AVL tree | `compare_fn(a, b) == 0` |
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash table, red-black tree, AVL tree and binary heap | `compare_fn(a, b) == 0` |
 | `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | Hash table | `equal_fn(a, b)` returns `true` |
-| `LWC_KEY_ORDERED(type, member, compare_fn)` | Red-black tree and AVL tree | `compare_fn(a, b) == 0` |
+| `LWC_KEY_ORDERED(type, member, compare_fn)` | Red-black tree, AVL tree and binary heap | `compare_fn(a, b) == 0` |
 
 Declare the functions before including `<lwc/template.h>`. All take keys by value.
 `compare_fn` returns a negative, zero or positive `int` when the first key precedes, equals or follows the second.
@@ -276,6 +278,39 @@ struct item {
 
 **[Score thresholds](examples/src/avltree.c)** — Insert Bronze at 0, Silver at 100 and Gold at 200. For a score of 150, `find_less_equal` returns Silver and `find_greater` returns Gold, 50 points away.
 
+### Binary heap
+
+```c
+#include <lwc/heap.h>
+
+struct timer {
+    unsigned int deadline;
+    struct lwc_heap_node node;
+};
+
+#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT(deadline))
+#include <lwc/template.h>
+```
+
+- **Storage** — Supply an array such as `struct lwc_heap_node* nodes[3]`. Its length limits the number of items. Keep the array alive at a fixed address. Each embedded node tracks its array index.
+- **Order** — Built-in keys produce a min-heap. For a max-heap, use `LWC_KEY_ORDERED` with a descending comparison function. Equal priorities are allowed, with no guarantee of insertion order.
+- **Traversal** — `LWC_FOREACH` visits occupied slots in array order. Any change to the heap invalidates the iterator. To process items in priority order, call `pop` repeatedly.
+
+| Call | Behavior |
+|---|---|
+| `timer_heap_init(&heap, nodes, 3)` | Returns `false` for a null array or zero capacity. Otherwise initializes an empty heap and returns `true`. |
+| `timer_heap_insert(&heap, &timer)` | Returns `true` on success. A full heap returns `false` and leaves the heap and timer unchanged. |
+| `timer_heap_get_top(&heap)`, `timer_heap_pop(&heap)` | Both return the earliest timer or `NULL` if empty. Only `pop` removes it. |
+| `timer_heap_remove(&heap, &timer)` | Cancels a specific timer in the heap. |
+| `timer_heap_update(&heap, &timer)` | Restores heap order. Call immediately after changing one linked timer's deadline. |
+| `timer_heap_clear(&heap)` | Resets the count, leaving old slots and indices untouched. Reinsert a timer before using its index again. |
+
+**[Timer example](examples/src/heap.c)** — Schedule `sample`, `send` and `retry` at 10, 30 and 20 ms. Move `retry` to 5 ms and cancel `send`. The remaining timers pop in order, `retry` then `sample`.
+
+**Base API** — Pass a node comparator as the last argument to `lwc_heap_insert`, `lwc_heap_remove`, `lwc_heap_update` and `lwc_heap_pop`. It must return a negative value when the first node has higher priority, zero for a tie and a positive value otherwise. Use the same ordering throughout.
+
+**Complexity** — With O(1) comparisons, insertion, removal, popping and priority updates take O(log n) worst-case time. Initialization, clearing, top, count, capacity and empty/full checks take O(1). Traversal takes O(n).
+
 ### Build and test
 
 - **Build tool** — CMake 3.20 or later
@@ -297,12 +332,12 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized linked list, red-black tree and AVL tree tests](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized linked list, red-black tree, AVL tree and binary heap tests](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -317,6 +352,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
+| [침투형 이진 힙](#이진-힙) | [`<lwc/heap.h>`](include/lwc/heap.h) | [타이머 예약 관리](examples/src/heap.c) |
 
 ### 빠른 시작
 
@@ -382,11 +418,12 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_HASHTABLE` | 테이블 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_AVLTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
+| `LWC_HEAP` | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` 함수로 노드 포인터 직접 처리
+- **기본 API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*` 함수로 노드 포인터 직접 처리
 
 ### 노드 수명
 
@@ -452,7 +489,7 @@ struct item {
 
 #### 기본 키
 
-- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashtable.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>`에 포함)
+- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashtable.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>`, `<lwc/heap.h>`에 포함)
 - **인자** — 키로 사용할 멤버 이름
 
 | 멤버 타입 | 키 매크로 |
@@ -474,9 +511,9 @@ struct item {
 
 | 키 정의 | 지원 자료구조 | 같은 키로 판단하는 조건 |
 |---|---|---|
-| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 테이블, 레드 블랙 트리, AVL 트리 | `compare_fn(a, b) == 0` |
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 테이블, 레드 블랙 트리, AVL 트리, 이진 힙 | `compare_fn(a, b) == 0` |
 | `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | 해시 테이블 | `equal_fn(a, b)`가 `true` 반환 |
-| `LWC_KEY_ORDERED(type, member, compare_fn)` | 레드 블랙 트리, AVL 트리 | `compare_fn(a, b) == 0` |
+| `LWC_KEY_ORDERED(type, member, compare_fn)` | 레드 블랙 트리, AVL 트리, 이진 힙 | `compare_fn(a, b) == 0` |
 
 각 함수는 키를 값으로 받으며 `<lwc/template.h>`를 포함하기 전에 선언합니다.
 `compare_fn`은 첫 번째 키가 두 번째 키보다 앞서면 음수, 같으면 0, 뒤따르면 양수인 `int`를 반환합니다.
@@ -574,6 +611,39 @@ struct item {
 
 **[점수별 등급 조회 예제](examples/src/avltree.c)** — 브론즈, 실버, 골드의 최소 점수를 각각 0점, 100점, 200점으로 등록합니다. 150점에서 `find_less_equal`로 현재 등급인 실버를, `find_greater`로 50점을 더 얻으면 도달할 골드를 찾습니다.
 
+### 이진 힙
+
+```c
+#include <lwc/heap.h>
+
+struct timer {
+    unsigned int deadline;
+    struct lwc_heap_node node;
+};
+
+#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT(deadline))
+#include <lwc/template.h>
+```
+
+- **저장 방식** — 호출자가 `struct lwc_heap_node* nodes[3]`처럼 노드 포인터 배열을 준비합니다. 배열 길이가 힙의 최대 항목 수이며, 사용 중에는 배열의 주소를 유지합니다. 각 내장 노드는 자신의 배열 인덱스를 저장합니다.
+- **우선순위** — 기본 키를 사용하면 최소 힙이 됩니다. 최대 힙을 만들려면 `LWC_KEY_ORDERED`에 내림차순 비교 함수를 지정합니다. 우선순위가 같은 항목을 여러 개 넣을 수 있으며, 꺼낼 때 삽입 순서는 보장하지 않습니다.
+- **순회** — `LWC_FOREACH`는 사용 중인 배열 칸을 인덱스 순서로 방문합니다. 힙을 변경하면 반복자가 무효화됩니다. 우선순위 순으로 처리하려면 `pop`을 반복 호출합니다.
+
+| 호출 | 동작 |
+|---|---|
+| `timer_heap_init(&heap, nodes, 3)` | 배열이 `NULL`이거나 용량이 0이면 `false` 반환. 성공하면 빈 힙으로 초기화하고 `true` 반환 |
+| `timer_heap_insert(&heap, &timer)` | 삽입 성공 시 `true` 반환. 힙이 가득 차면 힙과 타이머를 그대로 두고 `false` 반환 |
+| `timer_heap_get_top(&heap)`, `timer_heap_pop(&heap)` | 가장 일찍 만료되는 타이머를 반환하며 `pop`은 해당 타이머를 힙에서 제거. 빈 힙이면 둘 다 `NULL` 반환 |
+| `timer_heap_remove(&heap, &timer)` | 힙에 등록된 특정 타이머 취소 |
+| `timer_heap_update(&heap, &timer)` | 힙에 등록된 타이머 하나의 만료 시각을 변경한 직후 호출해 힙 순서 복원 |
+| `timer_heap_clear(&heap)` | 항목 수만 0으로 초기화. 배열에 남은 포인터와 노드의 이전 인덱스는 재삽입 전까지 사용 금지 |
+
+**[타이머 예제](examples/src/heap.c)** — `sample`, `send`, `retry`의 만료 시각을 각각 10ms, 30ms, 20ms로 등록합니다. `retry`를 5ms로 앞당기고 `send`를 취소하면 `retry`, `sample` 순서로 꺼낼 수 있습니다.
+
+**기본 API** — `lwc_heap_insert`, `lwc_heap_remove`, `lwc_heap_update`, `lwc_heap_pop`의 마지막 인자로 노드 비교 함수를 전달합니다. 첫 번째 노드의 우선순위가 더 높으면 음수, 같으면 0, 더 낮으면 양수를 반환합니다. 같은 힙에는 항상 동일한 비교 순서를 사용합니다.
+
+**시간 복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 최상위 항목 꺼내기, 우선순위 변경은 최악의 경우에도 O(log n)입니다. 초기화, 비우기, 최상위 항목 조회, 항목 수와 용량 조회, 빈 힙과 가득 찬 힙 확인은 O(1)입니다. 전체 순회는 O(n)입니다.
+
 ### 빌드 및 테스트
 
 - **빌드 도구** — CMake 3.20 이상
@@ -595,5 +665,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 레드 블랙 트리, AVL 트리 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 레드 블랙 트리, AVL 트리, 이진 힙 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

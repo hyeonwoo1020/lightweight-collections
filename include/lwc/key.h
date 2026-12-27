@@ -1,10 +1,10 @@
 /**
  * @file
- * @brief Built-in and custom key definitions for typed hash tables and trees.
+ * @brief Built-in and custom key definitions for typed hash tables, trees and heaps.
  *
  * @note Built-in keys and LWC_KEY_CUSTOM support LWC_HASHTABLE,
- *       LWC_RBTREE and LWC_AVLTREE. Use LWC_KEY_HASHED for a hash table alone or
- *       LWC_KEY_ORDERED for a tree alone.
+ *       LWC_RBTREE, LWC_AVLTREE and LWC_HEAP. Use LWC_KEY_HASHED for a hash table
+ *       alone or LWC_KEY_ORDERED for a tree or heap.
  *       The member must have the specified type. Fixed-width definitions
  *       are available when <stdint.h> provides the corresponding type.
  */
@@ -17,11 +17,11 @@
 #include <string.h>
 
 /* A table tests the match function's result against the supplied value
- * (zero for a comparator, true for a predicate). A tree uses the last field.
+ * (zero for a comparator, true for a predicate). Trees and heaps use the last field.
  * A missing operation is 0 so calling it fails at compile time. */
 
 /**
- * @brief Defines a key for both hash tables and ordered trees.
+ * @brief Defines a key for hash tables, ordered trees and heaps.
  * @param type Key type passed by value.
  * @param member Name of the item member of this type.
  * @param compare_fn Function taking two keys and returning a negative int,
@@ -29,7 +29,7 @@
  * @param hash_fn Function that takes one key and returns a size_t hash.
  * @pre Declare both functions before including lwc/template.h. The ordering
  *      must remain consistent and keys that compare equal must hash alike.
- * @note Hash tables and trees treat a comparison result of zero as equality.
+ * @note Hash tables and trees reject equal keys. Heaps accept ties.
  */
 #define LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn) \
 	(type, member, hash_fn, compare_fn, 0, compare_fn)
@@ -48,14 +48,14 @@
 	(type, member, hash_fn, equal_fn, true, 0)
 
 /**
- * @brief Defines a tree key with a custom ordering.
+ * @brief Defines a tree or heap key with a custom ordering.
  * @param type Key type passed by value.
  * @param member Name of the item member of this type.
  * @param compare_fn Function taking two keys and returning a negative int,
  *        zero or a positive int when the first precedes, equals or follows the second.
  * @pre Declare the function before including lwc/template.h. It must define
  *      a consistent ordering while the items are linked.
- * @note Keys that compare equal are duplicates.
+ * @note Trees reject equal keys. Heaps accept ties.
  */
 #define LWC_KEY_ORDERED(type, member, compare_fn) LWC_KEY_CUSTOM(type, member, compare_fn, 0)
 

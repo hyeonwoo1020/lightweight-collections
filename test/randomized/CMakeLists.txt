@@ -18,3 +18,10 @@ lwc_enable_warnings(randomized_avltree_test)
 
 add_test(NAME randomized_avltree_test COMMAND randomized_avltree_test)
 set_tests_properties(randomized_avltree_test PROPERTIES LABELS randomized)
+
+add_executable(randomized_heap_test src/heap.c)
+target_link_libraries(randomized_heap_test PRIVATE lwc)
+lwc_enable_warnings(randomized_heap_test)
+
+add_test(NAME randomized_heap_test COMMAND randomized_heap_test)
+set_tests_properties(randomized_heap_test PROPERTIES LABELS randomized)
