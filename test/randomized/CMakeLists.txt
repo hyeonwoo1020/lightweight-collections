@@ -1,9 +1,9 @@
-add_executable(randomized_linkedlist_test src/linkedlist.c)
-target_link_libraries(randomized_linkedlist_test PRIVATE lwc)
-lwc_enable_warnings(randomized_linkedlist_test)
+add_executable(randomized_dlist_test src/dlist.c)
+target_link_libraries(randomized_dlist_test PRIVATE lwc)
+lwc_enable_warnings(randomized_dlist_test)
 
-add_test(NAME randomized_linkedlist_test COMMAND randomized_linkedlist_test)
-set_tests_properties(randomized_linkedlist_test PROPERTIES LABELS randomized)
+add_test(NAME randomized_dlist_test COMMAND randomized_dlist_test)
+set_tests_properties(randomized_dlist_test PROPERTIES LABELS randomized)
 
 add_executable(randomized_slist_test src/slist.c)
 target_link_libraries(randomized_slist_test PRIVATE lwc)

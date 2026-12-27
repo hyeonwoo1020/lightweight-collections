@@ -21,6 +21,6 @@ independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_slist_test randomized_rbtree_test randomized_avltree_test randomized_heap_test
+cmake --build build/randomized --target randomized_dlist_test randomized_slist_test randomized_rbtree_test randomized_avltree_test randomized_heap_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

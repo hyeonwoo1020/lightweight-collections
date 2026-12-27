@@ -19,7 +19,7 @@
 
 /**
  * @brief Visits each element using an independent iterator.
- * @param prefix Collection API prefix, such as `lwc_linkedlist` or `item_list`.
+ * @param prefix Collection API prefix, such as `lwc_dlist` or `item_list`.
  * @param[in] self Pointer to the collection, evaluated once.
  * @param[out] item Pointer variable that receives the current element.
  * @note The loop uses `prefix_get_iter` and `prefix_iter_next`. The item
