@@ -67,3 +67,10 @@ lwc_enable_warnings(randomized_arraylist_test)
 
 add_test(NAME randomized_arraylist_test COMMAND randomized_arraylist_test)
 set_tests_properties(randomized_arraylist_test PROPERTIES LABELS randomized)
+
+add_executable(randomized_mempool_test src/mempool.c)
+target_link_libraries(randomized_mempool_test PRIVATE lwc)
+lwc_enable_warnings(randomized_mempool_test)
+
+add_test(NAME randomized_mempool_test COMMAND randomized_mempool_test)
+set_tests_properties(randomized_mempool_test PROPERTIES LABELS randomized)

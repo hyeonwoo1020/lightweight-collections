@@ -5,14 +5,14 @@
  * @pre Include the collection's public header and define the item type first.
  * @note At file scope, define LWC_TEMPLATE as LWC_DLIST(...), LWC_SLIST(...), LWC_TREE(...),
  *       LWC_HASHTABLE(...), LWC_RBTREE(...), LWC_AVLTREE(...), LWC_HEAP(...),
- *       LWC_QUEUE(...), LWC_STACK(...), LWC_DEQUE(...) or LWC_ARRAYLIST(...)
+ *       LWC_QUEUE(...), LWC_STACK(...), LWC_DEQUE(...), LWC_ARRAYLIST(...) or LWC_MEMPOOL(...)
  *       and include this header once per collection type.
  *       Each inclusion undefines LWC_TEMPLATE and the temporary helpers.
  */
 
 /* Intentionally unguarded so each inclusion can generate a different type. */
 #ifndef LWC_TEMPLATE
-#error "Define LWC_TEMPLATE as LWC_DLIST(...), LWC_SLIST(...), LWC_TREE(...), LWC_HASHTABLE(...), LWC_RBTREE(...), LWC_AVLTREE(...), LWC_HEAP(...), LWC_QUEUE(...), LWC_STACK(...), LWC_DEQUE(...) or LWC_ARRAYLIST(...) before including <lwc/template.h>"
+#error "Define LWC_TEMPLATE as LWC_DLIST(...), LWC_SLIST(...), LWC_TREE(...), LWC_HASHTABLE(...), LWC_RBTREE(...), LWC_AVLTREE(...), LWC_HEAP(...), LWC_QUEUE(...), LWC_STACK(...), LWC_DEQUE(...), LWC_ARRAYLIST(...) or LWC_MEMPOOL(...) before including <lwc/template.h>"
 #else
 
 /* Expand the collection definition before selecting one of its fields. */

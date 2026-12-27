@@ -51,7 +51,7 @@ if(LWC_ENABLE_SANITIZERS)
 endif()
 
 add_library(lwc src/dlist.c src/slist.c src/tree.c src/hashtable.c src/rbtree.c src/avltree.c src/heap.c
-    src/queue.c src/stack.c src/deque.c src/arraylist.c)
+    src/queue.c src/stack.c src/deque.c src/arraylist.c src/mempool.c)
 target_include_directories(lwc PUBLIC include)
 lwc_enable_warnings(lwc)
 

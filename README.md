@@ -4,12 +4,12 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Deque and array list](#deque-and-array-list) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — Caller-owned items with embedded nodes, or arrays of item pointers for queues, stacks, deques and array lists
+- **Storage** — Caller-owned items with embedded nodes, arrays of item pointers or blocks for memory pools
 - **Insertion and removal** — No dynamic allocation or item copies
 - **License** — [MIT](LICENSE)
 
@@ -26,6 +26,7 @@
 | [LIFO stack](#queue-and-stack) | [`<lwc/stack.h>`](include/lwc/stack.h) | [Undo history](examples/src/stack.c) |
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
+| [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
 
 ### Quick start
 
@@ -83,7 +84,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 1. Include the collection's public header.
 2. Define the item type. Only intrusive collections require an embedded node.
 3. At file scope, define `LWC_TEMPLATE` using one of the macros below.
-4. Include [`<lwc/template.h>`](include/lwc/template.h) to generate the collection type, iterator and functions.
+4. Include [`<lwc/template.h>`](include/lwc/template.h) to generate the collection type and functions. Memory pools provide a block type in place of an iterator.
 
 | Macro | Arguments in order |
 |---|---|
@@ -98,11 +99,12 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 | `LWC_STACK` | Stack type, item type |
 | `LWC_DEQUE` | Deque type, item type |
 | `LWC_ARRAYLIST` | List type, item type |
+| `LWC_MEMPOOL` | Pool type, item type |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*` and `lwc_arraylist_*` store `void*` entries.
+- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*` and `lwc_arraylist_*` store `void*` entries. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 
 ### Node lifetime
 
@@ -471,6 +473,49 @@ The deque stores pointers in a circular array. The array list keeps the first `c
 
 **[Device array list](examples/src/arraylist.c)** — Start from `[led, fan, sensor, motor]` and remove index 1. Both removals return `fan`. The remaining entries are `[led, sensor, motor]` with `remove_at` and `[led, motor, sensor]` with `swap_remove_at`.
 
+### Memory pool
+
+A pool hands out equal-sized blocks from a caller-owned buffer. The pool stores just one pointer to the first free block. For n blocks, `init` takes O(n) time. `alloc`, `free` and `is_full` each take O(1) time.
+
+```c
+#include <lwc/mempool.h>
+
+struct job {
+    int id;
+};
+
+#define LWC_TEMPLATE LWC_MEMPOOL(job_pool, struct job)
+#include <lwc/template.h>
+
+int main(void) {
+    job_pool pool;
+    job_pool_block blocks[2];
+    struct job* job;
+
+    if(!job_pool_init(&pool, blocks, 2))
+        return 1;
+
+    job = job_pool_alloc(&pool);
+    if(job == NULL)
+        return 1;
+
+    job->id = 7;
+    job_pool_free(&pool, job);
+    return 0;
+}
+```
+
+- **Typed storage** — The generated `job_pool_block` union provides space and alignment for both a job and a free link, even for items smaller than a pointer. `job_pool` embeds a `struct lwc_mempool` and uses `sizeof(job_pool_block)` as the block size.
+- **Byte buffers** — Call `lwc_mempool_init(&pool, buf, block_size, capacity)` with a `struct lwc_mempool` and at least `block_size * capacity` writable bytes. The block size must be at least `sizeof(void*)`. The buffer needs no pointer alignment.
+- **Linking** — Both APIs use the same implementation. Link against `lwc` or compile [`src/mempool.c`](src/mempool.c) with your program.
+- **Initialization** — `init` links the blocks in array order, overwriting the first `sizeof(void*)` bytes of each block. Both APIs reject a `NULL` buffer, zero capacity and total sizes exceeding `SIZE_MAX` without changing the pool or buffer.
+- **Allocation** — `alloc` returns uninitialized blocks in array order or `NULL` when full. It reuses the most recently returned block first.
+- **Lifetime** — Keep the buffer at a stable address. Unlink an item from every collection before returning it to its original pool with `free`. Returning a block overwrites its first bytes. Passing `NULL` has no effect.
+- **Reset** — Unlink all items and call `init` again with the same arguments. This invalidates all previous allocations and restarts allocation at the first block. Never pass an invalidated pointer to `free`.
+- **Status** — `is_full` returns true when the free list is empty. Keep any allocation counts you need in the caller.
+
+**[Block reuse example](examples/src/mempool.c)** — Allocate both blocks for `sample` and `log`. A third allocation returns `NULL`. Return the `sample` block and check that `send` gets the same address. Returning `log` and `send` makes both blocks available again.
+
 ### Build and test
 
 - **Build tool** — CMake 3.20 or later
@@ -492,17 +537,17 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues, stacks and deques](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues, stacks, deques and memory pools](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [덱과 배열 리스트](#덱과-배열-리스트) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 호출자가 관리하는 항목에 노드를 내장하며 큐, 스택, 덱, 배열 리스트는 항목 포인터 배열 사용
+- **저장 방식** — 호출자가 관리하는 노드 내장 항목, 항목 포인터 배열 또는 메모리 풀용 블록 사용
 - **삽입 및 삭제** — 동적 메모리 할당과 항목 복사 없음
 - **라이선스** — [MIT](LICENSE)
 
@@ -519,6 +564,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | [LIFO 스택](#큐와-스택) | [`<lwc/stack.h>`](include/lwc/stack.h) | [실행 취소](examples/src/stack.c) |
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
+| [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
 
 ### 빠른 시작
 
@@ -576,7 +622,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 1. 사용할 자료구조의 공개 헤더를 포함합니다.
 2. 항목 타입을 정의합니다. 침투형 자료구조에만 연결용 노드를 내장합니다.
 3. 파일 범위에서 아래 매크로 중 하나로 `LWC_TEMPLATE`을 정의합니다.
-4. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 자료구조 타입, 반복자, 함수가 생성됩니다.
+4. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 자료구조 타입과 함수가 생성됩니다. 메모리 풀은 블록 타입을, 나머지 자료구조는 반복자를 함께 생성합니다.
 
 | 매크로 | 인자 순서 |
 |---|---|
@@ -591,11 +637,12 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 | `LWC_STACK` | 스택 타입, 항목 타입 |
 | `LWC_DEQUE` | 덱 타입, 항목 타입 |
 | `LWC_ARRAYLIST` | 리스트 타입, 항목 타입 |
+| `LWC_MEMPOOL` | 풀 타입, 항목 타입 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*`, `lwc_arraylist_*`는 `void*`를 저장합니다.
+- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*`, `lwc_arraylist_*`는 `void*`를 저장합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 
 ### 노드 수명
 
@@ -964,6 +1011,49 @@ struct job {
 
 **[장치 배열 리스트](examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 두 방식 모두 `fan`을 반환하며, `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
 
+### 메모리 풀
+
+호출자가 준비한 버퍼를 같은 크기의 블록으로 나누어 할당합니다. 풀에는 첫 번째 빈 블록을 가리키는 포인터 하나만 저장합니다. 블록이 n개이면 `init`은 O(n), `alloc`, `free`, `is_full`은 각각 O(1)입니다.
+
+```c
+#include <lwc/mempool.h>
+
+struct job {
+    int id;
+};
+
+#define LWC_TEMPLATE LWC_MEMPOOL(job_pool, struct job)
+#include <lwc/template.h>
+
+int main(void) {
+    job_pool pool;
+    job_pool_block blocks[2];
+    struct job* job;
+
+    if(!job_pool_init(&pool, blocks, 2))
+        return 1;
+
+    job = job_pool_alloc(&pool);
+    if(job == NULL)
+        return 1;
+
+    job->id = 7;
+    job_pool_free(&pool, job);
+    return 0;
+}
+```
+
+- **타입별 저장 공간** — 템플릿이 생성하는 `job_pool_block` 공용체는 항목과 연결 포인터에 필요한 크기와 정렬을 보장합니다. 포인터보다 작은 항목도 사용할 수 있습니다. `job_pool`은 `struct lwc_mempool`을 내장하고 `sizeof(job_pool_block)`을 블록 크기로 사용합니다.
+- **바이트 버퍼** — 기본 API에서는 `struct lwc_mempool`과 최소 `block_size * capacity`바이트의 쓰기 가능한 버퍼를 준비하고 `lwc_mempool_init(&pool, buf, block_size, capacity)`를 호출합니다. 블록 크기는 최소 `sizeof(void*)`여야 합니다. 버퍼를 포인터 경계에 맞춰 정렬할 필요는 없습니다.
+- **링크** — 두 API 모두 같은 구현을 사용합니다. `lwc` 라이브러리를 링크하거나 [`src/mempool.c`](src/mempool.c)를 프로그램과 함께 컴파일합니다.
+- **초기화** — `init`은 각 블록의 첫 `sizeof(void*)`바이트에 다음 블록의 주소를 기록해 배열 순서대로 연결합니다. 두 API 모두 버퍼가 `NULL`이거나 용량이 0이거나 전체 크기가 `SIZE_MAX`를 초과하면 풀과 버퍼를 변경하지 않고 `false`를 반환합니다.
+- **할당** — `alloc`은 처음에는 배열 순서대로 블록을 할당하며 반환된 블록이 있으면 가장 최근에 반환한 블록부터 재사용합니다. 블록 내용은 초기화하지 않으며 빈 블록이 없으면 `NULL`을 반환합니다.
+- **수명** — 사용 중에는 저장 공간의 주소를 유지합니다. 항목을 모든 자료구조에서 제거한 뒤 할당한 풀에 `free`로 한 번만 반환합니다. 반환 시 블록의 앞부분을 덮어씁니다. `free`에 `NULL`을 전달하면 아무 동작도 하지 않습니다.
+- **재초기화** — 모든 항목을 다른 자료구조에서 제거한 뒤 같은 인자로 `init`을 다시 호출합니다. 기존 할당은 모두 무효화되며 다음 할당은 첫 블록부터 시작합니다. 무효화된 포인터는 `free`에 전달하면 안 됩니다.
+- **상태 조회** — 빈 블록이 없으면 `is_full`이 참입니다. 할당 개수가 필요하면 호출자가 직접 관리합니다.
+
+**[블록 재사용 예제](examples/src/mempool.c)** — `sample`과 `log`에 두 블록을 모두 할당하면 세 번째 할당은 `NULL`을 반환합니다. `sample`의 블록을 반환한 뒤 `send`에 같은 주소가 할당되는지 확인합니다. `log`와 `send`의 블록을 반환하면 두 블록을 다시 사용할 수 있습니다.
+
 ### 빌드 및 테스트
 
 - **빌드 도구** — CMake 3.20 이상
@@ -985,5 +1075,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [리스트, 트리, 이진 힙, 큐, 스택, 덱 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [리스트, 트리, 이진 힙, 큐, 스택, 덱, 메모리 풀 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

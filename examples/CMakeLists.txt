@@ -41,3 +41,7 @@ lwc_enable_warnings(deque_example)
 add_executable(arraylist_example src/arraylist.c)
 target_link_libraries(arraylist_example PRIVATE lwc)
 lwc_enable_warnings(arraylist_example)
+
+add_executable(mempool_example src/mempool.c)
+target_link_libraries(mempool_example PRIVATE lwc)
+lwc_enable_warnings(mempool_example)

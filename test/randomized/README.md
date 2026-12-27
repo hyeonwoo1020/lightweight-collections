@@ -25,12 +25,15 @@ sequence with the same C library.
   after pushes and pops at either end of a five-slot circular buffer.
 - The array list test checks contiguous storage, indexing and traversal after
   insertions, replacements, ordered removals and swap removals.
+- The memory pool test checks both APIs against an array of block indices.
+  It verifies allocation order, full status and live data after allocations,
+  releases and reinitializations.
 
 Use a separate build with coverage disabled to keep the unit test counts
 independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_dlist_test randomized_slist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_deque_test randomized_arraylist_test
+cmake --build build/randomized --target randomized_dlist_test randomized_slist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```
