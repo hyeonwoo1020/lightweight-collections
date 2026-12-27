@@ -1,83 +1,19 @@
-add_executable(randomized_dlinkedlist_test src/dlinkedlist.c)
-target_link_libraries(randomized_dlinkedlist_test PRIVATE lwc)
-lwc_enable_warnings(randomized_dlinkedlist_test)
+function(lwc_add_randomized_test name)
+    set(target randomized_${name}_test)
+    lwc_add_executable(${target} src/${name}.c)
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES LABELS randomized)
+endfunction()
 
-add_test(NAME randomized_dlinkedlist_test COMMAND randomized_dlinkedlist_test)
-set_tests_properties(randomized_dlinkedlist_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_slinkedlist_test src/slinkedlist.c)
-target_link_libraries(randomized_slinkedlist_test PRIVATE lwc)
-lwc_enable_warnings(randomized_slinkedlist_test)
-
-add_test(NAME randomized_slinkedlist_test COMMAND randomized_slinkedlist_test)
-set_tests_properties(randomized_slinkedlist_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_tree_test src/tree.c)
-target_link_libraries(randomized_tree_test PRIVATE lwc)
-lwc_enable_warnings(randomized_tree_test)
-
-add_test(NAME randomized_tree_test COMMAND randomized_tree_test)
-set_tests_properties(randomized_tree_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_rbtree_test src/rbtree.c)
-target_link_libraries(randomized_rbtree_test PRIVATE lwc)
-lwc_enable_warnings(randomized_rbtree_test)
-
-add_test(NAME randomized_rbtree_test COMMAND randomized_rbtree_test)
-set_tests_properties(randomized_rbtree_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_avltree_test src/avltree.c)
-target_link_libraries(randomized_avltree_test PRIVATE lwc)
-lwc_enable_warnings(randomized_avltree_test)
-
-add_test(NAME randomized_avltree_test COMMAND randomized_avltree_test)
-set_tests_properties(randomized_avltree_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_heap_test src/heap.c)
-target_link_libraries(randomized_heap_test PRIVATE lwc)
-lwc_enable_warnings(randomized_heap_test)
-
-add_test(NAME randomized_heap_test COMMAND randomized_heap_test)
-set_tests_properties(randomized_heap_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_queue_test src/queue.c)
-target_link_libraries(randomized_queue_test PRIVATE lwc)
-lwc_enable_warnings(randomized_queue_test)
-
-add_test(NAME randomized_queue_test COMMAND randomized_queue_test)
-set_tests_properties(randomized_queue_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_stack_test src/stack.c)
-target_link_libraries(randomized_stack_test PRIVATE lwc)
-lwc_enable_warnings(randomized_stack_test)
-
-add_test(NAME randomized_stack_test COMMAND randomized_stack_test)
-set_tests_properties(randomized_stack_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_ringbuffer_test src/ringbuffer.c)
-target_link_libraries(randomized_ringbuffer_test PRIVATE lwc)
-lwc_enable_warnings(randomized_ringbuffer_test)
-
-add_test(NAME randomized_ringbuffer_test COMMAND randomized_ringbuffer_test)
-set_tests_properties(randomized_ringbuffer_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_deque_test src/deque.c)
-target_link_libraries(randomized_deque_test PRIVATE lwc)
-lwc_enable_warnings(randomized_deque_test)
-
-add_test(NAME randomized_deque_test COMMAND randomized_deque_test)
-set_tests_properties(randomized_deque_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_arraylist_test src/arraylist.c)
-target_link_libraries(randomized_arraylist_test PRIVATE lwc)
-lwc_enable_warnings(randomized_arraylist_test)
-
-add_test(NAME randomized_arraylist_test COMMAND randomized_arraylist_test)
-set_tests_properties(randomized_arraylist_test PROPERTIES LABELS randomized)
-
-add_executable(randomized_mempool_test src/mempool.c)
-target_link_libraries(randomized_mempool_test PRIVATE lwc)
-lwc_enable_warnings(randomized_mempool_test)
-
-add_test(NAME randomized_mempool_test COMMAND randomized_mempool_test)
-set_tests_properties(randomized_mempool_test PROPERTIES LABELS randomized)
+lwc_add_randomized_test(dlinkedlist)
+lwc_add_randomized_test(slinkedlist)
+lwc_add_randomized_test(tree)
+lwc_add_randomized_test(rbtree)
+lwc_add_randomized_test(avltree)
+lwc_add_randomized_test(heap)
+lwc_add_randomized_test(queue)
+lwc_add_randomized_test(stack)
+lwc_add_randomized_test(ringbuffer)
+lwc_add_randomized_test(deque)
+lwc_add_randomized_test(arraylist)
+lwc_add_randomized_test(mempool)

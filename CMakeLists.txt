@@ -41,6 +41,12 @@ function(lwc_enable_warnings target)
     endif()
 endfunction()
 
+function(lwc_add_executable target source)
+    add_executable(${target} ${source})
+    target_link_libraries(${target} PRIVATE lwc)
+    lwc_enable_warnings(${target})
+endfunction()
+
 if(LWC_ENABLE_SANITIZERS)
     if(MSVC OR CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" OR
             NOT CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
