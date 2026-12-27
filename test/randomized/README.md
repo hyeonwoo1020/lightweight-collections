@@ -8,6 +8,9 @@ sequence with the same C library.
   link against an array, including insertions and removals after a given node.
 - The N-ary tree test moves subtrees between parents and compares links,
   depths, preorder and postorder with arrays of child indices.
+- The hash table test distributes 32 keys across five buckets. It checks
+  lookups, collision chains and traversal order after insertions, duplicate
+  attempts, removals and clears.
 - The red-black tree test checks parent links, root color, red children
   and black height after each insertion or removal. It compares traversal,
   exact lookup and all four comparison searches with an array indexed by key.
@@ -37,6 +40,6 @@ independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_hashtable_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```
