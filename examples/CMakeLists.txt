@@ -2,6 +2,10 @@ add_executable(linkedlist_example src/linkedlist.c)
 target_link_libraries(linkedlist_example PRIVATE lwc)
 lwc_enable_warnings(linkedlist_example)
 
+add_executable(slist_example src/slist.c)
+target_link_libraries(slist_example PRIVATE lwc)
+lwc_enable_warnings(slist_example)
+
 add_executable(hashtable_example src/hashtable.c)
 target_link_libraries(hashtable_example PRIVATE lwc)
 lwc_enable_warnings(hashtable_example)

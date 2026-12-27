@@ -3,7 +3,9 @@
 Each optional test runs 10,000 operations. The fixed seed reproduces the
 sequence with the same C library.
 
-- The linked list test compares node links and order with an array.
+- The doubly linked list test compares node links and order with an array.
+- The singly linked list test checks the head, tail, count and each forward
+  link against an array, including insertions and removals after a given node.
 - The red-black tree test checks parent links, root color, red children
   and black height after each insertion or removal. It compares traversal,
   exact lookup and all four comparison searches with an array indexed by key.
@@ -19,6 +21,6 @@ independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_rbtree_test randomized_avltree_test randomized_heap_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_slist_test randomized_rbtree_test randomized_avltree_test randomized_heap_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

@@ -5,6 +5,13 @@ lwc_enable_warnings(randomized_linkedlist_test)
 add_test(NAME randomized_linkedlist_test COMMAND randomized_linkedlist_test)
 set_tests_properties(randomized_linkedlist_test PROPERTIES LABELS randomized)
 
+add_executable(randomized_slist_test src/slist.c)
+target_link_libraries(randomized_slist_test PRIVATE lwc)
+lwc_enable_warnings(randomized_slist_test)
+
+add_test(NAME randomized_slist_test COMMAND randomized_slist_test)
+set_tests_properties(randomized_slist_test PROPERTIES LABELS randomized)
+
 add_executable(randomized_rbtree_test src/rbtree.c)
 target_link_libraries(randomized_rbtree_test PRIVATE lwc)
 lwc_enable_warnings(randomized_rbtree_test)

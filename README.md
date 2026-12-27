@@ -4,7 +4,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Linked list](#linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#linked-list) · [Singly linked list](#singly-linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -16,6 +16,7 @@
 | Collection | Public header | Examples |
 |---|---|---|
 | [Intrusive doubly linked list](#linked-list) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [Basic operations](examples/src/linkedlist.c) |
+| [Intrusive singly linked list](#singly-linked-list) | [`<lwc/slist.h>`](include/lwc/slist.h) | [Job queue](examples/src/slist.c) |
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
@@ -82,6 +83,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | Macro | Arguments in order |
 |---|---|
 | `LWC_LINKEDLIST` | List type, item type, node member |
+| `LWC_SLIST` | List type, item type, node member |
 | `LWC_HASHTABLE` | Table type, item type, node member, key definition |
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
 | `LWC_AVLTREE` | Tree type, item type, node member, key definition |
@@ -90,7 +92,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers.
+- **Base API** — `lwc_linkedlist_*`, `lwc_slist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers.
 
 ### Node lifetime
 
@@ -114,6 +116,37 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | Insert before or after a known item, or remove it | O(1) |
 | Move to the previous or next item | O(1) |
 | Traverse the list or search by value | O(n) |
+
+### Singly linked list
+
+```c
+#include <lwc/slist.h>
+
+struct job {
+    const char* name;
+    struct lwc_slist_node node;
+};
+
+#define LWC_TEMPLATE LWC_SLIST(job_queue, struct job, node)
+#include <lwc/template.h>
+```
+
+- **Storage** — Each embedded node stores one `next` pointer. The list keeps `head`, `tail` and `count`.
+- **Position** — The reference item for `insert_after` or `remove_after` must belong to the list.
+- **Traversal** — `LWC_FOREACH` visits items from head to tail. You may remove the current item. Keep the saved successor linked and alive until traversal resumes.
+
+| Operation | Behavior | Worst-case time |
+|---|---|---|
+| `init`, `clear` | Reset both endpoints and the count. Existing node links stay untouched. | O(1) |
+| `add_first`, `add_last` | Insert at the head or tail. | O(1) |
+| `insert_after` | Insert immediately after the reference item. | O(1) |
+| `remove_first` | Return the removed head or `NULL` for an empty list. | O(1) |
+| `remove_after` | Return the removed successor or `NULL` at the tail. | O(1) |
+| `remove` | Find and unlink the specified item if present. | O(n) |
+| `get_first`, `get_last`, `get_next` | Return the requested item or `NULL` if absent. | O(1) |
+| `get_count`, `is_empty` | Get the item count or check for an empty list. | O(1) |
+
+**[Job queue example](examples/src/slist.c)** — Start with `sample → log → send`. Call `job_queue_remove_after(&queue, &sample)` to cancel `log`, then insert `encode` after `sample`. Repeated calls to `job_queue_remove_first` return `sample`, `encode` and `send` in order.
 
 ### Hash table
 
@@ -332,12 +365,12 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized linked list, red-black tree, AVL tree and binary heap tests](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for both linked lists, the red-black tree, AVL tree and binary heap](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [연결 리스트](#연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -349,6 +382,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | 자료구조 | 공개 헤더 | 예제 |
 |---|---|---|
 | [침투형 이중 연결 리스트](#연결-리스트) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [기본 연산](examples/src/linkedlist.c) |
+| [침투형 단일 연결 리스트](#단일-연결-리스트) | [`<lwc/slist.h>`](include/lwc/slist.h) | [작업 큐](examples/src/slist.c) |
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
@@ -415,6 +449,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 매크로 | 인자 순서 |
 |---|---|
 | `LWC_LINKEDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
+| `LWC_SLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
 | `LWC_HASHTABLE` | 테이블 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_AVLTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
@@ -423,7 +458,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_linkedlist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*` 함수로 노드 포인터 직접 처리
+- **기본 API** — `lwc_linkedlist_*`, `lwc_slist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*` 함수로 노드 포인터 직접 처리
 
 ### 노드 수명
 
@@ -447,6 +482,37 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 위치를 아는 항목의 앞뒤에 삽입하거나 해당 항목 삭제 | O(1) |
 | 이전 또는 다음 항목으로 이동 | O(1) |
 | 전체 순회, 값으로 항목 검색 | O(n) |
+
+### 단일 연결 리스트
+
+```c
+#include <lwc/slist.h>
+
+struct job {
+    const char* name;
+    struct lwc_slist_node node;
+};
+
+#define LWC_TEMPLATE LWC_SLIST(job_queue, struct job, node)
+#include <lwc/template.h>
+```
+
+- **저장 방식** — 각 내장 노드에는 `next` 포인터 하나만 저장합니다. 리스트는 `head`, `tail`, `count`를 관리합니다.
+- **기준 항목** — `insert_after`와 `remove_after`의 기준 항목은 대상 리스트에 속해야 합니다.
+- **순회** — `LWC_FOREACH`는 맨 앞부터 차례로 항목을 방문합니다. 현재 항목은 삭제할 수 있습니다. 순회를 이어갈 때까지 다음 항목의 연결과 메모리를 유지합니다.
+
+| 연산 | 동작 | 최악 시간 복잡도 |
+|---|---|---|
+| `init`, `clear` | 양 끝 포인터와 항목 수를 초기화하고 기존 노드의 링크는 그대로 유지 | O(1) |
+| `add_first`, `add_last` | 맨 앞이나 뒤에 삽입 | O(1) |
+| `insert_after` | 기준 항목 바로 뒤에 삽입 | O(1) |
+| `remove_first` | 첫 항목을 삭제하고 반환. 빈 리스트이면 `NULL` 반환 | O(1) |
+| `remove_after` | 기준 항목의 다음 항목을 삭제하고 반환. 기준 항목이 마지막이면 `NULL` 반환 | O(1) |
+| `remove` | 지정한 항목을 찾아 삭제. 해당 항목이 없으면 리스트 유지 | O(n) |
+| `get_first`, `get_last`, `get_next` | 첫 항목, 마지막 항목 또는 다음 항목을 반환. 해당 항목이 없으면 `NULL` 반환 | O(1) |
+| `get_count`, `is_empty` | 항목 수 조회 또는 빈 리스트 확인 | O(1) |
+
+**[작업 큐 예제](examples/src/slist.c)** — `sample → log → send`에서 `job_queue_remove_after(&queue, &sample)`로 `log`를 취소하고 `sample` 뒤에 `encode`를 삽입합니다. `job_queue_remove_first`를 반복 호출하면 `sample`, `encode`, `send` 순서로 꺼낼 수 있습니다.
 
 ### 해시 테이블
 
@@ -665,5 +731,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 레드 블랙 트리, AVL 트리, 이진 힙 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [이중·단일 연결 리스트, 레드 블랙 트리, AVL 트리, 이진 힙 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |
