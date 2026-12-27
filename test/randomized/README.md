@@ -17,12 +17,16 @@ sequence with the same C library.
 - The binary heap test checks node indices, parent order and the minimum
   priority after insertions, removals, pops and priority changes. The input
   includes equal priorities and insertions into a full heap.
+- The queue test checks FIFO order, both endpoints and traversal against
+  a linear array as entries wrap around a five-slot buffer.
+- The stack test checks LIFO order, the top and traversal against a linear
+  array after pushes, pops and clears in a five-slot buffer.
 
 Use a separate build with coverage disabled to keep the unit test counts
 independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_dlist_test randomized_slist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test
+cmake --build build/randomized --target randomized_dlist_test randomized_slist_test randomized_tree_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

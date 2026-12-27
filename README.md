@@ -4,12 +4,12 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — A link node embedded in each caller-owned item
+- **Storage** — Caller-owned items with embedded nodes, or arrays of item pointers for queues and stacks
 - **Insertion and removal** — No dynamic allocation or item copies
 - **License** — [MIT](LICENSE)
 
@@ -22,6 +22,8 @@
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
 | [Intrusive binary heap](#binary-heap) | [`<lwc/heap.h>`](include/lwc/heap.h) | [Timer deadlines](examples/src/heap.c) |
+| [FIFO queue](#queue-and-stack) | [`<lwc/queue.h>`](include/lwc/queue.h) | [Event processing](examples/src/queue.c) |
+| [LIFO stack](#queue-and-stack) | [`<lwc/stack.h>`](include/lwc/stack.h) | [Undo history](examples/src/stack.c) |
 
 ### Quick start
 
@@ -77,7 +79,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 ### Collection templates
 
 1. Include the collection's public header.
-2. Define the item structure with its embedded node.
+2. Define the item type. Only intrusive collections require an embedded node.
 3. At file scope, define `LWC_TEMPLATE` using one of the macros below.
 4. Include [`<lwc/template.h>`](include/lwc/template.h) to generate the collection type, iterator and functions.
 
@@ -90,11 +92,13 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
 | `LWC_AVLTREE` | Tree type, item type, node member, key definition |
 | `LWC_HEAP` | Heap type, item type, node member, key definition |
+| `LWC_QUEUE` | Queue type, item type |
+| `LWC_STACK` | Stack type, item type |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers.
+- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*` and `lwc_stack_*` store `void*` entries.
 
 ### Node lifetime
 
@@ -385,6 +389,42 @@ struct timer {
 
 **Complexity** — With O(1) comparisons, insertion, removal, popping and priority updates take O(log n) worst-case time. Initialization, clearing, top, count, capacity and empty/full checks take O(1). Traversal takes O(n).
 
+### Queue and stack
+
+```c
+#include <lwc/queue.h>
+#include <lwc/stack.h>
+
+struct event {
+    int id;
+};
+
+#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_STACK(event_stack, struct event)
+#include <lwc/template.h>
+```
+
+Both collections store pointers in a fixed-capacity circular array. The caller supplies a separate array for each collection, such as `struct event* items[3]` for the typed API or `void* items[3]` for the base API. All three slots are usable. Any positive capacity works.
+
+| Operation | FIFO queue | LIFO stack |
+|---|---|---|
+| `push` | Append at the back | Push onto the top |
+| `pop` | Remove the oldest entry | Remove the newest entry |
+| Inspect without removing | `get_first`, `get_last` | `get_top` |
+| `LWC_FOREACH` | Oldest to newest | Top to bottom |
+
+- **Initialization** — `event_queue_init(&queue, items, 3)` initializes an empty queue. Both initializers return `false` for a NULL array or zero capacity and leave the collection unchanged.
+- **Ownership** — Keep the array available and each item alive until you remove its last entry. You can push the same pointer more than once.
+- **Boundary cases** — `push` returns `false` for a NULL item or a full collection and preserves all entries. Popping or inspecting an empty collection returns `NULL`.
+- **State** — Both APIs provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
+- **Traversal** — Changes invalidate iterators. Traversal takes O(n) time. Each individual operation takes O(1).
+
+**[Event queue](examples/src/queue.c)** — With two slots, pop `connect` from the full queue and retry pushing `close`. The queue now returns `send`, then `close`.
+
+**[Undo stack](examples/src/stack.c)** — Push `insert`, `move` and `resize`. Undo the edits in reverse order with repeated calls to `pop`.
+
 ### Build and test
 
 - **Build tool** — CMake 3.20 or later
@@ -406,17 +446,17 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the lists, trees and binary heap](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues and stacks](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 호출자가 관리하는 항목 구조체에 연결용 노드 내장
+- **저장 방식** — 호출자가 관리하는 항목에 노드를 내장하며 큐와 스택은 항목 포인터 배열 사용
 - **삽입 및 삭제** — 동적 메모리 할당과 항목 복사 없음
 - **라이선스** — [MIT](LICENSE)
 
@@ -429,6 +469,8 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
 | [침투형 이진 힙](#이진-힙) | [`<lwc/heap.h>`](include/lwc/heap.h) | [타이머 예약 관리](examples/src/heap.c) |
+| [FIFO 큐](#큐와-스택) | [`<lwc/queue.h>`](include/lwc/queue.h) | [이벤트 처리](examples/src/queue.c) |
+| [LIFO 스택](#큐와-스택) | [`<lwc/stack.h>`](include/lwc/stack.h) | [실행 취소](examples/src/stack.c) |
 
 ### 빠른 시작
 
@@ -484,7 +526,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 ### 자료구조 템플릿
 
 1. 사용할 자료구조의 공개 헤더를 포함합니다.
-2. 연결용 노드를 멤버로 갖는 항목 구조체를 정의합니다.
+2. 항목 타입을 정의합니다. 침투형 자료구조에만 연결용 노드를 내장합니다.
 3. 파일 범위에서 아래 매크로 중 하나로 `LWC_TEMPLATE`을 정의합니다.
 4. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 자료구조 타입, 반복자, 함수가 생성됩니다.
 
@@ -497,11 +539,13 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_AVLTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_HEAP` | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
+| `LWC_QUEUE` | 큐 타입, 항목 타입 |
+| `LWC_STACK` | 스택 타입, 항목 타입 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*` 함수로 노드 포인터 직접 처리
+- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`와 `lwc_stack_*`은 `void*`를 저장합니다.
 
 ### 노드 수명
 
@@ -792,6 +836,42 @@ struct timer {
 
 **시간 복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 최상위 항목 꺼내기, 우선순위 변경은 최악의 경우에도 O(log n)입니다. 초기화, 비우기, 최상위 항목 조회, 항목 수와 용량 조회, 빈 힙과 가득 찬 힙 확인은 O(1)입니다. 전체 순회는 O(n)입니다.
 
+### 큐와 스택
+
+```c
+#include <lwc/queue.h>
+#include <lwc/stack.h>
+
+struct event {
+    int id;
+};
+
+#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_STACK(event_stack, struct event)
+#include <lwc/template.h>
+```
+
+두 자료구조 모두 고정 용량의 원형 배열에 항목 포인터를 저장합니다. 호출자가 자료구조마다 별도의 배열을 준비합니다. 타입별 API에서는 `struct event* items[3]`, 기본 API에서는 `void* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
+
+| 연산 | FIFO 큐 | LIFO 스택 |
+|---|---|---|
+| `push` | 큐의 뒤에 추가 | 스택의 맨 위에 추가 |
+| `pop` | 가장 먼저 넣은 항목 제거 및 반환 | 가장 나중에 넣은 항목 제거 및 반환 |
+| 삭제 없이 조회 | `get_first`, `get_last` | `get_top` |
+| `LWC_FOREACH` | 먼저 넣은 항목부터 순회 | 맨 위에서 아래로 순회 |
+
+- **초기화** — `event_queue_init(&queue, items, 3)`으로 빈 큐를 초기화합니다. 큐와 스택 모두 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
+- **소유권** — 사용 중인 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 해당 포인터를 모두 제거할 때까지 항목을 유지합니다.
+- **경계 조건** — `push`는 항목이 `NULL`이거나 빈 칸이 없으면 기존 항목을 유지하고 `false`를 반환합니다. 비어 있을 때 항목을 조회하거나 꺼내면 `NULL`을 반환합니다.
+- **상태 관리** — 두 API 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
+- **순회** — 자료구조를 변경하면 반복자가 무효화됩니다. 전체 순회는 O(n), 개별 연산은 O(1)입니다.
+
+**[이벤트 큐](examples/src/queue.c)** — 용량이 2인 큐가 가득 차면 `connect`를 꺼내고 `close` 삽입을 다시 시도합니다. 이후 `send`, `close` 순서로 꺼냅니다.
+
+**[실행 취소 스택](examples/src/stack.c)** — `insert`, `move`, `resize`를 차례로 넣은 다음 `pop`을 반복 호출해 역순으로 작업을 취소합니다.
+
 ### 빌드 및 테스트
 
 - **빌드 도구** — CMake 3.20 이상
@@ -813,5 +893,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 트리, 이진 힙 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 트리, 이진 힙, 큐, 스택 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

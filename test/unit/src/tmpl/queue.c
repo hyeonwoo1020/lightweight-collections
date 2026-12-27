@@ -1,0 +1,150 @@
+/**
+ * @file
+ * @brief Checks typed queue operations with caller-owned item pointers.
+ */
+#include <lwc/queue.h>
+
+#undef NDEBUG
+#include <assert.h>
+#include <stddef.h>
+
+struct event {
+	int id;
+};
+
+#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
+#include <lwc/template.h>
+
+#ifdef LWC_TEMPLATE
+#error "lwc/template.h must undefine LWC_TEMPLATE after generating a queue"
+#endif
+
+/* The queue must reject a missing pointer array. */
+static void test_init_rejects_null_array(void) {
+	event_queue queue;
+	bool initialized;
+
+	initialized = event_queue_init(&queue, NULL, 1);
+
+	assert(!initialized);
+}
+
+/* The queue must reject zero capacity even when storage is available. */
+static void test_init_rejects_zero_capacity(void) {
+	event_queue queue;
+	struct event* items[1];
+	bool initialized;
+
+	initialized = event_queue_init(&queue, items, 0);
+
+	assert(!initialized);
+}
+
+/* A NULL push leaves [] empty. A subsequent queue pop returns NULL. */
+static void test_queue_rejects_null_and_returns_null_when_empty(void) {
+	event_queue queue;
+	struct event* items[1];
+	struct event* popped;
+	bool initialized;
+	bool pushed;
+
+	initialized = event_queue_init(&queue, items, 1);
+	assert(initialized);
+
+	pushed = event_queue_push(&queue, NULL);
+	popped = event_queue_pop(&queue);
+
+	assert(!pushed);
+	assert(popped == NULL);
+	assert(event_queue_is_empty(&queue));
+	assert(event_queue_get_first(&queue) == NULL);
+	assert(event_queue_get_last(&queue) == NULL);
+}
+
+/* Popping the last physical slot of [2, 3] exposes 3 in slot zero. */
+static void test_pop_wraps_to_first_slot(void) {
+	struct event two = { .id = 2 };
+	struct event three = { .id = 3 };
+	struct event* items[2] = { &three, &two };
+	event_queue queue = { .items = items, .capacity = 2, .count = 2, .head = 1 };
+	struct event* popped;
+
+	popped = event_queue_pop(&queue);
+
+	assert(popped == &two);
+	assert(event_queue_get_first(&queue) == &three);
+	assert(event_queue_get_count(&queue) == 1);
+}
+
+/* Queue [1, 2] rejects 3 when full. Pop 1 and push 3 to visit [2, 3]. */
+static void test_queue_foreach_visits_wrapped_entries_oldest_first(void) {
+	event_queue queue;
+	struct event* items[2];
+	struct event one = { .id = 1 };
+	struct event two = { .id = 2 };
+	struct event three = { .id = 3 };
+	struct event* event;
+	struct event* visited[2];
+	size_t count = 0;
+	bool initialized;
+	bool pushed;
+
+	initialized = event_queue_init(&queue, items, 2);
+	assert(initialized);
+	pushed = event_queue_push(&queue, &one);
+	assert(pushed);
+	pushed = event_queue_push(&queue, &two);
+	assert(pushed);
+	assert(event_queue_is_full(&queue));
+	pushed = event_queue_push(&queue, &three);
+	assert(!pushed);
+	event = event_queue_pop(&queue);
+	assert(event == &one);
+	pushed = event_queue_push(&queue, &three);
+	assert(pushed);
+
+	LWC_FOREACH(event_queue, &queue, event) {
+		assert(count < 2);
+		visited[count++] = event;
+	}
+
+	assert(count == 2);
+	assert(visited[0] == &two);
+	assert(visited[1] == &three);
+	assert(event_queue_get_count(&queue) == 2);
+	assert(event_queue_get_first(&queue) == &two);
+	assert(event_queue_get_last(&queue) == &three);
+}
+
+/* Store the same pointer twice. Clear [1, 1] to [] without modifying the item. */
+static void test_clear_drops_all_occurrences_without_changing_the_item(void) {
+	event_queue queue;
+	struct event* items[2];
+	struct event one = { .id = 1 };
+	bool initialized;
+	bool pushed;
+
+	initialized = event_queue_init(&queue, items, 2);
+	assert(initialized);
+	pushed = event_queue_push(&queue, &one);
+	assert(pushed);
+	pushed = event_queue_push(&queue, &one);
+	assert(pushed);
+	assert(event_queue_get_count(&queue) == 2);
+
+	event_queue_clear(&queue);
+
+	assert(event_queue_is_empty(&queue));
+	assert(event_queue_get_capacity(&queue) == 2);
+	assert(one.id == 1);
+}
+
+int main(void) {
+	test_init_rejects_null_array();
+	test_init_rejects_zero_capacity();
+	test_queue_rejects_null_and_returns_null_when_empty();
+	test_pop_wraps_to_first_slot();
+	test_queue_foreach_visits_wrapped_entries_oldest_first();
+	test_clear_drops_all_occurrences_without_changing_the_item();
+	return 0;
+}

@@ -25,3 +25,11 @@ lwc_enable_warnings(avltree_example)
 add_executable(heap_example src/heap.c)
 target_link_libraries(heap_example PRIVATE lwc)
 lwc_enable_warnings(heap_example)
+
+add_executable(queue_example src/queue.c)
+target_link_libraries(queue_example PRIVATE lwc)
+lwc_enable_warnings(queue_example)
+
+add_executable(stack_example src/stack.c)
+target_link_libraries(stack_example PRIVATE lwc)
+lwc_enable_warnings(stack_example)

@@ -39,3 +39,17 @@ lwc_enable_warnings(randomized_heap_test)
 
 add_test(NAME randomized_heap_test COMMAND randomized_heap_test)
 set_tests_properties(randomized_heap_test PROPERTIES LABELS randomized)
+
+add_executable(randomized_queue_test src/queue.c)
+target_link_libraries(randomized_queue_test PRIVATE lwc)
+lwc_enable_warnings(randomized_queue_test)
+
+add_test(NAME randomized_queue_test COMMAND randomized_queue_test)
+set_tests_properties(randomized_queue_test PROPERTIES LABELS randomized)
+
+add_executable(randomized_stack_test src/stack.c)
+target_link_libraries(randomized_stack_test PRIVATE lwc)
+lwc_enable_warnings(randomized_stack_test)
+
+add_test(NAME randomized_stack_test COMMAND randomized_stack_test)
+set_tests_properties(randomized_stack_test PROPERTIES LABELS randomized)
