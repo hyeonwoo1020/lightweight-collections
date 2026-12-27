@@ -4,7 +4,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -24,6 +24,7 @@
 | [Intrusive binary heap](#binary-heap) | [`<lwc/heap.h>`](include/lwc/heap.h) | [Timer deadlines](examples/src/heap.c) |
 | [FIFO queue](#queue-and-stack) | [`<lwc/queue.h>`](include/lwc/queue.h) | [Event processing](examples/src/queue.c) |
 | [LIFO stack](#queue-and-stack) | [`<lwc/stack.h>`](include/lwc/stack.h) | [Undo history](examples/src/stack.c) |
+| [Ring buffer](#ring-buffer) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | [Recent events](examples/src/ringbuffer.c) |
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
 | [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
@@ -97,6 +98,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 | `LWC_HEAP` | Heap type, item type, node member, key definition |
 | `LWC_QUEUE` | Queue type, item type |
 | `LWC_STACK` | Stack type, item type |
+| `LWC_RINGBUFFER` | Buffer type, item type |
 | `LWC_DEQUE` | Deque type, item type |
 | `LWC_ARRAYLIST` | List type, item type |
 | `LWC_MEMPOOL` | Pool type, item type |
@@ -104,7 +106,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*` and `lwc_arraylist_*` store `void*` entries. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
+- **Base API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_queue_*`, `lwc_stack_*`, `lwc_ringbuffer_*`, `lwc_deque_*` and `lwc_arraylist_*` store `void*` entries. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 
 ### Node lifetime
 
@@ -431,6 +433,34 @@ The queue uses a circular array. The stack stores pointers in consecutive slots 
 
 **[Undo stack](examples/src/stack.c)** — Push `insert`, `move` and `resize`. Undo the edits in reverse order with repeated calls to `pop`.
 
+### Ring buffer
+
+A ring buffer keeps the most recent entries in a fixed-capacity pointer array. When the buffer is full, `push` replaces the oldest entry and returns its pointer. In the [two-slot example](examples/src/ringbuffer.c), pushing `close` into `[connect, send]` returns `connect` and leaves `[send, close]`.
+
+```c
+#include <lwc/ringbuffer.h>
+
+struct event {
+    const char* name;
+};
+
+#define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event)
+#include <lwc/template.h>
+```
+
+Use `struct event* items[2]` with `event_buffer_init(&buffer, items, 2)` or `void* items[2]` with `lwc_ringbuffer_init(&buffer, items, 2)`. Both APIs accept any positive capacity. A NULL array or zero capacity returns `false` and leaves the buffer unchanged.
+
+| Operation | Behavior |
+|---|---|
+| `push` | Append the pointer and return the overwritten pointer, or `NULL` if there was room. A `NULL` input leaves the buffer unchanged and returns `NULL`. |
+| `pop` | Remove and return the oldest entry, or return `NULL` if empty. |
+| `get_first`, `get_last`, `get_at` | Inspect the oldest, newest or indexed entry. Index zero is the oldest. Missing entries return `NULL`. |
+| `get_count`, `get_capacity`, `is_empty`, `is_full` | Check the number of entries, capacity or occupancy. A full buffer still accepts new entries. |
+| `clear` | Discard all entries without writing to the slots. |
+| `LWC_FOREACH` | Visit entries from oldest to newest. Any change invalidates iterators. |
+
+Keep the array at a stable address. Duplicate pointers are allowed, so an overwritten pointer can still appear in the buffer. Keep each item alive until its last entry is gone. Individual operations take O(1) time and traversal takes O(n).
+
 ### Deque and array list
 
 ```c
@@ -537,12 +567,12 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues, stacks, deques and memory pools](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for lists, trees, the heap, queues, stacks, ring buffers, deques and memory pools](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -562,6 +592,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | [침투형 이진 힙](#이진-힙) | [`<lwc/heap.h>`](include/lwc/heap.h) | [타이머 예약 관리](examples/src/heap.c) |
 | [FIFO 큐](#큐와-스택) | [`<lwc/queue.h>`](include/lwc/queue.h) | [이벤트 처리](examples/src/queue.c) |
 | [LIFO 스택](#큐와-스택) | [`<lwc/stack.h>`](include/lwc/stack.h) | [실행 취소](examples/src/stack.c) |
+| [링 버퍼](#링-버퍼) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | [최근 이벤트 기록](examples/src/ringbuffer.c) |
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
 | [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
@@ -635,6 +666,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 | `LWC_HEAP` | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_QUEUE` | 큐 타입, 항목 타입 |
 | `LWC_STACK` | 스택 타입, 항목 타입 |
+| `LWC_RINGBUFFER` | 버퍼 타입, 항목 타입 |
 | `LWC_DEQUE` | 덱 타입, 항목 타입 |
 | `LWC_ARRAYLIST` | 리스트 타입, 항목 타입 |
 | `LWC_MEMPOOL` | 풀 타입, 항목 타입 |
@@ -642,7 +674,7 @@ cc -std=c99 -Iinclude main.c src/dlinkedlist.c -o demo
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`, `lwc_stack_*`, `lwc_deque_*`, `lwc_arraylist_*`는 `void*`를 저장합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
+- **기본 API** — `lwc_dlinkedlist_*`, `lwc_slinkedlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_queue_*`, `lwc_stack_*`, `lwc_ringbuffer_*`, `lwc_deque_*`, `lwc_arraylist_*`는 `void*`를 저장합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 
 ### 노드 수명
 
@@ -969,6 +1001,34 @@ struct event {
 
 **[실행 취소 스택](examples/src/stack.c)** — `insert`, `move`, `resize`를 차례로 넣은 다음 `pop`을 반복 호출해 역순으로 작업을 취소합니다.
 
+### 링 버퍼
+
+링 버퍼는 고정 용량의 포인터 배열에 최근 항목을 저장합니다. 가득 찬 상태에서 `push`를 호출하면 가장 오래된 항목을 덮어쓰고 그 포인터를 반환합니다. [두 칸짜리 링 버퍼 예제](examples/src/ringbuffer.c)에서 `[connect, send]`에 `close`를 넣으면 `connect`가 반환되고 `[send, close]`가 남습니다.
+
+```c
+#include <lwc/ringbuffer.h>
+
+struct event {
+    const char* name;
+};
+
+#define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event)
+#include <lwc/template.h>
+```
+
+타입별 API는 `struct event* items[2]`를 준비해 `event_buffer_init(&buffer, items, 2)`를 호출하고, 기본 API는 `void* items[2]`를 준비해 `lwc_ringbuffer_init(&buffer, items, 2)`를 호출합니다. 두 API 모두 1 이상의 모든 용량을 지원합니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
+
+| 연산 | 동작 |
+|---|---|
+| `push` | 맨 뒤에 추가하고 덮어쓴 포인터를 반환. 빈칸이 있었다면 `NULL` 반환. 입력이 `NULL`이면 기존 상태를 유지하고 `NULL` 반환 |
+| `pop` | 가장 오래된 항목을 제거하고 반환. 비어 있으면 `NULL` 반환 |
+| `get_first`, `get_last`, `get_at` | 가장 오래된 항목, 최신 항목, 지정한 인덱스의 항목을 각각 조회. 가장 오래된 항목의 인덱스는 0이며 해당 항목이 없으면 `NULL` 반환 |
+| `get_count`, `get_capacity`, `is_empty`, `is_full` | 항목 수, 용량, 빈 상태, 가득 찬 상태 확인. 가득 차도 삽입 가능 |
+| `clear` | 배열 내용을 그대로 두고 버퍼를 비움 |
+| `LWC_FOREACH` | 가장 오래된 항목부터 최신 항목까지 순회. 버퍼를 변경하면 반복자가 무효화됨 |
+
+사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으므로 덮어쓴 포인터가 버퍼에 남아 있을 수 있습니다. 마지막으로 남은 포인터가 제거될 때까지 항목을 유지합니다. 개별 연산은 O(1), 전체 순회는 O(n)입니다.
+
 ### 덱과 배열 리스트
 
 ```c
@@ -1075,5 +1135,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [리스트, 트리, 이진 힙, 큐, 스택, 덱, 메모리 풀 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [리스트, 트리, 이진 힙, 큐, 스택, 링 버퍼, 덱, 메모리 풀 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

@@ -54,6 +54,13 @@ lwc_enable_warnings(randomized_stack_test)
 add_test(NAME randomized_stack_test COMMAND randomized_stack_test)
 set_tests_properties(randomized_stack_test PROPERTIES LABELS randomized)
 
+add_executable(randomized_ringbuffer_test src/ringbuffer.c)
+target_link_libraries(randomized_ringbuffer_test PRIVATE lwc)
+lwc_enable_warnings(randomized_ringbuffer_test)
+
+add_test(NAME randomized_ringbuffer_test COMMAND randomized_ringbuffer_test)
+set_tests_properties(randomized_ringbuffer_test PROPERTIES LABELS randomized)
+
 add_executable(randomized_deque_test src/deque.c)
 target_link_libraries(randomized_deque_test PRIVATE lwc)
 lwc_enable_warnings(randomized_deque_test)

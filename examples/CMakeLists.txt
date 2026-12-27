@@ -34,6 +34,10 @@ add_executable(stack_example src/stack.c)
 target_link_libraries(stack_example PRIVATE lwc)
 lwc_enable_warnings(stack_example)
 
+add_executable(ringbuffer_example src/ringbuffer.c)
+target_link_libraries(ringbuffer_example PRIVATE lwc)
+lwc_enable_warnings(ringbuffer_example)
+
 add_executable(deque_example src/deque.c)
 target_link_libraries(deque_example PRIVATE lwc)
 lwc_enable_warnings(deque_example)
