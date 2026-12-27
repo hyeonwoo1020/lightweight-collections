@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Compares a circular stack with a linear array.
+ * @brief Checks contiguous stack storage and top-to-bottom traversal.
  */
 #include <lwc/stack.h>
 
@@ -56,6 +56,7 @@ int main(void) {
 
 		lwc_stack_get_iter(&stack, &iter);
 		for(i = 0; i < count; i++) {
+			assert(items[i] == expected[i]);
 			item = lwc_stack_iter_next(&iter);
 			assert(item == expected[count - 1 - i]);
 		}

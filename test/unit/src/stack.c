@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks LIFO order and circular slot reuse with fixed inputs.
+ * @brief Checks LIFO order and contiguous storage with fixed inputs.
  */
 #include <lwc/stack.h>
 
@@ -42,9 +42,10 @@ static void test_init_rejects_null_array(void) {
 
 /* Zero capacity must preserve the top in the second slot. */
 static void test_init_rejects_zero_capacity(void) {
+	int one = 1;
 	int two = 2;
-	void* items[2] = { NULL, &two };
-	struct lwc_stack stack = { .items = items, .capacity = 2, .count = 1, .head = 1 };
+	void* items[2] = { &one, &two };
+	struct lwc_stack stack = { .items = items, .capacity = 2, .count = 2 };
 	bool initialized;
 
 	initialized = lwc_stack_init(&stack, items, 0);
@@ -98,8 +99,8 @@ static void test_full_stack_preserves_only_entry_until_popped(void) {
 	assert(lwc_stack_get_top(&stack) == &two);
 }
 
-/* Prepending 2 and 3 to [1] wraps the top and produces pop order [3, 2, 1]. */
-static void test_push_wraps_before_slot_zero_and_pop_restores_previous_top(void) {
+/* Push 2 and 3 onto [1]. Slots [1, 2, 3] must pop in order [3, 2, 1]. */
+static void test_push_fills_consecutive_slots_and_pop_restores_previous_top(void) {
 	int one = 1;
 	int two = 2;
 	int three = 3;
@@ -113,12 +114,13 @@ static void test_push_wraps_before_slot_zero_and_pop_restores_previous_top(void)
 	pushed = lwc_stack_push(&stack, &three);
 
 	assert(pushed);
-	assert(items[0] == &one && items[1] == &three && items[2] == &two);
+	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 	assert(lwc_stack_is_full(&stack));
 	assert(lwc_stack_get_top(&stack) == &three);
 
 	popped = lwc_stack_pop(&stack);
 	assert(popped == &three);
+	assert(items[2] == NULL);
 	assert(lwc_stack_get_top(&stack) == &two);
 	popped = lwc_stack_pop(&stack);
 	assert(popped == &two);
@@ -128,12 +130,12 @@ static void test_push_wraps_before_slot_zero_and_pop_restores_previous_top(void)
 	assert(lwc_stack_is_empty(&stack));
 }
 
-/* Clearing [2, 1] leaves old slots untouched. Popping [] ignores them. */
-static void test_clear_discards_wrapped_entries_and_preserves_capacity(void) {
+/* Clearing [1, 2] leaves old slots untouched. Popping [] ignores them. */
+static void test_clear_preserves_slots_and_capacity(void) {
 	int one = 1;
 	int two = 2;
 	void* items[2] = { &one, &two };
-	struct lwc_stack stack = { .items = items, .capacity = 2, .count = 2, .head = 1 };
+	struct lwc_stack stack = { .items = items, .capacity = 2, .count = 2 };
 	void* popped;
 	bool pushed;
 
@@ -150,12 +152,12 @@ static void test_clear_discards_wrapped_entries_and_preserves_capacity(void) {
 	assert(lwc_stack_get_top(&stack) == &one);
 }
 
-/* Traversal yields [2, 1, 1] from top to bottom without popping any entry. */
-static void test_iterator_visits_wrapped_duplicates_in_pop_order(void) {
+/* Traverse [1, 1, 2] from top to bottom as [2, 1, 1] without popping any entry. */
+static void test_iterator_visits_duplicates_in_pop_order(void) {
 	int one = 1;
 	int two = 2;
-	void* items[3] = { &one, &two, &one };
-	struct lwc_stack stack = { .items = items, .capacity = 3, .count = 3, .head = 1 };
+	void* items[3] = { &one, &one, &two };
+	struct lwc_stack stack = { .items = items, .capacity = 3, .count = 3 };
 	struct lwc_stack_iter iter;
 	void* entry;
 
@@ -181,8 +183,8 @@ int main(void) {
 	test_init_rejects_zero_capacity();
 	test_push_rejects_null_item();
 	test_full_stack_preserves_only_entry_until_popped();
-	test_push_wraps_before_slot_zero_and_pop_restores_previous_top();
-	test_clear_discards_wrapped_entries_and_preserves_capacity();
-	test_iterator_visits_wrapped_duplicates_in_pop_order();
+	test_push_fills_consecutive_slots_and_pop_restores_previous_top();
+	test_clear_preserves_slots_and_capacity();
+	test_iterator_visits_duplicates_in_pop_order();
 	return 0;
 }

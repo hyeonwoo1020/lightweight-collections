@@ -60,7 +60,7 @@ static void test_stack_rejects_null_and_returns_null_when_empty(void) {
 	assert(event_stack_get_top(&stack) == NULL);
 }
 
-/* Push 1, 2 and 3. The full stack rejects 4 and traversal visits [3, 2, 1]. */
+/* Slots [1, 2, 3] stay intact after rejecting 4. Traversal visits [3, 2, 1]. */
 static void test_stack_foreach_visits_full_stack_newest_first(void) {
 	event_stack stack;
 	struct event* items[3];
@@ -85,6 +85,7 @@ static void test_stack_foreach_visits_full_stack_newest_first(void) {
 	assert(event_stack_is_full(&stack));
 	pushed = event_stack_push(&stack, &four);
 	assert(!pushed);
+	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 
 	LWC_FOREACH(event_stack, &stack, event) {
 		assert(count < 3);
@@ -99,6 +100,7 @@ static void test_stack_foreach_visits_full_stack_newest_first(void) {
 	assert(event_stack_get_top(&stack) == &three);
 	event = event_stack_pop(&stack);
 	assert(event == &three);
+	assert(items[2] == NULL);
 	event = event_stack_pop(&stack);
 	assert(event == &two);
 	assert(event_stack_get_top(&stack) == &one);

@@ -2,7 +2,7 @@
  * @file
  * @brief Fixed-capacity LIFO stack of pointers.
  *
- * @note The caller owns the circular array and the items. Keep the array
+ * @note The caller owns the array and the items. Keep the array
  *       available for the lifetime of the stack and each item alive until
  *       its last entry is removed. Duplicate pointers are allowed.
  * @note Each operation takes O(1) time. Traversing the stack takes O(n).
@@ -15,18 +15,17 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/** @brief A LIFO stack backed by a caller-owned circular array. */
+/** @brief A LIFO stack backed by a caller-owned array. */
 struct lwc_stack {
-	void** items; /**< Array of item pointers. */
+	void** items; /**< Entries from bottom to top in the first count slots. */
 	size_t capacity; /**< Number of slots in the array. */
 	size_t count; /**< Number of occupied slots. */
-	size_t head; /**< Index of the top entry when nonempty. */
 };
 
 /** @brief Iterator from the top of the stack to the bottom. */
 struct lwc_stack_iter {
 	const struct lwc_stack* self; /**< Stack being traversed. */
-	size_t next; /**< Offset from the top of the stack. */
+	size_t next; /**< Number of entries left to visit. */
 };
 
 #ifdef __cplusplus

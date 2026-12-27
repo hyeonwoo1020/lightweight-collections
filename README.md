@@ -410,7 +410,7 @@ struct event {
 #include <lwc/template.h>
 ```
 
-Both collections store pointers in a fixed-capacity circular array. The caller supplies a separate array for each collection, such as `struct event* items[3]` for the typed API or `void* items[3]` for the base API. All three slots are usable. Any positive capacity works.
+The queue uses a circular array. The stack stores pointers in consecutive slots starting at index zero, with the top at `items[count - 1]` when nonempty. The caller supplies a separate fixed-capacity array for each collection, such as `struct event* items[3]` for the typed API or `void* items[3]` for the base API. All three slots are usable. Any positive capacity works.
 
 | Operation | FIFO queue | LIFO stack |
 |---|---|---|
@@ -903,7 +903,7 @@ struct event {
 #include <lwc/template.h>
 ```
 
-두 자료구조 모두 고정 용량의 원형 배열에 항목 포인터를 저장합니다. 호출자가 자료구조마다 별도의 배열을 준비합니다. 타입별 API에서는 `struct event* items[3]`, 기본 API에서는 `void* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
+큐는 원형 배열을 사용합니다. 스택은 배열의 첫 칸부터 항목 포인터를 연속으로 저장하며, 비어 있지 않을 때 맨 위 항목은 `items[count - 1]`에 있습니다. 호출자가 자료구조마다 별도의 고정 용량 배열을 준비합니다. 타입별 API에서는 `struct event* items[3]`, 기본 API에서는 `void* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
 
 | 연산 | FIFO 큐 | LIFO 스택 |
 |---|---|---|
