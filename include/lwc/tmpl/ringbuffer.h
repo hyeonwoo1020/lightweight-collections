@@ -3,6 +3,7 @@
  * @brief Generates a typed ring buffer for lwc/template.h.
  */
 #include "lwc/ringbuffer.h"
+#include "../internal/circular.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
@@ -20,14 +21,8 @@ typedef struct LWC_NAME(_iter) {
 	size_t next;
 } LWC_NAME(_iter);
 
-/* Convert a logical offset to an array index without overflowing head + offset. */
 static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset) {
-	size_t lwc_remaining = lwc_self->capacity - lwc_self->head;
-
-	if(lwc_offset >= lwc_remaining)
-		return lwc_offset - lwc_remaining;
-
-	return lwc_self->head + lwc_offset;
+	return lwc_circular_slot(lwc_self->head, lwc_self->capacity, lwc_offset);
 }
 
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {

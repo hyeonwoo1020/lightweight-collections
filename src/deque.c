@@ -1,14 +1,6 @@
 #include "lwc/deque.h"
 
-/* Convert a logical offset to an array index without overflowing head + offset. */
-static size_t deque_slot(const struct lwc_deque* self, size_t offset) {
-	size_t remaining = self->capacity - self->head;
-
-	if(offset >= remaining)
-		return offset - remaining;
-
-	return self->head + offset;
-}
+#include "../include/lwc/internal/circular.h"
 
 bool lwc_deque_init(struct lwc_deque* self, void** items, size_t capacity) {
 	if(items == NULL)
@@ -36,7 +28,7 @@ bool lwc_deque_push_first(struct lwc_deque* self, void* item) {
 	if(self->count == self->capacity)
 		return false;
 
-	self->head = self->head == 0 ? self->capacity - 1 : self->head - 1;
+	self->head = lwc_circular_prev(self->head, self->capacity);
 	self->items[self->head] = item;
 	self->count++;
 	return true;
@@ -49,7 +41,7 @@ bool lwc_deque_push_last(struct lwc_deque* self, void* item) {
 	if(self->count == self->capacity)
 		return false;
 
-	self->items[deque_slot(self, self->count)] = item;
+	self->items[lwc_circular_slot(self->head, self->capacity, self->count)] = item;
 	self->count++;
 	return true;
 }
@@ -62,10 +54,7 @@ void* lwc_deque_pop_first(struct lwc_deque* self) {
 
 	item = self->items[self->head];
 	self->items[self->head] = NULL;
-	self->head++;
-	if(self->head == self->capacity)
-		self->head = 0;
-
+	self->head = lwc_circular_slot(self->head, self->capacity, 1);
 	self->count--;
 	return item;
 }
@@ -78,7 +67,7 @@ void* lwc_deque_pop_last(struct lwc_deque* self) {
 		return NULL;
 
 	self->count--;
-	slot = deque_slot(self, self->count);
+	slot = lwc_circular_slot(self->head, self->capacity, self->count);
 	item = self->items[slot];
 	self->items[slot] = NULL;
 	return item;
@@ -92,14 +81,14 @@ void* lwc_deque_get_last(const struct lwc_deque* self) {
 	if(self->count == 0)
 		return NULL;
 
-	return self->items[deque_slot(self, self->count - 1)];
+	return self->items[lwc_circular_slot(self->head, self->capacity, self->count - 1)];
 }
 
 void* lwc_deque_get_at(const struct lwc_deque* self, size_t index) {
 	if(index >= self->count)
 		return NULL;
 
-	return self->items[deque_slot(self, index)];
+	return self->items[lwc_circular_slot(self->head, self->capacity, index)];
 }
 
 size_t lwc_deque_get_capacity(const struct lwc_deque* self) {
@@ -129,5 +118,5 @@ void* lwc_deque_iter_next(struct lwc_deque_iter* iter) {
 	if(iter->next == self->count)
 		return NULL;
 
-	return self->items[deque_slot(self, iter->next++)];
+	return self->items[lwc_circular_slot(self->head, self->capacity, iter->next++)];
 }

@@ -1,14 +1,6 @@
 #include "lwc/ringbuffer.h"
 
-/* Convert a logical offset to an array index without overflowing head + offset. */
-static size_t ringbuffer_slot(const struct lwc_ringbuffer* self, size_t offset) {
-	size_t remaining = self->capacity - self->head;
-
-	if(offset >= remaining)
-		return offset - remaining;
-
-	return self->head + offset;
-}
+#include "../include/lwc/internal/circular.h"
 
 bool lwc_ringbuffer_init(struct lwc_ringbuffer* self, void** items, size_t capacity) {
 	if(items == NULL)
@@ -38,11 +30,11 @@ void* lwc_ringbuffer_push(struct lwc_ringbuffer* self, void* item) {
 	if(self->count == self->capacity) {
 		evicted = self->items[self->head];
 		self->items[self->head] = item;
-		self->head = ringbuffer_slot(self, 1);
+		self->head = lwc_circular_slot(self->head, self->capacity, 1);
 		return evicted;
 	}
 
-	self->items[ringbuffer_slot(self, self->count)] = item;
+	self->items[lwc_circular_slot(self->head, self->capacity, self->count)] = item;
 	self->count++;
 	return NULL;
 }
@@ -55,7 +47,7 @@ void* lwc_ringbuffer_pop(struct lwc_ringbuffer* self) {
 
 	item = self->items[self->head];
 	self->items[self->head] = NULL;
-	self->head = ringbuffer_slot(self, 1);
+	self->head = lwc_circular_slot(self->head, self->capacity, 1);
 	self->count--;
 	return item;
 }
@@ -68,14 +60,14 @@ void* lwc_ringbuffer_get_last(const struct lwc_ringbuffer* self) {
 	if(self->count == 0)
 		return NULL;
 
-	return self->items[ringbuffer_slot(self, self->count - 1)];
+	return self->items[lwc_circular_slot(self->head, self->capacity, self->count - 1)];
 }
 
 void* lwc_ringbuffer_get_at(const struct lwc_ringbuffer* self, size_t index) {
 	if(index >= self->count)
 		return NULL;
 
-	return self->items[ringbuffer_slot(self, index)];
+	return self->items[lwc_circular_slot(self->head, self->capacity, index)];
 }
 
 size_t lwc_ringbuffer_get_capacity(const struct lwc_ringbuffer* self) {
@@ -105,5 +97,5 @@ void* lwc_ringbuffer_iter_next(struct lwc_ringbuffer_iter* iter) {
 	if(iter->next == self->count)
 		return NULL;
 
-	return self->items[ringbuffer_slot(self, iter->next++)];
+	return self->items[lwc_circular_slot(self->head, self->capacity, iter->next++)];
 }
