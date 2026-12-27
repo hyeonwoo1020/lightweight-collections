@@ -1,5 +1,10 @@
 # lightweight-collections
 
+> [!IMPORTANT]
+> **This project has not yet been released.** The public API may change during development, and backward compatibility is not guaranteed.
+>
+> **이 프로젝트는 아직 정식 릴리스 전입니다.** 개발 과정에서 공개 API가 변경될 수 있으며, 하위 호환성을 보장하지 않습니다.
+
 [English](#english) | [한국어](#한국어)
 
 ## English
