@@ -12,6 +12,13 @@ lwc_enable_warnings(randomized_slist_test)
 add_test(NAME randomized_slist_test COMMAND randomized_slist_test)
 set_tests_properties(randomized_slist_test PROPERTIES LABELS randomized)
 
+add_executable(randomized_tree_test src/tree.c)
+target_link_libraries(randomized_tree_test PRIVATE lwc)
+lwc_enable_warnings(randomized_tree_test)
+
+add_test(NAME randomized_tree_test COMMAND randomized_tree_test)
+set_tests_properties(randomized_tree_test PROPERTIES LABELS randomized)
+
 add_executable(randomized_rbtree_test src/rbtree.c)
 target_link_libraries(randomized_rbtree_test PRIVATE lwc)
 lwc_enable_warnings(randomized_rbtree_test)

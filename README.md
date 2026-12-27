@@ -4,7 +4,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -17,6 +17,7 @@
 |---|---|---|
 | [Intrusive doubly linked list](#doubly-linked-list) | [`<lwc/dlist.h>`](include/lwc/dlist.h) | [Basic operations](examples/src/dlist.c) |
 | [Intrusive singly linked list](#singly-linked-list) | [`<lwc/slist.h>`](include/lwc/slist.h) | [Job queue](examples/src/slist.c) |
+| [Intrusive N-ary tree](#n-ary-tree) | [`<lwc/tree.h>`](include/lwc/tree.h) | [Device hierarchy](examples/src/tree.c) |
 | [Intrusive hash table](#hash-table) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [Collisions and 12-byte keys](examples/src/hashtable.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
@@ -84,6 +85,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 |---|---|
 | `LWC_DLIST` | List type, item type, node member |
 | `LWC_SLIST` | List type, item type, node member |
+| `LWC_TREE` | Tree type, item type, node member |
 | `LWC_HASHTABLE` | Table type, item type, node member, key definition |
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
 | `LWC_AVLTREE` | Tree type, item type, node member, key definition |
@@ -92,7 +94,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers.
+- **Base API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers.
 
 ### Node lifetime
 
@@ -147,6 +149,45 @@ struct job {
 | `get_count`, `is_empty` | Get the item count or check for an empty list. | O(1) |
 
 **[Job queue example](examples/src/slist.c)** — Start with `sample → log → send`. Call `job_queue_remove_after(&queue, &sample)` to cancel `log`, then insert `encode` after `sample`. Repeated calls to `job_queue_remove_first` return `sample`, `encode` and `send` in order.
+
+### N-ary tree
+
+```c
+#include <lwc/tree.h>
+
+struct device {
+    const char* name;
+    struct lwc_tree_node node;
+};
+
+#define LWC_TEMPLATE LWC_TREE(device_tree, struct device, node)
+#include <lwc/template.h>
+```
+
+The tree stores one root pointer. Each node stores its parent, first and last children, and previous and next siblings. A parent may have any number of children in caller-defined order.
+
+1. Initialize the tree with `device_tree_init(&tree)`. Initialize each new node with `{0}` or `device_tree_init_node(&item)`.
+2. Set the root with `device_tree_set_root(&tree, &board)`. Append a child with `device_tree_add_last_child(&tree, &board, &bus)`.
+3. To move the bus and all its devices, call `device_tree_detach(&tree, &bus)`, then attach `bus` to a parent in the destination tree or set it as the root of an empty tree. Reinitializing `bus` would discard its child links.
+
+| Operation | Behavior | Time |
+|---|---|---|
+| `set_root` | Accept a detached node or subtree in an empty tree. | O(1) |
+| `add_first_child`, `add_last_child` | Prepend or append a child to the specified parent. | O(1) |
+| `insert_before`, `insert_after` | Insert a sibling next to the specified child. | O(1) |
+| `detach` | Unlink the whole subtree. Detaching the root empties the tree. | O(1) |
+| `get_root`, `get_parent`, `get_first_child`, `get_last_child`, `get_prev_sibling`, `get_next_sibling` | Return the requested item or `NULL` if absent. | O(1) |
+| `is_empty`, `is_leaf` | Check for an empty tree or a node without children. | O(1) |
+| `get_depth` | Count parent links to the root. The root has depth zero. | O(h) |
+| `get_count` | Visit all n items, including the root. | O(n) |
+| `clear` | Drop the root pointer and leave all links untouched. Reinitialize nodes before individual reuse. | O(1) |
+
+- **Membership** — The parent, reference sibling or node to detach must belong to the specified tree. The caller must detach another tree's root before inserting it here. The library does not walk ancestors to verify membership.
+- **Insertion** — Returns `false` without changes for an occupied root slot, a sibling of the root, or an incoming node that has a parent or is already this tree's root.
+- **Traversal** — `LWC_FOREACH` visits parents before children. For postorder, call `device_tree_get_postorder_iter(&tree, &iter)` and advance with `device_tree_iter_next(&iter)`. Only postorder permits detaching the current item. Other structural changes invalidate iterators.
+- **Subtrees** — `device_tree_get_subtree_iter(&bus, LWC_TREE_PREORDER, &iter)` visits only the bus and its descendants. Use `LWC_TREE_POSTORDER` to visit the bus last. Both orders visit children from first to last in O(n) time and O(1) extra space for n visited items, without recursion.
+
+**[Device hierarchy example](examples/src/tree.c)** — Start devices in the order `board → i2c → sensor → spi → flash`. Stop and detach them in the order `sensor → i2c → flash → spi → board`.
 
 ### Hash table
 
@@ -365,12 +406,12 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for both linked lists, the red-black tree, AVL tree and binary heap](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the lists, trees and binary heap](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -383,6 +424,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 |---|---|---|
 | [침투형 이중 연결 리스트](#이중-연결-리스트) | [`<lwc/dlist.h>`](include/lwc/dlist.h) | [기본 연산](examples/src/dlist.c) |
 | [침투형 단일 연결 리스트](#단일-연결-리스트) | [`<lwc/slist.h>`](include/lwc/slist.h) | [작업 큐](examples/src/slist.c) |
+| [침투형 일반 트리](#일반-트리) | [`<lwc/tree.h>`](include/lwc/tree.h) | [장치 계층](examples/src/tree.c) |
 | [침투형 해시 테이블](#해시-테이블) | [`<lwc/hashtable.h>`](include/lwc/hashtable.h) | [해시 충돌과 12바이트 키](examples/src/hashtable.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
@@ -450,6 +492,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 |---|---|
 | `LWC_DLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
 | `LWC_SLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
+| `LWC_TREE` | 트리 타입, 항목 타입, 노드 멤버 |
 | `LWC_HASHTABLE` | 테이블 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_AVLTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
@@ -458,7 +501,7 @@ cc -std=c99 -Iinclude main.c src/dlist.c -o demo
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*` 함수로 노드 포인터 직접 처리
+- **기본 API** — `lwc_dlist_*`, `lwc_slist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*` 함수로 노드 포인터 직접 처리
 
 ### 노드 수명
 
@@ -513,6 +556,45 @@ struct job {
 | `get_count`, `is_empty` | 항목 수 조회 또는 빈 리스트 확인 | O(1) |
 
 **[작업 큐 예제](examples/src/slist.c)** — `sample → log → send`에서 `job_queue_remove_after(&queue, &sample)`로 `log`를 취소하고 `sample` 뒤에 `encode`를 삽입합니다. `job_queue_remove_first`를 반복 호출하면 `sample`, `encode`, `send` 순서로 꺼낼 수 있습니다.
+
+### 일반 트리
+
+```c
+#include <lwc/tree.h>
+
+struct device {
+    const char* name;
+    struct lwc_tree_node node;
+};
+
+#define LWC_TEMPLATE LWC_TREE(device_tree, struct device, node)
+#include <lwc/template.h>
+```
+
+트리는 루트 포인터 하나만 저장합니다. 각 노드는 부모, 첫 자식과 마지막 자식, 이전 형제와 다음 형제를 가리키는 포인터를 저장합니다. 자식 수에는 제한이 없으며 호출자가 순서를 정합니다.
+
+1. `device_tree_init(&tree)`로 트리를 초기화합니다. 새 노드는 `{0}` 또는 `device_tree_init_node(&item)`으로 초기화합니다.
+2. `device_tree_set_root(&tree, &board)`로 루트를 지정하고 `device_tree_add_last_child(&tree, &board, &bus)`로 마지막 자식에 버스를 추가합니다.
+3. 버스와 하위 장치를 함께 옮길 때는 `device_tree_detach(&tree, &bus)`로 분리한 뒤 대상 트리의 부모에 붙이거나 빈 트리의 루트로 지정합니다. 이때 `bus`의 노드를 다시 초기화하면 자식 링크가 사라집니다.
+
+| 연산 | 동작 | 시간 복잡도 |
+|---|---|---|
+| `set_root` | 빈 트리에 분리된 노드나 서브트리를 루트로 지정 | O(1) |
+| `add_first_child`, `add_last_child` | 지정한 부모의 첫 자식 또는 마지막 자식으로 삽입 | O(1) |
+| `insert_before`, `insert_after` | 기준 자식의 바로 앞이나 뒤에 형제로 삽입 | O(1) |
+| `detach` | 자손을 포함한 서브트리 분리. 루트를 분리하면 빈 트리가 됨 | O(1) |
+| `get_root`, `get_parent`, `get_first_child`, `get_last_child`, `get_prev_sibling`, `get_next_sibling` | 해당 항목을 반환하고 없으면 `NULL` 반환 | O(1) |
+| `is_empty`, `is_leaf` | 빈 트리인지 또는 자식이 없는 노드인지 확인 | O(1) |
+| `get_depth` | 부모 링크를 따라 루트까지의 깊이 계산. 루트의 깊이는 0 | O(h) |
+| `get_count` | 루트를 포함한 전체 항목 n개를 순회해 개수 계산 | O(n) |
+| `clear` | 루트 포인터만 초기화하고 노드 링크는 그대로 유지. 노드를 개별 재사용할 때는 다시 초기화 | O(1) |
+
+- **소속** — 부모, 기준 형제, 분리할 항목은 지정한 트리에 속해야 합니다. 다른 트리의 루트를 삽입하려면 먼저 원래 트리에서 분리합니다. 소속 확인을 위해 조상 노드를 순회하지 않으므로 호출자가 이 조건을 지켜야 합니다.
+- **삽입** — 빈 트리가 아닌 곳에 루트를 지정하거나 루트에 형제를 추가하면 변경 없이 `false`를 반환합니다. 삽입할 항목에 이미 부모가 있거나 해당 트리의 루트인 경우도 같습니다.
+- **순회** — `LWC_FOREACH`는 부모를 먼저 방문하는 전위 순회입니다. 후위 순회는 `device_tree_get_postorder_iter(&tree, &iter)`로 시작해 `device_tree_iter_next(&iter)`로 진행합니다. 후위 순회에서만 현재 항목을 분리할 수 있습니다. 그 외의 구조 변경은 반복자를 무효화합니다.
+- **서브트리** — `device_tree_get_subtree_iter(&bus, LWC_TREE_PREORDER, &iter)`로 버스와 하위 장치만 방문합니다. `LWC_TREE_POSTORDER`를 지정하면 버스를 마지막에 방문합니다. 두 방식 모두 자식을 첫 번째부터 차례로 방문하며 재귀 호출 없이 항목 n개에 O(n) 시간과 O(1) 추가 공간을 사용합니다.
+
+**[장치 계층 예제](examples/src/tree.c)** — `board → i2c → sensor → spi → flash` 순서로 장치를 시작하고 `sensor → i2c → flash → spi → board` 순서로 종료하면서 분리합니다.
 
 ### 해시 테이블
 
@@ -731,5 +813,5 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [이중·단일 연결 리스트, 레드 블랙 트리, AVL 트리, 이진 힙 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [연결 리스트, 트리, 이진 힙 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |

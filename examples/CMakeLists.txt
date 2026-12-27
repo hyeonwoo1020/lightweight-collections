@@ -6,6 +6,10 @@ add_executable(slist_example src/slist.c)
 target_link_libraries(slist_example PRIVATE lwc)
 lwc_enable_warnings(slist_example)
 
+add_executable(tree_example src/tree.c)
+target_link_libraries(tree_example PRIVATE lwc)
+lwc_enable_warnings(tree_example)
+
 add_executable(hashtable_example src/hashtable.c)
 target_link_libraries(hashtable_example PRIVATE lwc)
 lwc_enable_warnings(hashtable_example)
