@@ -2,7 +2,9 @@
  * @file
  * @brief Fixed-capacity ring buffer.
  *
- * @note A push into a full buffer replaces the oldest entry.
+ * @note Both push and push_force return true if there was room and false
+ *       if the buffer was full. On a full buffer, push leaves all entries
+ *       unchanged and push_force replaces the oldest entry.
  * @note The caller owns the array. Each slot holds a copy of the supplied value.
  *       Pointer values may be NULL. The caller manages the pointed-to objects.
  * @note Lookups and iteration return slot addresses. After a change, a slot

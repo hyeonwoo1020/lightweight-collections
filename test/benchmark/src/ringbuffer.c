@@ -22,7 +22,7 @@ static void push(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		int_buffer_push(&buffer, &values[i], NULL);
+		int_buffer_push(&buffer, &values[i]);
 	}
 }
 
@@ -31,7 +31,7 @@ static void overwrite(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		int_buffer_push(&buffer, &replacements[i], &evicted[i]);
+		int_buffer_push_force(&buffer, &replacements[i], &evicted[i]);
 	}
 }
 
@@ -57,7 +57,7 @@ static void check_fifo(size_t item_count) {
 void benchmark_suite(size_t item_count) {
 	struct benchmark steps[] = {
 		{ .name = "ringbuffer.push", .run = push },
-		{ .name = "ringbuffer.push_full", .run = overwrite },
+		{ .name = "ringbuffer.push_force", .run = overwrite },
 		{ .name = "ringbuffer.pop", .run = pop, .check = check_fifo }
 	};
 	bool initialized;

@@ -8,16 +8,15 @@
 static void examples_int(void) {
 	int_buffer buffer;
 	int items[2];
-	int evicted;
 	int* slot;
 
 	int_buffer_init(&buffer, items, 2);
-	int_buffer_push(&buffer, 0, NULL);
-	int_buffer_push(&buffer, 10, NULL);
+	int_buffer_push(&buffer, 0);
+	int_buffer_push(&buffer, 10);
 
-	/* A full buffer replaces 0 with 20 and reports the eviction. */
-	if(int_buffer_push(&buffer, 20, &evicted))
-		printf("Evicted %d\n", evicted);
+	/* The full buffer rejects 20 and keeps [0, 10]. */
+	if(!int_buffer_push(&buffer, 20))
+		printf("Buffer full, rejected 20\n");
 
 	LWC_FOREACH(int_buffer, &buffer, slot) {
 		printf("%d\n", *slot);
@@ -43,11 +42,11 @@ static void examples_struct_pointer(void) {
 	if(!event_buffer_init(&buffer, items, 2))
 		return;
 
-	event_buffer_push(&buffer, &connect, NULL);
-	event_buffer_push(&buffer, &send, NULL);
+	event_buffer_push_force(&buffer, &connect, NULL);
+	event_buffer_push_force(&buffer, &send, NULL);
 
-	/* Keep the two latest events. [connect, send] becomes [send, close]. */
-	if(event_buffer_push(&buffer, &close, &evicted))
+	/* A false return means close replaced connect, leaving [send, close]. */
+	if(!event_buffer_push_force(&buffer, &close, &evicted))
 		printf("Evicted %s\n", evicted->name);
 
 	LWC_FOREACH(event_buffer, &buffer, slot) {

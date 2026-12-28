@@ -38,6 +38,8 @@ int main(void) {
 	int step;
 	int operation;
 	bool initialized;
+	bool had_room;
+	bool typed_had_room;
 	bool removed;
 	bool typed_removed;
 
@@ -54,13 +56,22 @@ int main(void) {
 			int_buffer_clear(&typed);
 			head = 0;
 			count = 0;
-		} else if(operation <= 22) {
+		} else if(operation <= 11) {
 			item = operation == 1 ? NULL : &values[rand() % CAPACITY];
-			removed = pointer_buffer_push(&buffer, item, &result);
-			typed_removed = int_buffer_push(&typed, item, &typed_result);
+			had_room = pointer_buffer_push(&buffer, item);
+			typed_had_room = int_buffer_push(&typed, item);
 
-			assert(removed == (count == CAPACITY));
-			assert(typed_removed == removed);
+			assert(had_room == (count < CAPACITY));
+			assert(typed_had_room == had_room);
+			if(count < CAPACITY)
+				expected[count++] = item;
+		} else if(operation <= 22) {
+			item = operation == 12 ? NULL : &values[rand() % CAPACITY];
+			had_room = pointer_buffer_push_force(&buffer, item, &result);
+			typed_had_room = int_buffer_push_force(&typed, item, &typed_result);
+
+			assert(had_room == (count < CAPACITY));
+			assert(typed_had_room == had_room);
 			if(count == CAPACITY) {
 				assert(result == expected[0]);
 				assert(typed_result == expected[0]);

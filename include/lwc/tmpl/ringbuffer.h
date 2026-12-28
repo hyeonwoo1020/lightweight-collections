@@ -60,27 +60,41 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 }
 
 /**
- * @brief Appends an item to the buffer.
+ * @brief Appends an item if there is room.
  * @param[in,out] lwc_self Ring buffer to update.
  * @param[in] lwc_item Value to store.
- * @param[out] lwc_evicted Destination for the overwritten value, or NULL to discard it.
- * @return true if the oldest entry was overwritten, false if there was room.
- * @pre The buffer has been successfully initialized.
- * @note Both cases append the new value. If there was room, lwc_evicted is unchanged.
+ * @return true on success, false if the buffer is full.
+ * @note Failure leaves the buffer and its entries unchanged.
  */
-static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item,
-		LWC_ITEM_TYPE* lwc_evicted) {
-	if(lwc_self->count == lwc_self->capacity) {
-		if(lwc_evicted != NULL)
-			*lwc_evicted = lwc_self->items[lwc_self->head];
-
-		lwc_self->items[lwc_self->head] = lwc_item;
-		lwc_self->head = LWC_NAME(_slot)(lwc_self, 1);
-		return true;
-	}
+static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
+	if(lwc_self->count == lwc_self->capacity)
+		return false;
 
 	lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count)] = lwc_item;
 	lwc_self->count++;
+	return true;
+}
+
+/**
+ * @brief Appends an item, overwriting the oldest entry if full.
+ * @param[in,out] lwc_self Ring buffer to update.
+ * @param[in] lwc_item Value to store.
+ * @param[out] lwc_evicted Destination for the overwritten value, or NULL to discard it.
+ * @return true if there was room, false if the oldest entry was overwritten.
+ * @pre The buffer has been successfully initialized.
+ * @note The new item is always inserted. On true, lwc_evicted is unchanged.
+ *       On false, the overwritten value is copied to lwc_evicted if supplied.
+ */
+static inline bool LWC_NAME(_push_force)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item,
+		LWC_ITEM_TYPE* lwc_evicted) {
+	if(LWC_NAME(_push)(lwc_self, lwc_item))
+		return true;
+
+	if(lwc_evicted != NULL)
+		*lwc_evicted = lwc_self->items[lwc_self->head];
+
+	lwc_self->items[lwc_self->head] = lwc_item;
+	lwc_self->head = LWC_NAME(_slot)(lwc_self, 1);
 	return false;
 }
 

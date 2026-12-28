@@ -132,7 +132,7 @@ For an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion
 
 - **Lookup and traversal** — Element getters and `LWC_FOREACH` give you a slot address (`T*`). Writing through this address updates the stored value. A missing slot returns `NULL`. A slot containing `0` or a null pointer still has an address. After a change, look up the slot again because entries can move or be overwritten.
 - **Removal** — `pop` and `remove` operations return `true` on success and copy the value into the destination specified by the final `T*` argument. Pass `NULL` to discard it. Failure returns `false` and leaves the collection and output unchanged. Use output storage separate from the array.
-- **Migration** — To keep storing pointers, change the item type from `T` to `T*`, including `void` to `void*`. Change `item = event_queue_pop(&queue)` to `event_queue_pop(&queue, &item)` and check its result. Ring buffer [push](#ring-buffer) also takes a third argument for the overwritten value. Pass `NULL` to discard it.
+- **Migration** — To keep storing pointers, change the item type from `T` to `T*`, including `void` to `void*`. Change `item = event_queue_pop(&queue)` to `event_queue_pop(&queue, &item)` and check its result. For [ring buffers](#ring-buffer), rename three-argument `push` calls to `push_force` and invert any check for eviction. An overwrite now returns `false`.
 
 ### Memory requirements
 
@@ -533,7 +533,7 @@ The queue uses a circular array. The stack stores entries in consecutive slots s
 
 ### Ring buffer
 
-A ring buffer keeps the most recent entries in a fixed-capacity circular array. In the [two-slot example](examples/src/ringbuffer.c), pushing `close` into `[connect, send]` overwrites `connect` and leaves `[send, close]`.
+A ring buffer stores entries in a fixed-capacity circular array. Choose `push` to preserve existing entries or `push_force` to keep the most recent entries. In the [two-slot examples](examples/src/ringbuffer.c), `push` rejects `20` and keeps `[0, 10]`. Calling `push_force` with `close` on `[connect, send]` evicts `connect` and leaves `[send, close]`.
 
 ```c
 #include <lwc/ringbuffer.h>
@@ -548,12 +548,18 @@ struct event {
 
 Use `struct event* items[2]` with `event_buffer_init(&buffer, items, 2)`. Any positive capacity is valid. A NULL array or zero capacity returns `false` and leaves the buffer unchanged.
 
+| Operation | Space available | Buffer full |
+|---|---|---|
+| `push(&buffer, item)` | Append and return `true`. | Reject the item and return `false`. The buffer stays unchanged. |
+| `push_force(&buffer, item, &evicted)` | Append and return `true`. Leave `evicted` unchanged. | Copy the oldest value to `evicted`, replace it with the new item and return `false`. |
+
+Both functions return **whether the buffer had room before insertion**. When they return `false`, `push` has rejected the item and `push_force` has already inserted it. Read `evicted` only when `push_force` returns `false`. Pass `NULL` for the last argument to discard the overwritten value.
+
 | Operation | Behavior |
 |---|---|
-| `push(&buffer, item, &evicted)` | Always append the item. If full, copy the oldest value to `evicted` and return `true`. Otherwise leave `evicted` unchanged and return `false`. Pass `NULL` to discard the old value. |
 | `pop(&buffer, &item)` | Remove the oldest value and return `true`. If empty, leave `item` unchanged and return `false`. Pass `NULL` to discard the value. |
 | `get_first`, `get_last`, `get_at` | Get the slot address for the oldest, newest or indexed entry. Index zero is the oldest. Missing entries return `NULL`. |
-| `get_count`, `get_capacity`, `is_empty`, `is_full` | Check the number of entries, capacity or occupancy. A full buffer still accepts new entries. |
+| `get_count`, `get_capacity`, `is_empty`, `is_full` | Check the number of entries, capacity or occupancy. |
 | `clear` | Discard all entries without writing to the slots. |
 | `LWC_FOREACH` | Visit entries from oldest to newest. Any change invalidates iterators. |
 
@@ -843,7 +849,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 - **조회와 순회** — 원소 조회 함수와 `LWC_FOREACH`는 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 원소가 없으면 `NULL`을 반환합니다. 저장된 값이 `0`이나 널 포인터여도 슬롯 주소는 유효합니다. 항목이 이동하거나 덮어써질 수 있으므로 자료구조를 변경한 뒤에는 다시 조회합니다.
 - **삭제** — `pop`과 `remove` 계열 함수는 성공하면 마지막 `T*` 인자가 가리키는 곳에 값을 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 실패하면 자료구조와 출력값을 그대로 두고 `false`를 반환합니다. 출력 변수는 저장 배열과 별도로 준비합니다.
-- **기존 코드 변경** — 포인터를 계속 저장하려면 원소 타입을 `T`에서 `T*`로 바꿉니다. `void`는 `void*`로 바꿉니다. `item = event_queue_pop(&queue)`는 `event_queue_pop(&queue, &item)`으로 바꾸고 반환값으로 성공 여부를 확인합니다. [링 버퍼](#링-버퍼)의 `push`에도 덮어쓴 값을 받을 출력 인자가 추가됩니다.
+- **기존 코드 변경** — 포인터를 계속 저장하려면 원소 타입을 `T`에서 `T*`로 바꿉니다. `void`는 `void*`로 바꿉니다. `item = event_queue_pop(&queue)`는 `event_queue_pop(&queue, &item)`으로 바꾸고 반환값으로 성공 여부를 확인합니다. [링 버퍼](#링-버퍼)에서는 인자 세 개를 받던 `push`를 `push_force`로 바꾸고 덮어쓰기 여부를 확인하는 조건을 반대로 바꿉니다. 이제 덮어쓰면 `false`를 반환합니다.
 
 ### 메모리 요구 사항
 
@@ -1244,7 +1250,7 @@ struct event {
 
 ### 링 버퍼
 
-링 버퍼는 고정 용량의 원형 배열에 최근 항목을 저장합니다. [두 칸짜리 링 버퍼 예제](examples/src/ringbuffer.c)에서 `[connect, send]`에 `close`를 넣으면 `connect`를 덮어쓰고 `[send, close]`가 남습니다.
+링 버퍼는 고정 용량의 원형 배열에 항목을 저장합니다. 기존 항목을 보존하려면 `push`를, 최신 항목을 유지하려면 `push_force`를 사용합니다. [두 칸짜리 링 버퍼 예제](examples/src/ringbuffer.c)에서 `push`는 `20` 삽입을 거부하고 `[0, 10]`을 유지합니다. `push_force`로 `[connect, send]`에 `close`를 넣으면 `connect`를 덮어쓰고 `[send, close]`가 남습니다.
 
 ```c
 #include <lwc/ringbuffer.h>
@@ -1259,12 +1265,18 @@ struct event {
 
 `struct event* items[2]`를 준비해 `event_buffer_init(&buffer, items, 2)`를 호출합니다. 1 이상의 모든 용량을 지원합니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 
+| 연산 | 빈칸이 있을 때 | 가득 찼을 때 |
+|---|---|---|
+| `push(&buffer, item)` | 삽입하고 `true` 반환 | 삽입을 거부하고 `false` 반환. 기존 항목 유지 |
+| `push_force(&buffer, item, &evicted)` | 삽입하고 `true` 반환. `evicted` 유지 | 가장 오래된 값을 `evicted`에 복사하고 새 값으로 덮어쓴 뒤 `false` 반환 |
+
+두 함수 모두 **삽입 전에 빈칸이 있었는지**를 반환합니다. `false`를 반환했을 때 `push`는 삽입을 거부했지만 `push_force`는 이미 새 항목을 삽입한 상태입니다. `evicted`는 `push_force`가 `false`를 반환했을 때만 읽습니다. 덮어쓴 값이 필요 없으면 마지막 인자로 `NULL`을 전달합니다.
+
 | 연산 | 동작 |
 |---|---|
-| `push(&buffer, item, &evicted)` | 항상 삽입합니다. 가득 찼으면 가장 오래된 값을 `evicted`에 복사하고 `true`를 반환합니다. 빈칸이 있었으면 `evicted`를 그대로 두고 `false`를 반환합니다. 덮어쓴 값이 필요 없으면 `NULL`을 전달합니다. |
 | `pop(&buffer, &item)` | 가장 오래된 값을 꺼내 `item`에 저장하고 `true`를 반환합니다. 비어 있으면 `item`을 그대로 두고 `false`를 반환합니다. 값이 필요 없으면 `NULL`을 전달합니다. |
 | `get_first`, `get_last`, `get_at` | 가장 오래된 항목, 최신 항목, 지정한 인덱스의 슬롯 주소를 각각 조회. 가장 오래된 항목의 인덱스는 0이며 해당 항목이 없으면 `NULL` 반환 |
-| `get_count`, `get_capacity`, `is_empty`, `is_full` | 항목 수, 용량, 빈 상태, 가득 찬 상태 확인. 가득 차도 삽입 가능 |
+| `get_count`, `get_capacity`, `is_empty`, `is_full` | 항목 수, 용량, 빈 상태, 가득 찬 상태 확인 |
 | `clear` | 배열 내용을 그대로 두고 버퍼를 비움 |
 | `LWC_FOREACH` | 가장 오래된 항목부터 최신 항목까지 순회. 버퍼를 변경하면 반복자가 무효화됨 |
 
