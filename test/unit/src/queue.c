@@ -44,7 +44,9 @@ static void test_init_starts_empty_without_writing_slots(void) {
 	pointer_queue queue;
 	int old = 7;
 	void* items[3] = { &old, &old, &old };
+	void* item = &old;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_queue_init(&queue, items, 3);
 
@@ -53,8 +55,12 @@ static void test_init_starts_empty_without_writing_slots(void) {
 	assert(pointer_queue_get_count(&queue) == 0);
 	assert(pointer_queue_is_empty(&queue));
 	assert(!pointer_queue_is_full(&queue));
-	assert(pointer_queue_get_first(&queue) == NULL);
-	assert(pointer_queue_get_last(&queue) == NULL);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(!found);
+	assert(item == &old);
+	found = pointer_queue_get_last(&queue, &item);
+	assert(!found);
+	assert(item == &old);
 	assert(items[0] == &old && items[1] == &old && items[2] == &old);
 }
 
@@ -63,13 +69,17 @@ static void test_init_rejects_null_array(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_queue queue = { .items = items, .capacity = 1, .count = 1 };
+	void* item;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_queue_init(&queue, NULL, 3);
 
 	assert(!initialized);
 	assert(pointer_queue_get_capacity(&queue) == 1);
-	assert(*pointer_queue_get_first(&queue) == &one);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* Zero capacity must preserve the current head in the second slot. */
@@ -77,13 +87,17 @@ static void test_init_rejects_zero_capacity(void) {
 	int two = 2;
 	void* items[2] = { NULL, &two };
 	pointer_queue queue = { .items = items, .capacity = 2, .count = 1, .head = 1 };
+	void* item;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_queue_init(&queue, items, 0);
 
 	assert(!initialized);
 	assert(pointer_queue_get_capacity(&queue) == 2);
-	assert(*pointer_queue_get_first(&queue) == &two);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &two);
 }
 
 /* Visit both slots of [NULL, 1] even though the first pointer is NULL. */
@@ -119,10 +133,12 @@ static void test_full_queue_preserves_only_entry_until_popped(void) {
 	void* items[1];
 	int one = 1;
 	int two = 2;
+	void* item;
 	bool initialized;
 	bool pushed;
 	void* popped;
 	bool success;
+	bool found;
 
 	initialized = pointer_queue_init(&queue, items, 1);
 	assert(initialized);
@@ -134,8 +150,12 @@ static void test_full_queue_preserves_only_entry_until_popped(void) {
 
 	assert(!pushed);
 	assert(pointer_queue_get_count(&queue) == 1);
-	assert(*pointer_queue_get_first(&queue) == &one);
-	assert(*pointer_queue_get_last(&queue) == &one);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &one);
+	found = pointer_queue_get_last(&queue, &item);
+	assert(found);
+	assert(item == &one);
 
 	success = pointer_queue_pop(&queue, &popped);
 	assert(success);
@@ -143,7 +163,9 @@ static void test_full_queue_preserves_only_entry_until_popped(void) {
 	assert(pointer_queue_is_empty(&queue));
 	pushed = pointer_queue_push(&queue, &two);
 	assert(pushed);
-	assert(*pointer_queue_get_first(&queue) == &two);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &two);
 }
 
 /* Fill [1, 2, 3], pop 1 and push 4. Slots [4, 2, 3] must drain as [2, 3, 4]. */
@@ -155,9 +177,11 @@ static void test_push_reuses_front_slot_and_pop_wraps_in_fifo_order(void) {
 	void* items[3] = {0};
 	pointer_queue queue;
 	void* popped;
+	void* item;
 	bool initialized;
 	bool pushed;
 	bool success;
+	bool found;
 
 	initialized = pointer_queue_init(&queue, items, 3);
 	assert(initialized);
@@ -193,8 +217,12 @@ static void test_push_reuses_front_slot_and_pop_wraps_in_fifo_order(void) {
 	assert(queue.head == 1 && queue.count == 3);
 	assert(items[0] == &four && items[1] == &two && items[2] == &three);
 	assert(pointer_queue_is_full(&queue));
-	assert(*pointer_queue_get_first(&queue) == &two);
-	assert(*pointer_queue_get_last(&queue) == &four);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &two);
+	found = pointer_queue_get_last(&queue, &item);
+	assert(found);
+	assert(item == &four);
 
 	success = pointer_queue_pop(&queue, &popped);
 	assert(success);
@@ -215,8 +243,10 @@ static void test_clear_discards_wrapped_entries_and_preserves_capacity(void) {
 	void* items[2] = { &one, &two };
 	pointer_queue queue = { .items = items, .capacity = 2, .count = 2, .head = 1 };
 	void* popped = &one;
+	void* item;
 	bool pushed;
 	bool success;
+	bool found;
 
 	pointer_queue_clear(&queue);
 	success = pointer_queue_pop(&queue, &popped);
@@ -229,7 +259,9 @@ static void test_clear_discards_wrapped_entries_and_preserves_capacity(void) {
 
 	pushed = pointer_queue_push(&queue, &one);
 	assert(pushed);
-	assert(*pointer_queue_get_first(&queue) == &one);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* Traversal yields [2, 1, 1] across the boundary and leaves all entries in place. */
@@ -240,6 +272,8 @@ static void test_iterator_visits_wrapped_duplicates_in_pop_order(void) {
 	pointer_queue queue = { .items = items, .capacity = 3, .count = 3, .head = 2 };
 	pointer_queue_iter iter;
 	void** entry;
+	void* item;
+	bool found;
 
 	pointer_queue_get_iter(&queue, &iter);
 
@@ -254,10 +288,28 @@ static void test_iterator_visits_wrapped_duplicates_in_pop_order(void) {
 	entry = pointer_queue_iter_next(&iter);
 	assert(entry == NULL);
 	assert(pointer_queue_get_count(&queue) == 3);
-	assert(*pointer_queue_get_first(&queue) == &two);
+	found = pointer_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &two);
+}
+
+/* A stored NULL is a valid first entry and must be copied to the output. */
+static void test_get_first_succeeds_for_null_pointer(void) {
+	int old = 7;
+	void* items[1] = { NULL };
+	pointer_queue queue = { .items = items, .capacity = 1, .count = 1 };
+	void* item = &old;
+	bool found;
+
+	found = pointer_queue_get_first(&queue, &item);
+
+	assert(found);
+	assert(item == NULL);
+	assert(pointer_queue_get_count(&queue) == 1);
 }
 
 int main(void) {
+	test_get_first_succeeds_for_null_pointer();
 	test_void_queue_preserves_pointers_to_different_object_types();
 	test_init_starts_empty_without_writing_slots();
 	test_init_rejects_null_array();

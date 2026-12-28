@@ -97,22 +97,37 @@ static inline bool LWC_NAME(_pop)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
 /**
  * @brief Gets the oldest entry without removing it.
  * @param[in] lwc_self Queue to inspect.
- * @return The first slot address or NULL if the queue is empty.
+ * @param[out] lwc_out Destination for the stored value.
+ * @return true on success, false if the queue is empty or lwc_out is NULL.
+ * @note Failure leaves the output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
-	return lwc_self->count == 0 ? NULL : &lwc_self->items[lwc_self->head];
+static inline bool LWC_NAME(_get_first)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
+	if(lwc_out == NULL)
+		return false;
+
+	if(lwc_self->count == 0)
+		return false;
+
+	*lwc_out = lwc_self->items[lwc_self->head];
+	return true;
 }
 
 /**
  * @brief Gets the newest entry without removing it.
  * @param[in] lwc_self Queue to inspect.
- * @return The last slot address or NULL if the queue is empty.
+ * @param[out] lwc_out Destination for the stored value.
+ * @return true on success, false if the queue is empty or lwc_out is NULL.
+ * @note Failure leaves the output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
-	if(lwc_self->count == 0)
-		return NULL;
+static inline bool LWC_NAME(_get_last)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
+	if(lwc_out == NULL)
+		return false;
 
-	return &lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
+	if(lwc_self->count == 0)
+		return false;
+
+	*lwc_out = lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
+	return true;
 }
 
 /**

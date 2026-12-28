@@ -16,7 +16,9 @@ static void test_init_starts_empty_without_writing_slots(void) {
 	pointer_stack stack;
 	int old = 7;
 	void* items[2] = { &old, &old };
+	void* item = &old;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_stack_init(&stack, items, 2);
 
@@ -25,7 +27,9 @@ static void test_init_starts_empty_without_writing_slots(void) {
 	assert(pointer_stack_get_count(&stack) == 0);
 	assert(pointer_stack_is_empty(&stack));
 	assert(!pointer_stack_is_full(&stack));
-	assert(pointer_stack_get_top(&stack) == NULL);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(!found);
+	assert(item == &old);
 	assert(items[0] == &old && items[1] == &old);
 }
 
@@ -34,13 +38,17 @@ static void test_init_rejects_null_array(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_stack stack = { .items = items, .capacity = 1, .count = 1 };
+	void* item;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_stack_init(&stack, NULL, 3);
 
 	assert(!initialized);
 	assert(pointer_stack_get_capacity(&stack) == 1);
-	assert(*pointer_stack_get_top(&stack) == &one);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* Zero capacity must preserve the top in the second slot. */
@@ -49,13 +57,17 @@ static void test_init_rejects_zero_capacity(void) {
 	int two = 2;
 	void* items[2] = { &one, &two };
 	pointer_stack stack = { .items = items, .capacity = 2, .count = 2 };
+	void* item;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_stack_init(&stack, items, 0);
 
 	assert(!initialized);
 	assert(pointer_stack_get_capacity(&stack) == 2);
-	assert(*pointer_stack_get_top(&stack) == &two);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &two);
 }
 
 /* Push NULL onto [1]. Its occupied slot is distinct from an empty stack. */
@@ -64,20 +76,26 @@ static void test_push_and_pop_accept_null_pointer(void) {
 	void* items[2] = { &one, &one };
 	pointer_stack stack = { .items = items, .capacity = 2, .count = 1 };
 	void* value = &one;
+	void* item = &one;
 	bool pushed;
 	bool popped;
+	bool found;
 
 	pushed = pointer_stack_push(&stack, NULL);
 
 	assert(pushed);
-	assert(pointer_stack_get_top(&stack) == &items[1]);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == NULL);
 	assert(items[1] == NULL);
 
 	popped = pointer_stack_pop(&stack, &value);
 
 	assert(popped);
 	assert(value == NULL);
-	assert(pointer_stack_get_top(&stack) == &items[0]);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* A one-slot stack holds [1], rejects 2 and can hold [2] after a pop. */
@@ -86,10 +104,12 @@ static void test_full_stack_preserves_only_entry_until_popped(void) {
 	void* items[1];
 	int one = 1;
 	int two = 2;
+	void* item;
 	bool initialized;
 	bool pushed;
 	void* popped;
 	bool success;
+	bool found;
 
 	initialized = pointer_stack_init(&stack, items, 1);
 	assert(initialized);
@@ -101,7 +121,9 @@ static void test_full_stack_preserves_only_entry_until_popped(void) {
 
 	assert(!pushed);
 	assert(pointer_stack_get_count(&stack) == 1);
-	assert(*pointer_stack_get_top(&stack) == &one);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &one);
 
 	success = pointer_stack_pop(&stack, &popped);
 	assert(success);
@@ -109,7 +131,9 @@ static void test_full_stack_preserves_only_entry_until_popped(void) {
 	assert(pointer_stack_is_empty(&stack));
 	pushed = pointer_stack_push(&stack, &two);
 	assert(pushed);
-	assert(*pointer_stack_get_top(&stack) == &two);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &two);
 }
 
 /* Check [1] -> [1, 2] -> [1, 2, 3] after each push, then pop in order [3, 2, 1]. */
@@ -119,10 +143,12 @@ static void test_push_fills_consecutive_slots_and_pop_restores_previous_top(void
 	int three = 3;
 	void* items[3] = {0};
 	pointer_stack stack;
+	void* item;
 	bool initialized;
 	bool pushed;
 	void* popped;
 	bool success;
+	bool found;
 
 	initialized = pointer_stack_init(&stack, items, 3);
 	assert(initialized);
@@ -132,14 +158,18 @@ static void test_push_fills_consecutive_slots_and_pop_restores_previous_top(void
 	assert(pushed);
 	assert(stack.count == 1);
 	assert(items[0] == &one);
-	assert(*pointer_stack_get_top(&stack) == &one);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &one);
 
 	pushed = pointer_stack_push(&stack, &two);
 
 	assert(pushed);
 	assert(stack.count == 2);
 	assert(items[0] == &one && items[1] == &two);
-	assert(*pointer_stack_get_top(&stack) == &two);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &two);
 
 	pushed = pointer_stack_push(&stack, &three);
 
@@ -147,16 +177,22 @@ static void test_push_fills_consecutive_slots_and_pop_restores_previous_top(void
 	assert(stack.count == 3);
 	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 	assert(pointer_stack_is_full(&stack));
-	assert(*pointer_stack_get_top(&stack) == &three);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &three);
 
 	success = pointer_stack_pop(&stack, &popped);
 	assert(success);
 	assert(popped == &three);
-	assert(*pointer_stack_get_top(&stack) == &two);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &two);
 	success = pointer_stack_pop(&stack, &popped);
 	assert(success);
 	assert(popped == &two);
-	assert(*pointer_stack_get_top(&stack) == &one);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &one);
 	success = pointer_stack_pop(&stack, &popped);
 	assert(success);
 	assert(popped == &one);
@@ -170,8 +206,10 @@ static void test_clear_preserves_slots_and_capacity(void) {
 	void* items[2] = { &one, &two };
 	pointer_stack stack = { .items = items, .capacity = 2, .count = 2 };
 	void* popped = &one;
+	void* item;
 	bool pushed;
 	bool success;
+	bool found;
 
 	pointer_stack_clear(&stack);
 	success = pointer_stack_pop(&stack, &popped);
@@ -184,7 +222,9 @@ static void test_clear_preserves_slots_and_capacity(void) {
 
 	pushed = pointer_stack_push(&stack, &one);
 	assert(pushed);
-	assert(*pointer_stack_get_top(&stack) == &one);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* Traverse [1, 1, 2] from top to bottom as [2, 1, 1] without popping any entry. */
@@ -195,6 +235,8 @@ static void test_iterator_visits_duplicates_in_pop_order(void) {
 	pointer_stack stack = { .items = items, .capacity = 3, .count = 3 };
 	pointer_stack_iter iter;
 	void** entry;
+	void* item;
+	bool found;
 
 	pointer_stack_get_iter(&stack, &iter);
 
@@ -209,7 +251,9 @@ static void test_iterator_visits_duplicates_in_pop_order(void) {
 	entry = pointer_stack_iter_next(&iter);
 	assert(entry == NULL);
 	assert(pointer_stack_get_count(&stack) == 3);
-	assert(*pointer_stack_get_top(&stack) == &two);
+	found = pointer_stack_get_top(&stack, &item);
+	assert(found);
+	assert(item == &two);
 }
 
 int main(void) {

@@ -9,7 +9,7 @@ static void examples_int(void) {
 	int_list list;
 	int items[3];
 	int removed;
-	int* slot;
+	int value;
 
 	int_list_init(&list, items, 3);
 	int_list_add_last(&list, 10);
@@ -21,9 +21,8 @@ static void examples_int(void) {
 		return;
 
 	printf("Removed %d\n", removed);
-	slot = int_list_get_at(&list, 1);
-	if(slot != NULL)
-		printf("Now at index 1: %d\n", *slot);
+	if(int_list_get_at(&list, 1, &value))
+		printf("Now at index 1: %d\n", value);
 }
 
 struct device {
@@ -41,6 +40,7 @@ static void examples_struct_pointer(void) {
 	struct device sensor = { .name = "sensor" };
 	struct device motor = { .name = "motor" };
 	struct device* removed;
+	struct device* device;
 	struct device** slot;
 
 	device_list_init(&devices, items, 4);
@@ -53,17 +53,15 @@ static void examples_struct_pointer(void) {
 	if(!device_list_remove_at(&devices, 1, &removed))
 		return;
 
-	slot = device_list_get_at(&devices, 1);
-	if(slot != NULL)
-		printf("after remove_at: %s\n", (*slot)->name);
+	if(device_list_get_at(&devices, 1, &device) && device != NULL)
+		printf("after remove_at: %s\n", device->name);
 
 	device_list_insert_at(&devices, 1, removed);
 
 	/* Removing the fan in constant time moves the motor into its slot. */
 	device_list_swap_remove_at(&devices, 1, NULL);
-	slot = device_list_get_at(&devices, 1);
-	if(slot != NULL)
-		printf("after swap_remove_at: %s\n", (*slot)->name);
+	if(device_list_get_at(&devices, 1, &device) && device != NULL)
+		printf("after swap_remove_at: %s\n", device->name);
 
 	LWC_FOREACH(device_list, &devices, slot) {
 		printf("%s\n", (*slot)->name);

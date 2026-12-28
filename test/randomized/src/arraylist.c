@@ -27,6 +27,7 @@ int main(void) {
 	int step;
 	int operation;
 	bool initialized;
+	bool found;
 	bool removed;
 	bool inserted;
 	bool replaced;
@@ -86,14 +87,23 @@ int main(void) {
 		assert(int_list_get_count(&list) == count);
 		assert(int_list_is_empty(&list) == (count == 0));
 		assert(int_list_is_full(&list) == (count == CAPACITY));
-		assert(int_list_get_first(&list) == (count == 0 ? NULL : &items[0]));
-		assert(int_list_get_last(&list) == (count == 0 ? NULL : &items[count - 1]));
-		assert(int_list_get_at(&list, count) == NULL);
+		item = -1;
+		found = int_list_get_first(&list, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[0]));
+		item = -1;
+		found = int_list_get_last(&list, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[count - 1]));
+		found = int_list_get_at(&list, count, &item);
+		assert(!found);
 
 		int_list_get_iter(&list, &iter);
 		for(i = 0; i < count; i++) {
 			assert(items[i] == expected[i]);
-			assert(int_list_get_at(&list, i) == &items[i]);
+			found = int_list_get_at(&list, i, &item);
+			assert(found);
+			assert(item == expected[i]);
 			slot = int_list_iter_next(&iter);
 			assert(slot == &items[i]);
 		}

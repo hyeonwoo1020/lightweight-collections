@@ -179,29 +179,57 @@ static inline bool LWC_NAME(_swap_remove_at)(LWC_TYPE* lwc_self, size_t lwc_inde
 /**
  * @brief Gets the first entry without removing it.
  * @param[in] lwc_self List to inspect.
- * @return The first slot address or NULL if the list is empty.
+ * @param[out] lwc_out Destination for the stored value.
+ * @return true on success, false if the list is empty or lwc_out is NULL.
+ * @note Failure leaves the output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
-	return lwc_self->count == 0 ? NULL : &lwc_self->items[0];
+static inline bool LWC_NAME(_get_first)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
+	if(lwc_out == NULL)
+		return false;
+
+	if(lwc_self->count == 0)
+		return false;
+
+	*lwc_out = lwc_self->items[0];
+	return true;
 }
 
 /**
  * @brief Gets the last entry without removing it.
  * @param[in] lwc_self List to inspect.
- * @return The last slot address or NULL if the list is empty.
+ * @param[out] lwc_out Destination for the stored value.
+ * @return true on success, false if the list is empty or lwc_out is NULL.
+ * @note Failure leaves the output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
-	return lwc_self->count == 0 ? NULL : &lwc_self->items[lwc_self->count - 1];
+static inline bool LWC_NAME(_get_last)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
+	if(lwc_out == NULL)
+		return false;
+
+	if(lwc_self->count == 0)
+		return false;
+
+	*lwc_out = lwc_self->items[lwc_self->count - 1];
+	return true;
 }
 
 /**
  * @brief Gets an entry by its position in the list.
  * @param[in] lwc_self List to inspect.
  * @param[in] lwc_index Zero-based offset from the front.
- * @return The slot address or NULL if index is at least the entry count.
+ * @param[out] lwc_out Destination for the stored value.
+ * @return true on success, false if the index is out of range or lwc_out is NULL.
+ * @note Failure leaves the output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index) {
-	return lwc_index >= lwc_self->count ? NULL : &lwc_self->items[lwc_index];
+static inline bool LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index,
+		LWC_ITEM_TYPE* lwc_out) {
+	if(lwc_out == NULL)
+		return false;
+
+	if(lwc_index >= lwc_self->count)
+		return false;
+
+	*lwc_out = lwc_self->items[lwc_index];
+	return true;
 }
 
 /**

@@ -27,6 +27,7 @@ int main(void) {
 	int step;
 	int operation;
 	bool initialized;
+	bool found;
 	bool removed;
 	bool pushed;
 
@@ -65,8 +66,14 @@ int main(void) {
 
 		assert(queue.head == head);
 		assert(int_queue_get_count(&queue) == count);
-		assert(int_queue_get_first(&queue) == (count == 0 ? NULL : &items[head]));
-		assert(int_queue_get_last(&queue) == (count == 0 ? NULL : &items[(head + count - 1) % CAPACITY]));
+		item = -1;
+		found = int_queue_get_first(&queue, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[0]));
+		item = -1;
+		found = int_queue_get_last(&queue, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[count - 1]));
 
 		int_queue_get_iter(&queue, &iter);
 		for(i = 0; i < count; i++) {

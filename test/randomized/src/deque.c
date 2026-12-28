@@ -27,6 +27,7 @@ int main(void) {
 	int step;
 	int operation;
 	bool initialized;
+	bool found;
 	bool removed;
 	bool pushed;
 
@@ -87,14 +88,23 @@ int main(void) {
 		assert(int_deque_get_count(&deque) == count);
 		assert(int_deque_is_empty(&deque) == (count == 0));
 		assert(int_deque_is_full(&deque) == (count == CAPACITY));
-		assert(int_deque_get_first(&deque) == (count == 0 ? NULL : &items[head]));
-		assert(int_deque_get_last(&deque) == (count == 0 ? NULL : &items[(head + count - 1) % CAPACITY]));
-		assert(int_deque_get_at(&deque, count) == NULL);
+		item = -1;
+		found = int_deque_get_first(&deque, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[0]));
+		item = -1;
+		found = int_deque_get_last(&deque, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[count - 1]));
+		found = int_deque_get_at(&deque, count, &item);
+		assert(!found);
 
 		int_deque_get_iter(&deque, &iter);
 		for(i = 0; i < count; i++) {
 			assert(items[(head + i) % CAPACITY] == expected[i]);
-			assert(int_deque_get_at(&deque, i) == &items[(head + i) % CAPACITY]);
+			found = int_deque_get_at(&deque, i, &item);
+			assert(found);
+			assert(item == expected[i]);
 			slot = int_deque_iter_next(&iter);
 			assert(slot == &items[(head + i) % CAPACITY]);
 		}

@@ -31,7 +31,7 @@ static void get_at(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		found[i] = *int_list_get_at(&list, indices[i]);
+		int_list_get_at(&list, indices[i], &found[i]);
 	}
 }
 

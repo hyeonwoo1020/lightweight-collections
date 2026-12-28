@@ -46,8 +46,10 @@ static void test_empty_list_has_no_endpoints(void) {
 	struct event items[1];
 	struct event first = { .id = 7 };
 	struct event last = { .id = 7 };
+	struct event item = { .id = 99 };
 	bool initialized;
 	bool success;
+	bool found;
 
 	initialized = event_list_init(&list, items, 1);
 	assert(initialized);
@@ -61,9 +63,15 @@ static void test_empty_list_has_no_endpoints(void) {
 	assert(last.id == 7);
 	assert(event_list_is_empty(&list));
 	assert(!event_list_is_full(&list));
-	assert(event_list_get_first(&list) == NULL);
-	assert(event_list_get_last(&list) == NULL);
-	assert(event_list_get_at(&list, 0) == NULL);
+	found = event_list_get_first(&list, &item);
+	assert(!found);
+	assert(item.id == 99);
+	found = event_list_get_last(&list, &item);
+	assert(!found);
+	assert(item.id == 99);
+	found = event_list_get_at(&list, 0, &item);
+	assert(!found);
+	assert(item.id == 99);
 }
 
 /* Discard 2 from [1, 2, 3] while preserving the order [1, 3]. */
@@ -100,13 +108,17 @@ static void test_add_last_rejects_full_list(void) {
 	struct event two = { .id = 2 };
 	struct event items[1] = { one };
 	event_list list = { .items = items, .capacity = 1, .count = 1 };
+	struct event item;
 	bool added;
+	bool found;
 
 	added = event_list_add_last(&list, two);
 
 	assert(!added);
 	assert(event_list_is_full(&list));
-	assert(event_list_get_at(&list, 0)->id == 1);
+	found = event_list_get_at(&list, 0, &item);
+	assert(found);
+	assert(item.id == 1);
 }
 
 /* Add entries at both ends of [2], then remove 1 and 3 to recover [2]. */
@@ -118,15 +130,21 @@ static void test_endpoint_operations_preserve_middle_entry(void) {
 	event_list list = { .items = items, .capacity = 3, .count = 1 };
 	struct event first;
 	struct event last;
+	struct event item;
 	bool added;
 	bool success;
+	bool found;
 
 	added = event_list_add_first(&list, one);
 	assert(added);
 	added = event_list_add_last(&list, three);
 	assert(added);
-	assert(event_list_get_first(&list)->id == 1);
-	assert(event_list_get_last(&list)->id == 3);
+	found = event_list_get_first(&list, &item);
+	assert(found);
+	assert(item.id == 1);
+	found = event_list_get_last(&list, &item);
+	assert(found);
+	assert(item.id == 3);
 
 	success = event_list_remove_first(&list, &first);
 	assert(success);
@@ -263,7 +281,9 @@ static void test_clear_preserves_capacity_for_reuse(void) {
 	struct event two = { .id = 2 };
 	struct event items[1] = { one };
 	event_list list = { .items = items, .capacity = 1, .count = 1 };
+	struct event item;
 	bool added;
+	bool found;
 
 	event_list_clear(&list);
 
@@ -272,10 +292,52 @@ static void test_clear_preserves_capacity_for_reuse(void) {
 	assert(items[0].id == 1);
 	added = event_list_add_last(&list, two);
 	assert(added);
-	assert(event_list_get_first(&list)->id == 2);
+	found = event_list_get_first(&list, &item);
+	assert(found);
+	assert(item.id == 2);
+}
+
+/* A lookup without an output must fail and leave [1] intact. */
+static void test_getters_reject_null_output(void) {
+	struct event items[1] = { { 1 } };
+	event_list list = { .items = items, .capacity = 1, .count = 1 };
+	bool first;
+	bool last;
+	bool indexed;
+
+	first = event_list_get_first(&list, NULL);
+	last = event_list_get_last(&list, NULL);
+	indexed = event_list_get_at(&list, 0, NULL);
+
+	assert(!first);
+	assert(!last);
+	assert(!indexed);
+	assert(event_list_get_count(&list) == 1);
+	assert(items[0].id == 1);
+}
+
+/* Removing 10 shifts [10, 20, 30] to [20, 30]. The copy of 20 must survive the shift. */
+static void test_get_at_preserves_copy_after_shift(void) {
+	struct event items[3] = { { 10 }, { 20 }, { 30 } };
+	event_list list = { .items = items, .capacity = 3, .count = 3 };
+	struct event item;
+	bool found;
+	bool removed;
+
+	found = event_list_get_at(&list, 1, &item);
+	assert(found);
+	assert(item.id == 20);
+
+	removed = event_list_remove_first(&list, NULL);
+
+	assert(removed);
+	assert(items[1].id == 30);
+	assert(item.id == 20);
 }
 
 int main(void) {
+	test_getters_reject_null_output();
+	test_get_at_preserves_copy_after_shift();
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
 	test_empty_list_has_no_endpoints();

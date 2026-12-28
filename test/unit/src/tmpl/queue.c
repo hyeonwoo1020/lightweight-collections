@@ -28,15 +28,19 @@ static void test_queue_preserves_const_event_pointers(void) {
 	const struct event* items[1];
 	const struct event one = { .id = 1 };
 	const struct event* popped;
+	const struct event* item;
 	bool initialized;
 	bool pushed;
 	bool success;
+	bool found;
 
 	initialized = const_event_queue_init(&queue, items, 1);
 	assert(initialized);
 	pushed = const_event_queue_push(&queue, &one);
 	assert(pushed);
-	assert(const_event_queue_get_first(&queue) == &items[0]);
+	found = const_event_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item == &one);
 	assert(items[0] == &one);
 
 	success = const_event_queue_pop(&queue, &popped);
@@ -72,8 +76,10 @@ static void test_pop_preserves_output_when_empty(void) {
 	event_queue queue;
 	struct event items[1];
 	struct event popped = { .id = 7 };
+	struct event item = { .id = 99 };
 	bool initialized;
 	bool success;
+	bool found;
 
 	initialized = event_queue_init(&queue, items, 1);
 	assert(initialized);
@@ -83,8 +89,12 @@ static void test_pop_preserves_output_when_empty(void) {
 	assert(!success);
 	assert(popped.id == 7);
 	assert(event_queue_is_empty(&queue));
-	assert(event_queue_get_first(&queue) == NULL);
-	assert(event_queue_get_last(&queue) == NULL);
+	found = event_queue_get_first(&queue, &item);
+	assert(!found);
+	assert(item.id == 99);
+	found = event_queue_get_last(&queue, &item);
+	assert(!found);
+	assert(item.id == 99);
 }
 
 /* Popping the last physical slot of [2, 3] exposes 3 in slot zero. */
@@ -94,13 +104,17 @@ static void test_pop_wraps_to_first_slot(void) {
 	struct event items[2] = { three, two };
 	event_queue queue = { .items = items, .capacity = 2, .count = 2, .head = 1 };
 	struct event popped;
+	struct event item;
 	bool success;
+	bool found;
 
 	success = event_queue_pop(&queue, &popped);
 
 	assert(success);
 	assert(popped.id == 2);
-	assert(event_queue_get_first(&queue)->id == 3);
+	found = event_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item.id == 3);
 	assert(event_queue_get_count(&queue) == 1);
 }
 
@@ -115,9 +129,11 @@ static void test_queue_foreach_visits_wrapped_entries_oldest_first(void) {
 	struct event popped;
 	struct event visited[2];
 	size_t count = 0;
+	struct event item;
 	bool initialized;
 	bool pushed;
 	bool success;
+	bool found;
 
 	initialized = event_queue_init(&queue, items, 2);
 	assert(initialized);
@@ -143,8 +159,12 @@ static void test_queue_foreach_visits_wrapped_entries_oldest_first(void) {
 	assert(visited[0].id == 2);
 	assert(visited[1].id == 3);
 	assert(event_queue_get_count(&queue) == 2);
-	assert(event_queue_get_first(&queue)->id == 2);
-	assert(event_queue_get_last(&queue)->id == 3);
+	found = event_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item.id == 2);
+	found = event_queue_get_last(&queue, &item);
+	assert(found);
+	assert(item.id == 3);
 }
 
 /* Store the same value twice. Clear [1, 1] to [] without modifying the item. */
@@ -175,8 +195,10 @@ static void test_push_copies_the_event_and_pop_can_discard_it(void) {
 	struct event items[2];
 	event_queue queue = { .items = items, .capacity = 2 };
 	struct event source = { .id = 1 };
+	struct event item;
 	bool pushed;
 	bool popped;
+	bool found;
 
 	pushed = event_queue_push(&queue, source);
 	assert(pushed);
@@ -189,10 +211,29 @@ static void test_push_copies_the_event_and_pop_can_discard_it(void) {
 
 	assert(popped);
 	assert(event_queue_get_count(&queue) == 1);
-	assert(event_queue_get_first(&queue) == &items[1]);
+	found = event_queue_get_first(&queue, &item);
+	assert(found);
+	assert(item.id == 2);
+}
+
+/* A lookup without an output must fail and leave [1] intact. */
+static void test_getters_reject_null_output(void) {
+	struct event items[1] = { { 1 } };
+	event_queue queue = { .items = items, .capacity = 1, .count = 1 };
+	bool first;
+	bool last;
+
+	first = event_queue_get_first(&queue, NULL);
+	last = event_queue_get_last(&queue, NULL);
+
+	assert(!first);
+	assert(!last);
+	assert(event_queue_get_count(&queue) == 1);
+	assert(items[0].id == 1);
 }
 
 int main(void) {
+	test_getters_reject_null_output();
 	test_queue_preserves_const_event_pointers();
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();

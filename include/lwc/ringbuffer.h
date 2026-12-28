@@ -7,9 +7,10 @@
  *       unchanged and push_force replaces the oldest entry.
  * @note The caller owns the array. Each slot holds a copy of the supplied value.
  *       Pointer values may be NULL. The caller manages the pointed-to objects.
- * @note Lookups and iteration return slot addresses. After a change, a slot
- *       may be unused or hold a different value.
- * @pre Removal and eviction outputs, if supplied, must be separate from the array.
+ * @note Element lookups copy the stored value without removing it.
+ *       Iteration returns slot addresses that may hold different values
+ *       after a change.
+ * @pre Use output variables separate from the array.
  * @note Each operation takes O(1) time. Traversing the buffer takes O(n).
  */
 #ifndef LWC_RINGBUFFER_H

@@ -16,7 +16,9 @@ static void test_init_preserves_slots_and_starts_empty(void) {
 	pointer_list list;
 	int old = 9;
 	void* items[2] = { &old, &old };
+	void* item = &old;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_list_init(&list, items, 2);
 
@@ -25,9 +27,15 @@ static void test_init_preserves_slots_and_starts_empty(void) {
 	assert(pointer_list_get_count(&list) == 0);
 	assert(pointer_list_is_empty(&list));
 	assert(!pointer_list_is_full(&list));
-	assert(pointer_list_get_first(&list) == NULL);
-	assert(pointer_list_get_last(&list) == NULL);
-	assert(pointer_list_get_at(&list, 0) == NULL);
+	found = pointer_list_get_first(&list, &item);
+	assert(!found);
+	assert(item == &old);
+	found = pointer_list_get_last(&list, &item);
+	assert(!found);
+	assert(item == &old);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(!found);
+	assert(item == &old);
 	assert(items[0] == &old && items[1] == &old);
 }
 
@@ -36,13 +44,17 @@ static void test_init_rejects_null_array(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
+	void* item;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_list_init(&list, NULL, 2);
 
 	assert(!initialized);
 	assert(pointer_list_get_capacity(&list) == 1);
-	assert(*pointer_list_get_first(&list) == &one);
+	found = pointer_list_get_first(&list, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* A zero capacity must leave [1] in the original array. */
@@ -51,13 +63,17 @@ static void test_init_rejects_zero_capacity(void) {
 	void* items[1] = { &one };
 	void* other[1];
 	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
+	void* item;
 	bool initialized;
+	bool found;
 
 	initialized = pointer_list_init(&list, other, 0);
 
 	assert(!initialized);
 	assert(pointer_list_get_capacity(&list) == 1);
-	assert(*pointer_list_get_first(&list) == &one);
+	found = pointer_list_get_first(&list, &item);
+	assert(found);
+	assert(item == &one);
 }
 
 /* Neither end of [] can be removed. The stale slot must be ignored. */
@@ -87,7 +103,9 @@ static void test_add_first_and_last_fill_contiguous_slots(void) {
 	int three = 3;
 	void* items[3] = { &two };
 	pointer_list list = { .items = items, .capacity = 3, .count = 1 };
+	void* item;
 	bool added;
+	bool found;
 
 	added = pointer_list_add_first(&list, &one);
 	assert(added);
@@ -95,8 +113,12 @@ static void test_add_first_and_last_fill_contiguous_slots(void) {
 
 	assert(added);
 	assert(pointer_list_is_full(&list));
-	assert(*pointer_list_get_first(&list) == &one);
-	assert(*pointer_list_get_last(&list) == &three);
+	found = pointer_list_get_first(&list, &item);
+	assert(found);
+	assert(item == &one);
+	found = pointer_list_get_last(&list, &item);
+	assert(found);
+	assert(item == &three);
 	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 }
 
@@ -193,13 +215,17 @@ static void test_insert_at_accepts_null(void) {
 	int one = 1;
 	void* items[2] = { &one };
 	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
+	void* item = &one;
 	bool inserted;
+	bool found;
 
 	inserted = pointer_list_insert_at(&list, 0, NULL);
 
 	assert(inserted);
 	assert(pointer_list_get_count(&list) == 2);
-	assert(pointer_list_get_at(&list, 0) == &items[0]);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(found);
+	assert(item == NULL);
 	assert(items[0] == NULL && items[1] == &one);
 }
 
@@ -225,14 +251,20 @@ static void test_set_at_replaces_an_entry_when_full(void) {
 	int three = 3;
 	void* items[2] = { &one, &two };
 	pointer_list list = { .items = items, .capacity = 2, .count = 2 };
+	void* item;
 	bool replaced;
+	bool found;
 
 	replaced = pointer_list_set_at(&list, 1, &three);
 
 	assert(replaced);
 	assert(pointer_list_get_count(&list) == 2);
-	assert(*pointer_list_get_at(&list, 0) == &one);
-	assert(*pointer_list_get_at(&list, 1) == &three);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(found);
+	assert(item == &one);
+	found = pointer_list_get_at(&list, 1, &item);
+	assert(found);
+	assert(item == &three);
 }
 
 /* Replacing 1 with NULL keeps its slot occupied. */
@@ -240,12 +272,16 @@ static void test_set_at_accepts_null(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
+	void* item = &one;
 	bool replaced;
+	bool found;
 
 	replaced = pointer_list_set_at(&list, 0, NULL);
 
 	assert(replaced);
-	assert(pointer_list_get_at(&list, 0) == &items[0]);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(found);
+	assert(item == NULL);
 	assert(items[0] == NULL);
 }
 
@@ -308,14 +344,18 @@ static void test_swap_remove_at_handles_the_only_entry(void) {
 	void* items[1] = { &one };
 	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	void* removed;
+	void* item = &one;
 	bool success;
+	bool found;
 
 	success = pointer_list_swap_remove_at(&list, 0, &removed);
 
 	assert(success);
 	assert(removed == &one);
 	assert(pointer_list_is_empty(&list));
-	assert(pointer_list_get_at(&list, 0) == NULL);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(!found);
+	assert(item == &one);
 }
 
 /* Neither removal mode may use the free slot after [1]. */
@@ -364,12 +404,16 @@ static void test_clear_preserves_slots_and_capacity(void) {
 	int two = 2;
 	void* items[2] = { &one, &two };
 	pointer_list list = { .items = items, .capacity = 2, .count = 2 };
+	void* item = &one;
+	bool found;
 
 	pointer_list_clear(&list);
 
 	assert(pointer_list_is_empty(&list));
 	assert(pointer_list_get_capacity(&list) == 2);
-	assert(pointer_list_get_at(&list, 0) == NULL);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(!found);
+	assert(item == &one);
 	assert(items[0] == &one && items[1] == &two);
 }
 

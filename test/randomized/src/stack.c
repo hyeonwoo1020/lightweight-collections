@@ -26,6 +26,7 @@ int main(void) {
 	int step;
 	int operation;
 	bool initialized;
+	bool found;
 	bool removed;
 	bool pushed;
 
@@ -58,7 +59,10 @@ int main(void) {
 		}
 
 		assert(int_stack_get_count(&stack) == count);
-		assert(int_stack_get_top(&stack) == (count == 0 ? NULL : &items[count - 1]));
+		item = -1;
+		found = int_stack_get_top(&stack, &item);
+		assert(found == (count > 0));
+		assert(item == (count == 0 ? -1 : expected[count - 1]));
 
 		int_stack_get_iter(&stack, &iter);
 		for(i = 0; i < count; i++) {

@@ -125,14 +125,17 @@ The queue, stack, ring buffer, deque and array list examples each run `examples_
 
 For an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
 
-| Queue template | Storage | Push | Lookup or iteration | Pop |
+| Queue template | Storage | Push | Lookup | Pop |
 |---|---|---|---|---|
-| [`LWC_QUEUE(int_queue, int)`](examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int*` | `int_queue_pop(&queue, &value)` with `int value` |
-| [`LWC_QUEUE(event_queue, struct event*)`](examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `struct event**` | `event_queue_pop(&queue, &item)` with `struct event* item` |
+| [`LWC_QUEUE(int_queue, int)`](examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
+| [`LWC_QUEUE(event_queue, struct event*)`](examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `event_queue_get_first(&queue, &item)` | `event_queue_pop(&queue, &item)` |
 
-- **Lookup and traversal** — Element getters and `LWC_FOREACH` give you a slot address (`T*`). Writing through this address updates the stored value. A missing slot returns `NULL`. A slot containing `0` or a null pointer still has an address. After a change, look up the slot again because entries can move or be overwritten.
-- **Removal** — `pop` and `remove` operations return `true` on success and copy the value into the destination specified by the final `T*` argument. Pass `NULL` to discard it. Failure returns `false` and leaves the collection and output unchanged. Use output storage separate from the array.
-- **Migration** — To keep storing pointers, change the item type from `T` to `T*`, including `void` to `void*`. Change `item = event_queue_pop(&queue)` to `event_queue_pop(&queue, &item)` and check its result. For [ring buffers](#ring-buffer), rename three-argument `push` calls to `push_force` and invert any check for eviction. An overwrite now returns `false`.
+Use a separate output variable of type `T` for lookups and removals. The examples above use `int value` and `struct event* item`.
+
+- **Lookup** — `get_first`, `get_last`, `get_top` and `get_at` copy the stored value to the output and return `true` without removing the entry. A stored `0` or `NULL` is a valid result. If the entry is missing or the output argument is `NULL`, the call returns `false` and leaves any supplied output unchanged.
+- **Removal** — `pop` and `remove` operations return `true` on success and copy the removed value to the output. Pass `NULL` to discard the value. Failure returns `false` and leaves the collection and output unchanged.
+- **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct event**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
+- **Migration** — To keep storing pointers, change the item type from `T` to `T*`, including `void` to `void*`. Pass the output address as the last argument to element getters and check the returned `bool`. Change `item = event_queue_pop(&queue)` to `event_queue_pop(&queue, &item)` and check its result. For [ring buffers](#ring-buffer), rename three-argument `push` calls to `push_force` and invert any check for eviction. An overwrite now returns `false`.
 
 ### Memory requirements
 
@@ -523,7 +526,7 @@ The queue uses a circular array. The stack stores entries in consecutive slots s
 
 - **Initialization** — `event_queue_init(&queue, items, 3)` initializes an empty queue. Both initializers return `false` for a NULL array or zero capacity and leave the collection unchanged.
 - **Ownership** — Keep the array available. For the pointer examples, keep each object alive while referenced. Duplicate and null pointers are allowed.
-- **Boundary cases** — `push` returns `false` when full. On an empty collection, `pop(&collection, &item)` returns `false` and lookups return `NULL`.
+- **Boundary cases** — `push` returns `false` when full. On an empty collection, `pop` and all element getters return `false` and leave the output unchanged.
 - **State** — Both collections provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
 - **Traversal** — Changes invalidate iterators. Traversal takes O(n) time. Each individual operation takes O(1).
 
@@ -558,7 +561,7 @@ Both functions return **whether the buffer had room before insertion**. When the
 | Operation | Behavior |
 |---|---|
 | `pop(&buffer, &item)` | Remove the oldest value and return `true`. If empty, leave `item` unchanged and return `false`. Pass `NULL` to discard the value. |
-| `get_first`, `get_last`, `get_at` | Get the slot address for the oldest, newest or indexed entry. Index zero is the oldest. Missing entries return `NULL`. |
+| `get_first`, `get_last`, `get_at` | Copy the oldest, newest or indexed value to the output and return `true`. Index zero is the oldest. Return `false` for a missing entry or a `NULL` output. |
 | `get_count`, `get_capacity`, `is_empty`, `is_full` | Check the number of entries, capacity or occupancy. |
 | `clear` | Discard all entries without writing to the slots. |
 | `LWC_FOREACH` | Visit entries from oldest to newest. Any change invalidates iterators. |
@@ -587,7 +590,7 @@ The deque stores entries in a circular array. The array list keeps the first `co
 - **Storage** — Supply a separate array for each collection. For example, declare `struct job* items[3]` to store three job pointers. Keep the array at a stable address and each item alive until its last entry is removed. Duplicate pointers are allowed.
 - **Initialization** — `job_deque_init(&jobs, deque_items, 3)` and `job_list_init(&list, list_items, 3)` each start with all three slots available. A NULL array or zero capacity returns `false` and leaves the collection unchanged.
 - **Insertion and replacement** — Return `true` on success. An invalid index or insertion into a full list or deque returns `false` and preserves all entries.
-- **Lookup and removal** — Lookups return a slot address or `NULL`. Removals take a final output argument and return `false` for a missing entry. For example, `job_list_remove_at(&list, 1, &job)` writes the removed pointer to `struct job* job` on success.
+- **Lookup and removal** — With `struct job* job`, both `job_list_get_at(&list, 1, &job)` and `job_list_remove_at(&list, 1, &job)` copy the pointer at index 1 to `job` and return `true`. Only `remove_at` removes the entry. Both return `false` if the index is out of range.
 - **State** — Both provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` empties the collection without writing to the array.
 - **Traversal** — `LWC_FOREACH` visits entries from first to last in O(n) time. Changes invalidate iterators.
 
@@ -842,14 +845,17 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
 
-| 큐 템플릿 | 저장 공간 | 삽입 | 조회 및 순회 | 삭제 |
+| 큐 템플릿 | 저장 공간 | 삽입 | 조회 | 삭제 |
 |---|---|---|---|---|
-| [`LWC_QUEUE(int_queue, int)`](examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int*` | `int_queue_pop(&queue, &value)`로 `int value`에 저장 |
-| [`LWC_QUEUE(event_queue, struct event*)`](examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `struct event**` | `event_queue_pop(&queue, &item)`으로 `struct event* item`에 저장 |
+| [`LWC_QUEUE(int_queue, int)`](examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
+| [`LWC_QUEUE(event_queue, struct event*)`](examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `event_queue_get_first(&queue, &item)` | `event_queue_pop(&queue, &item)` |
 
-- **조회와 순회** — 원소 조회 함수와 `LWC_FOREACH`는 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 원소가 없으면 `NULL`을 반환합니다. 저장된 값이 `0`이나 널 포인터여도 슬롯 주소는 유효합니다. 항목이 이동하거나 덮어써질 수 있으므로 자료구조를 변경한 뒤에는 다시 조회합니다.
-- **삭제** — `pop`과 `remove` 계열 함수는 성공하면 마지막 `T*` 인자가 가리키는 곳에 값을 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 실패하면 자료구조와 출력값을 그대로 두고 `false`를 반환합니다. 출력 변수는 저장 배열과 별도로 준비합니다.
-- **기존 코드 변경** — 포인터를 계속 저장하려면 원소 타입을 `T`에서 `T*`로 바꿉니다. `void`는 `void*`로 바꿉니다. `item = event_queue_pop(&queue)`는 `event_queue_pop(&queue, &item)`으로 바꾸고 반환값으로 성공 여부를 확인합니다. [링 버퍼](#링-버퍼)에서는 인자 세 개를 받던 `push`를 `push_force`로 바꾸고 덮어쓰기 여부를 확인하는 조건을 반대로 바꿉니다. 이제 덮어쓰면 `false`를 반환합니다.
+조회와 삭제에 사용할 출력 변수는 저장 배열과 별도로 `T` 타입으로 선언합니다. 위 예에서는 각각 `int value`와 `struct event* item`을 사용합니다.
+
+- **조회** — `get_first`, `get_last`, `get_top`, `get_at`은 원소를 삭제하지 않고 저장된 값을 출력 변수에 복사한 뒤 `true`를 반환합니다. 저장된 값이 `0`이나 `NULL`이어도 조회는 성공합니다. 원소가 없거나 출력 인자가 `NULL`이면 `false`를 반환하며, 전달한 출력 변수의 값은 바뀌지 않습니다.
+- **삭제** — `pop`과 `remove` 계열 함수는 성공하면 삭제한 값을 출력 변수에 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 실패하면 자료구조와 출력값을 그대로 두고 `false`를 반환합니다.
+- **순회** — `LWC_FOREACH`는 `int*`나 `struct event**`와 같은 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 자료구조를 변경하면 해당 슬롯이 비거나 다른 값이 들어갈 수 있습니다.
+- **기존 코드 변경** — 포인터를 계속 저장하려면 원소 타입을 `T`에서 `T*`로 바꿉니다. `void`는 `void*`로 바꿉니다. 원소 조회 함수에는 출력 변수의 주소를 마지막 인자로 전달하고 반환값으로 성공 여부를 확인합니다. `item = event_queue_pop(&queue)`는 `event_queue_pop(&queue, &item)`으로 바꾸고 반환값으로 성공 여부를 확인합니다. [링 버퍼](#링-버퍼)에서는 인자 세 개를 받던 `push`를 `push_force`로 바꾸고 덮어쓰기 여부를 확인하는 조건을 반대로 바꿉니다. 이제 덮어쓰면 `false`를 반환합니다.
 
 ### 메모리 요구 사항
 
@@ -1240,7 +1246,7 @@ struct event {
 
 - **초기화** — `event_queue_init(&queue, items, 3)`으로 빈 큐를 초기화합니다. 큐와 스택 모두 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 - **소유권** — 사용 중인 배열의 주소를 유지합니다. 포인터를 저장할 때는 해당 항목을 모두 제거할 때까지 객체를 유지합니다. 같은 포인터와 널 포인터도 여러 번 넣을 수 있습니다.
-- **경계 조건** — 가득 차면 `push`가 `false`를 반환합니다. 비어 있으면 `pop(&collection, &item)`은 `false`를, 조회 함수는 `NULL`을 반환합니다.
+- **경계 조건** — 가득 차면 `push`가 `false`를 반환합니다. 비어 있으면 `pop`과 원소 조회 함수는 모두 `false`를 반환하고 출력값을 그대로 둡니다.
 - **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — 자료구조를 변경하면 반복자가 무효화됩니다. 전체 순회는 O(n), 개별 연산은 O(1)입니다.
 
@@ -1275,7 +1281,7 @@ struct event {
 | 연산 | 동작 |
 |---|---|
 | `pop(&buffer, &item)` | 가장 오래된 값을 꺼내 `item`에 저장하고 `true`를 반환합니다. 비어 있으면 `item`을 그대로 두고 `false`를 반환합니다. 값이 필요 없으면 `NULL`을 전달합니다. |
-| `get_first`, `get_last`, `get_at` | 가장 오래된 항목, 최신 항목, 지정한 인덱스의 슬롯 주소를 각각 조회. 가장 오래된 항목의 인덱스는 0이며 해당 항목이 없으면 `NULL` 반환 |
+| `get_first`, `get_last`, `get_at` | 가장 오래된 값, 최신 값, 지정한 인덱스의 값을 각각 출력 변수에 복사하고 `true` 반환. 가장 오래된 항목의 인덱스는 0이며 원소가 없거나 출력 인자가 `NULL`이면 `false` 반환 |
 | `get_count`, `get_capacity`, `is_empty`, `is_full` | 항목 수, 용량, 빈 상태, 가득 찬 상태 확인 |
 | `clear` | 배열 내용을 그대로 두고 버퍼를 비움 |
 | `LWC_FOREACH` | 가장 오래된 항목부터 최신 항목까지 순회. 버퍼를 변경하면 반복자가 무효화됨 |
@@ -1304,7 +1310,7 @@ struct job {
 - **저장 공간** — 자료구조마다 별도의 배열을 준비합니다. 예를 들어 작업 포인터 3개를 저장하려면 `struct job* items[3]`을 사용합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
 - **초기화** — `job_deque_init(&jobs, deque_items, 3)`과 `job_list_init(&list, list_items, 3)`은 각각 세 칸을 모두 사용할 수 있는 빈 자료구조를 만듭니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 - **삽입과 교체** — 성공하면 `true`를 반환합니다. 인덱스가 범위를 벗어나거나 가득 찬 상태에서 삽입하면 기존 상태를 유지하고 `false`를 반환합니다.
-- **조회와 삭제** — 조회는 슬롯 주소 또는 `NULL`을 반환합니다. 삭제는 마지막 인자로 출력 변수를 받고 해당 항목이 없으면 `false`를 반환합니다. 예를 들어 `job_list_remove_at(&list, 1, &job)`은 성공하면 삭제한 포인터를 `struct job* job`에 저장합니다.
+- **조회와 삭제** — `struct job* job`을 선언하고 `job_list_get_at(&list, 1, &job)`이나 `job_list_remove_at(&list, 1, &job)`을 호출하면 인덱스 1의 포인터를 `job`에 복사하고 `true`를 반환합니다. `remove_at`만 해당 원소를 삭제합니다. 인덱스가 범위를 벗어나면 두 함수 모두 `false`를 반환합니다.
 - **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — `LWC_FOREACH`는 첫 항목부터 마지막 항목까지 O(n)에 순회합니다. 자료구조를 변경하면 반복자가 무효화됩니다.
 
