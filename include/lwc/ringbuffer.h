@@ -1,11 +1,13 @@
 /**
  * @file
- * @brief Fixed-capacity ring buffer of pointers.
+ * @brief Fixed-capacity ring buffer.
  *
- * @note A push into a full buffer replaces the oldest entry and returns it.
- * @note The caller owns the circular array and the items. Keep the array
- *       available for the lifetime of the buffer and each item alive until
- *       its last entry is removed. Duplicate pointers are allowed.
+ * @note A push into a full buffer replaces the oldest entry.
+ * @note The caller owns the array. Each slot holds a copy of the supplied value.
+ *       Pointer values may be NULL. The caller manages the pointed-to objects.
+ * @note Lookups and iteration return slot addresses. After a change, a slot
+ *       may be unused or hold a different value.
+ * @pre Removal and eviction outputs, if supplied, must be separate from the array.
  * @note Each operation takes O(1) time. Traversing the buffer takes O(n).
  */
 #ifndef LWC_RINGBUFFER_H
@@ -25,7 +27,7 @@
 /**
  * @brief Configures a typed ring buffer for lwc/template.h.
  * @param buffer_type Name of the buffer type and prefix for its functions.
- * @param item_type Type of the items in the buffer. Use @c void for generic object pointers.
+ * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per buffer type.
  * @code{.c}
  * #include <lwc/ringbuffer.h>
@@ -35,8 +37,8 @@
  * #define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event pointers to event_buffer_init.
- *       Items need no embedded node. LWC_FOREACH visits entries in pop order.
+ * @note Pass an array of struct event values to event_buffer_init.
+ *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_RINGBUFFER(buffer_type, item_type) \
 	("lwc/tmpl/ringbuffer.h", buffer_type, item_type, (), ())

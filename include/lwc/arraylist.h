@@ -1,12 +1,14 @@
 /**
  * @file
- * @brief Fixed-capacity array list of pointers.
+ * @brief Fixed-capacity array list.
  *
- * @note The caller owns the array and the items. Keep the array
- *       available for the lifetime of the list and each item alive until
- *       its last entry is removed. Duplicate pointers are allowed.
+ * @note The caller owns the array. Each slot holds a copy of the supplied value.
+ *       Pointer values may be NULL. The caller manages the pointed-to objects.
+ * @note Lookups and iteration return slot addresses. After a change, a slot
+ *       may be unused or hold a different value.
+ * @pre Removal outputs, if supplied, must be separate from the array.
  * @note Entries occupy slots 0 through count - 1. Inserting or removing
- *       an entry in order shifts the following pointers in O(n) time.
+ *       an entry in order shifts the following entries in O(n) time.
  *       Traversal takes O(n). All other operations take O(1).
  */
 #ifndef LWC_ARRAYLIST_H
@@ -26,7 +28,7 @@
 /**
  * @brief Configures a typed array list for lwc/template.h.
  * @param list_type Name of the list type and prefix for its functions.
- * @param item_type Type of the items in the list. Use @c void for generic object pointers.
+ * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per list type.
  * @code{.c}
  * #include <lwc/arraylist.h>
@@ -36,8 +38,8 @@
  * #define LWC_TEMPLATE LWC_ARRAYLIST(event_list, struct event)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event pointers to event_list_init.
- *       Items need no embedded node. LWC_FOREACH visits entries in index order.
+ * @note Pass an array of struct event values to event_list_init.
+ *       LWC_FOREACH visits entries in index order.
  */
 #define LWC_ARRAYLIST(list_type, item_type) \
 	("lwc/tmpl/arraylist.h", list_type, item_type, (), ())

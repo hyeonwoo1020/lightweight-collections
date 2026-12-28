@@ -8,7 +8,7 @@
 #include <assert.h>
 #include <stddef.h>
 
-#define LWC_TEMPLATE LWC_DEQUE(pointer_deque, void)
+#define LWC_TEMPLATE LWC_DEQUE(pointer_deque, void*)
 #include <lwc/template.h>
 
 /* Initializing [] preserves the supplied slots and makes all three available. */
@@ -41,7 +41,7 @@ static void test_init_rejects_null_array(void) {
 
 	assert(!initialized);
 	assert(pointer_deque_get_capacity(&deque) == 1);
-	assert(pointer_deque_get_first(&deque) == &one);
+	assert(*pointer_deque_get_first(&deque) == &one);
 }
 
 /* Zero capacity must preserve the current head in the second slot. */
@@ -55,7 +55,7 @@ static void test_init_rejects_zero_capacity(void) {
 
 	assert(!initialized);
 	assert(pointer_deque_get_capacity(&deque) == 2);
-	assert(pointer_deque_get_first(&deque) == &two);
+	assert(*pointer_deque_get_first(&deque) == &two);
 }
 
 /* Neither end of an empty deque can return an item, even with stale slots. */
@@ -63,34 +63,38 @@ static void test_empty_pops_ignore_unused_slots(void) {
 	int old = 7;
 	void* items[1] = { &old };
 	pointer_deque deque = { .items = items, .capacity = 1 };
-	void* first;
-	void* last;
+	void* first = &old;
+	void* last = &old;
+	bool success;
 
-	first = pointer_deque_pop_first(&deque);
-	last = pointer_deque_pop_last(&deque);
+	success = pointer_deque_pop_first(&deque, &first);
+	assert(!success);
+	success = pointer_deque_pop_last(&deque, &last);
 
-	assert(first == NULL);
-	assert(last == NULL);
+	assert(!success);
+	assert(first == &old);
+	assert(last == &old);
 	assert(pointer_deque_get_at(&deque, 0) == NULL);
 	assert(pointer_deque_is_empty(&deque));
 	assert(items[0] == &old);
 }
 
-/* Reject NULL at either end without changing [1] or using the free slot. */
-static void test_push_rejects_null_at_both_ends(void) {
+/* Prepend and append NULL to [1] to obtain [NULL, 1, NULL]. */
+static void test_push_accepts_null_at_both_ends(void) {
 	int one = 1;
-	void* items[2] = { &one, NULL };
-	pointer_deque deque = { .items = items, .capacity = 2, .count = 1 };
+	void* items[3] = { &one, &one, &one };
+	pointer_deque deque = { .items = items, .capacity = 3, .count = 1 };
 	bool first;
 	bool last;
 
 	first = pointer_deque_push_first(&deque, NULL);
 	last = pointer_deque_push_last(&deque, NULL);
 
-	assert(!first && !last);
-	assert(pointer_deque_get_count(&deque) == 1);
-	assert(pointer_deque_get_first(&deque) == &one);
-	assert(items[1] == NULL);
+	assert(first && last);
+	assert(pointer_deque_get_count(&deque) == 3);
+	assert(pointer_deque_get_first(&deque) == &items[2]);
+	assert(pointer_deque_get_last(&deque) == &items[1]);
+	assert(items[2] == NULL && items[1] == NULL);
 }
 
 /* A one-slot deque rejects both pushes while full and can reuse the slot. */
@@ -102,6 +106,7 @@ static void test_single_slot_rejects_overflow_and_allows_reuse(void) {
 	bool initialized;
 	bool pushed;
 	void* popped;
+	bool success;
 
 	initialized = pointer_deque_init(&deque, items, 1);
 	assert(initialized);
@@ -114,15 +119,16 @@ static void test_single_slot_rejects_overflow_and_allows_reuse(void) {
 	pushed = pointer_deque_push_last(&deque, &two);
 	assert(!pushed);
 	assert(pointer_deque_get_count(&deque) == 1);
-	assert(pointer_deque_get_first(&deque) == &one);
-	assert(pointer_deque_get_last(&deque) == &one);
+	assert(*pointer_deque_get_first(&deque) == &one);
+	assert(*pointer_deque_get_last(&deque) == &one);
 
-	popped = pointer_deque_pop_last(&deque);
+	success = pointer_deque_pop_last(&deque, &popped);
+	assert(success);
 	assert(popped == &one);
 	assert(pointer_deque_is_empty(&deque));
 	pushed = pointer_deque_push_last(&deque, &two);
 	assert(pushed);
-	assert(pointer_deque_get_at(&deque, 0) == &two);
+	assert(*pointer_deque_get_at(&deque, 0) == &two);
 }
 
 /* Prepend 2 and 1 to [3]. Slots [3, 1, 2] must read as [1, 2, 3]. */
@@ -140,11 +146,11 @@ static void test_push_first_wraps_and_indexes_from_the_front(void) {
 
 	assert(pushed);
 	assert(items[0] == &three && items[1] == &one && items[2] == &two);
-	assert(pointer_deque_get_first(&deque) == &one);
-	assert(pointer_deque_get_last(&deque) == &three);
-	assert(pointer_deque_get_at(&deque, 0) == &one);
-	assert(pointer_deque_get_at(&deque, 1) == &two);
-	assert(pointer_deque_get_at(&deque, 2) == &three);
+	assert(*pointer_deque_get_first(&deque) == &one);
+	assert(*pointer_deque_get_last(&deque) == &three);
+	assert(*pointer_deque_get_at(&deque, 0) == &one);
+	assert(*pointer_deque_get_at(&deque, 1) == &two);
+	assert(*pointer_deque_get_at(&deque, 2) == &three);
 	assert(pointer_deque_get_at(&deque, 3) == NULL);
 }
 
@@ -158,20 +164,22 @@ static void test_push_last_and_pop_last_use_the_wrapped_slot(void) {
 	bool pushed;
 	void* last;
 	void* first;
+	bool success;
 
 	pushed = pointer_deque_push_last(&deque, &three);
 	assert(pushed);
 	assert(items[0] == &three);
-	assert(pointer_deque_get_last(&deque) == &three);
+	assert(*pointer_deque_get_last(&deque) == &three);
 
-	last = pointer_deque_pop_last(&deque);
-	first = pointer_deque_pop_first(&deque);
+	success = pointer_deque_pop_last(&deque, &last);
+	assert(success);
+	success = pointer_deque_pop_first(&deque, &first);
 
+	assert(success);
 	assert(last == &three && first == &one);
-	assert(items[0] == NULL && items[1] == NULL);
 	assert(pointer_deque_get_count(&deque) == 1);
-	assert(pointer_deque_get_first(&deque) == &two);
-	assert(pointer_deque_get_last(&deque) == &two);
+	assert(*pointer_deque_get_first(&deque) == &two);
+	assert(*pointer_deque_get_last(&deque) == &two);
 }
 
 /* Alternate ends to build [3] -> [2, 3] -> [2, 3, 4] -> [1, 2, 3, 4] in slots [3, 4, 1, 2]. */
@@ -212,8 +220,8 @@ static void test_alternating_pushes_preserve_wrapped_slots(void) {
 	assert(deque.count == 4 && deque.head == 2);
 	assert(items[2] == &one && items[3] == &two);
 	assert(items[0] == &three && items[1] == &four);
-	assert(pointer_deque_get_first(&deque) == &one);
-	assert(pointer_deque_get_last(&deque) == &four);
+	assert(*pointer_deque_get_first(&deque) == &one);
+	assert(*pointer_deque_get_last(&deque) == &four);
 }
 
 /* Pop 1 from [1, 2] at the final physical slot. The new front is 2 at slot zero. */
@@ -223,12 +231,14 @@ static void test_pop_first_wraps_the_head_to_zero(void) {
 	void* items[2] = { &two, &one };
 	pointer_deque deque = { .items = items, .capacity = 2, .count = 2, .head = 1 };
 	void* popped;
+	bool success;
 
-	popped = pointer_deque_pop_first(&deque);
+	success = pointer_deque_pop_first(&deque, &popped);
 
+	assert(success);
 	assert(popped == &one);
 	assert(deque.head == 0);
-	assert(pointer_deque_get_first(&deque) == &two);
+	assert(*pointer_deque_get_first(&deque) == &two);
 	assert(pointer_deque_get_at(&deque, 1) == NULL);
 }
 
@@ -254,22 +264,22 @@ static void test_iterator_visits_wrapped_duplicates_from_front_to_back(void) {
 	void* items[3] = { &one, &one, &two };
 	pointer_deque deque = { .items = items, .capacity = 3, .count = 3, .head = 2 };
 	pointer_deque_iter iter;
-	void* entry;
+	void** entry;
 
 	pointer_deque_get_iter(&deque, &iter);
 
 	entry = pointer_deque_iter_next(&iter);
-	assert(entry == &two);
+	assert(entry == &items[2]);
 	entry = pointer_deque_iter_next(&iter);
-	assert(entry == &one);
+	assert(entry == &items[0]);
 	entry = pointer_deque_iter_next(&iter);
-	assert(entry == &one);
+	assert(entry == &items[1]);
 	entry = pointer_deque_iter_next(&iter);
 	assert(entry == NULL);
 	entry = pointer_deque_iter_next(&iter);
 	assert(entry == NULL);
 	assert(pointer_deque_get_count(&deque) == 3);
-	assert(pointer_deque_get_first(&deque) == &two);
+	assert(*pointer_deque_get_first(&deque) == &two);
 }
 
 int main(void) {
@@ -277,7 +287,7 @@ int main(void) {
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
 	test_empty_pops_ignore_unused_slots();
-	test_push_rejects_null_at_both_ends();
+	test_push_accepts_null_at_both_ends();
 	test_single_slot_rejects_overflow_and_allows_reuse();
 	test_push_first_wraps_and_indexes_from_the_front();
 	test_push_last_and_pop_last_use_the_wrapped_slot();

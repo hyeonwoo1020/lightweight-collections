@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Compares indexed list operations with an array of expected pointers.
+ * @brief Compares indexed list operations with an array of expected values.
  */
 #include <lwc/arraylist.h>
 
@@ -17,16 +17,17 @@ int main(void) {
 	enum { CAPACITY = 5 };
 	int_list list;
 	int_list_iter iter;
-	int* items[CAPACITY];
-	int* expected[CAPACITY];
-	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
-	int* item;
+	int items[CAPACITY];
+	int expected[CAPACITY];
+	int item;
+	int* slot;
 	size_t count = 0;
 	size_t index;
 	size_t i;
 	int step;
 	int operation;
 	bool initialized;
+	bool removed;
 	bool inserted;
 	bool replaced;
 
@@ -41,7 +42,7 @@ int main(void) {
 			int_list_clear(&list);
 			count = 0;
 		} else if(operation <= 16) {
-			item = &values[rand() % CAPACITY];
+			item = rand() % CAPACITY;
 			inserted = int_list_insert_at(&list, index, item);
 			assert(inserted == (index <= count && count < CAPACITY));
 
@@ -54,27 +55,29 @@ int main(void) {
 				count++;
 			}
 		} else if(operation <= 24) {
-			item = &values[rand() % CAPACITY];
+			item = rand() % CAPACITY;
 			replaced = int_list_set_at(&list, index, item);
 			assert(replaced == (index < count));
 
 			if(index < count)
 				expected[index] = item;
 		} else if(operation <= 32) {
-			item = int_list_remove_at(&list, index);
-			assert(item == (index < count ? expected[index] : NULL));
+			removed = int_list_remove_at(&list, index, &item);
+			assert(removed == (index < count));
 
 			if(index < count) {
+				assert(item == expected[index]);
 				count--;
 				for(i = index; i < count; i++) {
 					expected[i] = expected[i + 1];
 				}
 			}
 		} else {
-			item = int_list_swap_remove_at(&list, index);
-			assert(item == (index < count ? expected[index] : NULL));
+			removed = int_list_swap_remove_at(&list, index, &item);
+			assert(removed == (index < count));
 
 			if(index < count) {
+				assert(item == expected[index]);
 				expected[index] = expected[count - 1];
 				count--;
 			}
@@ -83,20 +86,20 @@ int main(void) {
 		assert(int_list_get_count(&list) == count);
 		assert(int_list_is_empty(&list) == (count == 0));
 		assert(int_list_is_full(&list) == (count == CAPACITY));
-		assert(int_list_get_first(&list) == (count == 0 ? NULL : expected[0]));
-		assert(int_list_get_last(&list) == (count == 0 ? NULL : expected[count - 1]));
+		assert(int_list_get_first(&list) == (count == 0 ? NULL : &items[0]));
+		assert(int_list_get_last(&list) == (count == 0 ? NULL : &items[count - 1]));
 		assert(int_list_get_at(&list, count) == NULL);
 
 		int_list_get_iter(&list, &iter);
 		for(i = 0; i < count; i++) {
 			assert(items[i] == expected[i]);
-			assert(int_list_get_at(&list, i) == expected[i]);
-			item = int_list_iter_next(&iter);
-			assert(item == expected[i]);
+			assert(int_list_get_at(&list, i) == &items[i]);
+			slot = int_list_iter_next(&iter);
+			assert(slot == &items[i]);
 		}
 
-		item = int_list_iter_next(&iter);
-		assert(item == NULL);
+		slot = int_list_iter_next(&iter);
+		assert(slot == NULL);
 	}
 
 	return 0;

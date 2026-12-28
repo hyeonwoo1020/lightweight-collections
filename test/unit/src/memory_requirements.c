@@ -73,6 +73,9 @@ struct record {
 #define LWC_TEMPLATE LWC_QUEUE(int_queue, int)
 #include <lwc/template.h>
 
+#define LWC_TEMPLATE LWC_QUEUE(int_ptr_queue, int*)
+#include <lwc/template.h>
+
 #define LWC_TEMPLATE LWC_STACK(int_stack, int)
 #include <lwc/template.h>
 
@@ -159,45 +162,54 @@ static void test_heap_object_node_and_slot_sizes(void) {
 	assert(sizeof(heap.nodes[0]) == (is_32_bit ? 4u : 8u));
 }
 
-/* Count all 100 slots in the README queue example, even when the queue is empty. */
+/* Count all 100 integer slots in the README queue example, even when empty. */
 static void test_queue_with_one_hundred_slots(void) {
 	int_queue queue;
 
 	assert(sizeof(int_queue) == (is_32_bit ? 16u : 32u));
+	assert(sizeof(queue.items[0]) == 4);
+	assert(sizeof(queue) + 100 * sizeof(queue.items[0]) == (is_32_bit ? 416u : 432u));
+}
+
+/* A queue of pointers needs one address per slot, excluding the integers themselves. */
+static void test_pointer_queue_with_one_hundred_slots(void) {
+	int_ptr_queue queue;
+
+	assert(sizeof(queue) == sizeof(int_queue));
 	assert(sizeof(queue.items[0]) == (is_32_bit ? 4u : 8u));
 	assert(sizeof(queue) + 100 * sizeof(queue.items[0]) == (is_32_bit ? 416u : 832u));
 }
 
-/* Check the stack object and its caller-provided pointer slots. */
+/* Check the stack object and its caller-provided integer slots. */
 static void test_stack_object_and_slot_sizes(void) {
 	int_stack stack;
 
 	assert(sizeof(stack) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(stack.items[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(stack.items[0]) == 4);
 }
 
-/* Check the circular buffer object and the pointer stored in each slot. */
+/* Check the circular buffer object and the integer stored in each slot. */
 static void test_ringbuffer_object_and_slot_sizes(void) {
 	int_buffer buffer;
 
 	assert(sizeof(buffer) == (is_32_bit ? 16u : 32u));
-	assert(sizeof(buffer.items[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(buffer.items[0]) == 4);
 }
 
-/* Check the deque object and the pointer stored in each slot. */
+/* Check the deque object and the integer stored in each slot. */
 static void test_deque_object_and_slot_sizes(void) {
 	int_deque deque;
 
 	assert(sizeof(deque) == (is_32_bit ? 16u : 32u));
-	assert(sizeof(deque.items[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(deque.items[0]) == 4);
 }
 
-/* Check the array list object and the pointer stored in each slot. */
+/* Check the array list object and the integer stored in each slot. */
 static void test_arraylist_object_and_slot_sizes(void) {
 	int_array list;
 
 	assert(sizeof(list) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(list.items[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(list.items[0]) == 4);
 }
 
 /* A block shares storage between its item and the free link. */
@@ -261,6 +273,7 @@ int main(void) {
 	test_avltree_object_and_node_sizes();
 	test_heap_object_node_and_slot_sizes();
 	test_queue_with_one_hundred_slots();
+	test_pointer_queue_with_one_hundred_slots();
 	test_stack_object_and_slot_sizes();
 	test_ringbuffer_object_and_slot_sizes();
 	test_deque_object_and_slot_sizes();

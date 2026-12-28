@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define LWC_TEMPLATE LWC_ARRAYLIST(int_list, int)
+#define LWC_TEMPLATE LWC_ARRAYLIST(int_list, int*)
 #include <lwc/template.h>
 
 static int_list list;
@@ -31,7 +31,7 @@ static void get_at(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		found[i] = int_list_get_at(&list, indices[i]);
+		found[i] = *int_list_get_at(&list, indices[i]);
 	}
 }
 
@@ -40,7 +40,7 @@ static void swap_remove_first(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		removed[i] = int_list_swap_remove_at(&list, 0);
+		int_list_swap_remove_at(&list, 0, &removed[i]);
 	}
 }
 

@@ -17,16 +17,17 @@ int main(void) {
 	enum { CAPACITY = 5 };
 	int_deque deque;
 	int_deque_iter iter;
-	int* items[CAPACITY];
-	int* expected[CAPACITY];
-	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
-	int* item;
+	int items[CAPACITY];
+	int expected[CAPACITY];
+	int item;
+	int* slot;
 	size_t head = 0;
 	size_t count = 0;
 	size_t i;
 	int step;
 	int operation;
 	bool initialized;
+	bool removed;
 	bool pushed;
 
 	initialized = int_deque_init(&deque, items, CAPACITY);
@@ -40,7 +41,7 @@ int main(void) {
 			head = 0;
 			count = 0;
 		} else if(operation <= 8) {
-			item = &values[rand() % CAPACITY];
+			item = rand() % CAPACITY;
 			pushed = int_deque_push_first(&deque, item);
 			assert(pushed == (count < CAPACITY));
 
@@ -54,17 +55,18 @@ int main(void) {
 				count++;
 			}
 		} else if(operation <= 16) {
-			item = &values[rand() % CAPACITY];
+			item = rand() % CAPACITY;
 			pushed = int_deque_push_last(&deque, item);
 			assert(pushed == (count < CAPACITY));
 
 			if(count < CAPACITY)
 				expected[count++] = item;
 		} else if(operation <= 24) {
-			item = int_deque_pop_first(&deque);
-			assert(item == (count == 0 ? NULL : expected[0]));
+			removed = int_deque_pop_first(&deque, &item);
+			assert(removed == (count > 0));
 
 			if(count > 0) {
+				assert(item == expected[0]);
 				head = (head + 1) % CAPACITY;
 				count--;
 				for(i = 0; i < count; i++) {
@@ -72,31 +74,33 @@ int main(void) {
 				}
 			}
 		} else {
-			item = int_deque_pop_last(&deque);
-			assert(item == (count == 0 ? NULL : expected[count - 1]));
+			removed = int_deque_pop_last(&deque, &item);
+			assert(removed == (count > 0));
 
-			if(count > 0)
+			if(count > 0) {
+				assert(item == expected[count - 1]);
 				count--;
+			}
 		}
 
 		assert(deque.head == head);
 		assert(int_deque_get_count(&deque) == count);
 		assert(int_deque_is_empty(&deque) == (count == 0));
 		assert(int_deque_is_full(&deque) == (count == CAPACITY));
-		assert(int_deque_get_first(&deque) == (count == 0 ? NULL : expected[0]));
-		assert(int_deque_get_last(&deque) == (count == 0 ? NULL : expected[count - 1]));
+		assert(int_deque_get_first(&deque) == (count == 0 ? NULL : &items[head]));
+		assert(int_deque_get_last(&deque) == (count == 0 ? NULL : &items[(head + count - 1) % CAPACITY]));
 		assert(int_deque_get_at(&deque, count) == NULL);
 
 		int_deque_get_iter(&deque, &iter);
 		for(i = 0; i < count; i++) {
 			assert(items[(head + i) % CAPACITY] == expected[i]);
-			assert(int_deque_get_at(&deque, i) == expected[i]);
-			item = int_deque_iter_next(&iter);
-			assert(item == expected[i]);
+			assert(int_deque_get_at(&deque, i) == &items[(head + i) % CAPACITY]);
+			slot = int_deque_iter_next(&iter);
+			assert(slot == &items[(head + i) % CAPACITY]);
 		}
 
-		item = int_deque_iter_next(&iter);
-		assert(item == NULL);
+		slot = int_deque_iter_next(&iter);
+		assert(slot == NULL);
 	}
 
 	return 0;

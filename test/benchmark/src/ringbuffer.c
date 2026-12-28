@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int)
+#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int*)
 #include <lwc/template.h>
 
 static int_buffer buffer;
@@ -22,7 +22,7 @@ static void push(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		int_buffer_push(&buffer, &values[i]);
+		int_buffer_push(&buffer, &values[i], NULL);
 	}
 }
 
@@ -31,7 +31,7 @@ static void overwrite(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		evicted[i] = int_buffer_push(&buffer, &replacements[i]);
+		int_buffer_push(&buffer, &replacements[i], &evicted[i]);
 	}
 }
 
@@ -40,7 +40,7 @@ static void pop(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		popped[i] = int_buffer_pop(&buffer);
+		int_buffer_pop(&buffer, &popped[i]);
 	}
 }
 

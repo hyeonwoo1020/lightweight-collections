@@ -11,7 +11,7 @@
 
 /** @brief A FIFO queue backed by a caller-owned circular array. */
 typedef struct LWC_TYPE {
-	LWC_ITEM_TYPE** items; /**< Array of item pointers. */
+	LWC_ITEM_TYPE* items; /**< Array of entries. */
 	size_t capacity; /**< Number of slots in the array. */
 	size_t count; /**< Number of occupied slots. */
 	size_t head; /**< Index of the oldest entry when nonempty. */
@@ -30,12 +30,12 @@ static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset
 /**
  * @brief Initializes an empty queue.
  * @param[out] lwc_self Queue to initialize.
- * @param[in] lwc_items Storage for capacity item pointers.
+ * @param[in] lwc_items Storage for capacity entries.
  * @param[in] lwc_capacity Number of usable slots.
  * @return true on success, false if items is NULL or capacity is zero.
  * @note Initialization leaves the array untouched. Failure preserves the queue.
  */
-static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
+static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_items, size_t lwc_capacity) {
 	if(lwc_items == NULL)
 		return false;
 
@@ -52,7 +52,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items
 /**
  * @brief Empties the queue.
  * @param[in,out] lwc_self Queue to clear.
- * @note Leaves the array untouched. Unused slots may contain stale pointers.
+ * @note Leaves the array untouched. Unused slots may contain stale values.
  */
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 	lwc_self->count = 0;
@@ -62,14 +62,11 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 /**
  * @brief Appends an item to the queue.
  * @param[in,out] lwc_self Queue to update.
- * @param[in] lwc_item Pointer to store.
- * @return true on success, false if item is NULL or the queue is full.
+ * @param[in] lwc_item Value to store.
+ * @return true on success, false if the queue is full.
  * @note Failure leaves the queue and its entries unchanged.
  */
-static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	if(lwc_item == NULL)
-		return false;
-
+static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
 	if(lwc_self->count == lwc_self->capacity)
 		return false;
 
@@ -79,42 +76,43 @@ static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) 
 }
 
 /**
- * @brief Removes and returns the oldest entry.
+ * @brief Removes the oldest entry.
  * @param[in,out] lwc_self Queue to update.
- * @return The removed pointer or NULL if the queue is empty.
+ * @param[out] lwc_out Destination for the removed value, or NULL to discard it.
+ * @return true on success, false if the queue is empty.
+ * @note Failure leaves the queue and output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_pop)(LWC_TYPE* lwc_self) {
-	LWC_ITEM_TYPE* lwc_item;
-
+static inline bool LWC_NAME(_pop)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
 	if(lwc_self->count == 0)
-		return NULL;
+		return false;
 
-	lwc_item = lwc_self->items[lwc_self->head];
-	lwc_self->items[lwc_self->head] = NULL;
+	if(lwc_out != NULL)
+		*lwc_out = lwc_self->items[lwc_self->head];
+
 	lwc_self->head = LWC_NAME(_slot)(lwc_self, 1);
 	lwc_self->count--;
-	return lwc_item;
+	return true;
 }
 
 /**
  * @brief Gets the oldest entry without removing it.
  * @param[in] lwc_self Queue to inspect.
- * @return The first pointer or NULL if the queue is empty.
+ * @return The first slot address or NULL if the queue is empty.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
-	return lwc_self->count == 0 ? NULL : lwc_self->items[lwc_self->head];
+	return lwc_self->count == 0 ? NULL : &lwc_self->items[lwc_self->head];
 }
 
 /**
  * @brief Gets the newest entry without removing it.
  * @param[in] lwc_self Queue to inspect.
- * @return The last pointer or NULL if the queue is empty.
+ * @return The last slot address or NULL if the queue is empty.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
 	if(lwc_self->count == 0)
 		return NULL;
 
-	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
+	return &lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
 }
 
 /**
@@ -166,7 +164,7 @@ static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)
 /**
  * @brief Returns the next entry and advances the iterator.
  * @param[in,out] lwc_iter Iterator initialized by the generated get_iter function.
- * @return The next pointer or NULL when exhausted.
+ * @return The next slot address or NULL when exhausted.
  * @note Any change to the queue invalidates its iterators.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
@@ -175,7 +173,7 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	if(lwc_iter->next == lwc_self->count)
 		return NULL;
 
-	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_iter->next++)];
+	return &lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_iter->next++)];
 }
 
 #endif

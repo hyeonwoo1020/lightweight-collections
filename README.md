@@ -14,8 +14,8 @@
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — Caller-owned items with embedded nodes, arrays of item pointers, map entries or blocks for memory pools
-- **Insertion and removal** — The default build needs no dynamic allocation or item copies. The optional string pool allocates one copy per distinct string.
+- **Storage** — Caller-owned items with embedded nodes, arrays of values or pointers, map entries or blocks for memory pools
+- **Insertion and removal** — The default build needs no dynamic allocation. Array-backed collections copy each supplied value into a slot. The optional string pool allocates one copy per distinct string.
 - **License** — [MIT](LICENSE)
 
 | Collection | Public header | Examples |
@@ -114,10 +114,25 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists use only the generated API. They require no link to `lwc`. For an item type `T`, supply a `T* items[N]` array. To store pointers to different object types, use `LWC_QUEUE(pointer_queue, void)` with `void* items[N]`.
+- **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
 - **Before use** — `*_init` prepares the collection for use. Linked lists and trees already represent valid empty collections after zero initialization. Collections that require storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
+
+#### Array element types
+
+The queue, stack, ring buffer, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`.
+
+For an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
+
+| Queue template | Storage | Push | Lookup or iteration | Pop |
+|---|---|---|---|---|
+| [`LWC_QUEUE(int_queue, int)`](examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int*` | `int_queue_pop(&queue, &value)` with `int value` |
+| [`LWC_QUEUE(event_queue, struct event*)`](examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `struct event**` | `event_queue_pop(&queue, &item)` with `struct event* item` |
+
+- **Lookup and traversal** — Element getters and `LWC_FOREACH` give you a slot address (`T*`). Writing through this address updates the stored value. A missing slot returns `NULL`. A slot containing `0` or a null pointer still has an address. After a change, look up the slot again because entries can move or be overwritten.
+- **Removal** — `pop` and `remove` operations return `true` on success and copy the value into the destination specified by the final `T*` argument. Pass `NULL` to discard it. Failure returns `false` and leaves the collection and output unchanged. Use output storage separate from the array.
+- **Migration** — To keep storing pointers, change the item type from `T` to `T*`, including `void` to `void*`. Change `item = event_queue_pop(&queue)` to `event_queue_pop(&queue, &item)` and check its result. Ring buffer [push](#ring-buffer) also takes a third argument for the overwritten value. Pass `NULL` to discard it.
 
 ### Memory requirements
 
@@ -125,6 +140,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 
 - **N** — Number of items with an embedded node, including the root of a tree.
 - **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
+- **E** — Bytes per array element, `sizeof(items[0])`.
 - **B** — Number of buckets in the hash set, hash map or string pool.
 - **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
 - **T** — Total bytes in the `N` distinct interned strings, including one terminator per string. Allocator overhead is excluded.
@@ -139,11 +155,11 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Red-black tree | `8 + 16 × N` | `16 + 32 × N` |
 | AVL tree | `8 + 16 × N` | `16 + 32 × N` |
 | Binary heap | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
-| Queue | `16 + 4 × C` | `32 + 8 × C` |
-| Stack | `12 + 4 × C` | `24 + 8 × C` |
-| Ring buffer | `16 + 4 × C` | `32 + 8 × C` |
-| Deque | `16 + 4 × C` | `32 + 8 × C` |
-| Array list | `12 + 4 × C` | `24 + 8 × C` |
+| Queue | `16 + E × C` | `32 + E × C` |
+| Stack | `12 + E × C` | `24 + E × C` |
+| Ring buffer | `16 + E × C` | `32 + E × C` |
+| Deque | `16 + E × C` | `32 + E × C` |
+| Array list | `12 + E × C` | `24 + E × C` |
 | Memory pool | `4 + C × S` | `8 + C × S` |
 | String pool | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
@@ -151,13 +167,13 @@ To include the items themselves, count each object once. Allow extra space for a
 
 - **Intrusive collections** — Replace the term containing `N` with `N × sizeof(your_item_type)` to include the node, payload and padding. Keep the bucket array term for hash sets and the node pointer array term for heaps.
 - **Hash maps** — For other key types, use `C × sizeof(item_map_entry)` for the entry array. Add each distinct value object and any storage referenced by pointer keys.
-- **Queues, stacks, ring buffers, deques and array lists** — Add the sizes of the distinct objects referenced by the pointer array.
+- **Queues, stacks, ring buffers, deques and array lists** — The array already includes the values. For pointers, add the size of each distinct object they reference.
 - **Memory pools** — The blocks already include space for the items.
 
 **Examples on x86-64**
 
 - The [quick start](#quick-start) uses 24 bytes for `item_list` and 24 bytes for each `struct item`. The list and its two items total 72 bytes. Each item already includes its 16-byte node.
-- A queue with 100 slots needs `32 + 8 × 100 = 832` bytes for the queue and its pointer array, plus the items it references.
+- A 100-slot queue of `int` values needs `32 + 4 × 100 = 432` bytes. For `int*`, the queue and array need `32 + 8 × 100 = 832` bytes, plus the referenced integers.
 
 ### Node lifetime
 
@@ -489,14 +505,14 @@ struct event {
     int id;
 };
 
-#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
+#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event*)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_STACK(event_stack, struct event)
+#define LWC_TEMPLATE LWC_STACK(event_stack, struct event*)
 #include <lwc/template.h>
 ```
 
-The queue uses a circular array. The stack stores pointers in consecutive slots starting at index zero, with the top at `items[count - 1]` when nonempty. The caller supplies a separate fixed-capacity array for each collection, such as `struct event* items[3]`. All three slots are usable. Any positive capacity works.
+The queue uses a circular array. The stack stores entries in consecutive slots starting at index zero, with the top at `items[count - 1]` when nonempty. For the pointer types shown here, supply a separate array such as `struct event* items[3]` for each collection. All three slots are usable. Any positive capacity works.
 
 | Operation | FIFO queue | LIFO stack |
 |---|---|---|
@@ -506,8 +522,8 @@ The queue uses a circular array. The stack stores pointers in consecutive slots 
 | `LWC_FOREACH` | Oldest to newest | Top to bottom |
 
 - **Initialization** — `event_queue_init(&queue, items, 3)` initializes an empty queue. Both initializers return `false` for a NULL array or zero capacity and leave the collection unchanged.
-- **Ownership** — Keep the array available and each item alive until you remove its last entry. You can push the same pointer more than once.
-- **Boundary cases** — `push` returns `false` for a NULL item or a full collection and preserves all entries. Popping or inspecting an empty collection returns `NULL`.
+- **Ownership** — Keep the array available. For the pointer examples, keep each object alive while referenced. Duplicate and null pointers are allowed.
+- **Boundary cases** — `push` returns `false` when full. On an empty collection, `pop(&collection, &item)` returns `false` and lookups return `NULL`.
 - **State** — Both collections provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
 - **Traversal** — Changes invalidate iterators. Traversal takes O(n) time. Each individual operation takes O(1).
 
@@ -517,7 +533,7 @@ The queue uses a circular array. The stack stores pointers in consecutive slots 
 
 ### Ring buffer
 
-A ring buffer keeps the most recent entries in a fixed-capacity pointer array. When the buffer is full, `push` replaces the oldest entry and returns its pointer. In the [two-slot example](examples/src/ringbuffer.c), pushing `close` into `[connect, send]` returns `connect` and leaves `[send, close]`.
+A ring buffer keeps the most recent entries in a fixed-capacity circular array. In the [two-slot example](examples/src/ringbuffer.c), pushing `close` into `[connect, send]` overwrites `connect` and leaves `[send, close]`.
 
 ```c
 #include <lwc/ringbuffer.h>
@@ -526,7 +542,7 @@ struct event {
     const char* name;
 };
 
-#define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event)
+#define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event*)
 #include <lwc/template.h>
 ```
 
@@ -534,9 +550,9 @@ Use `struct event* items[2]` with `event_buffer_init(&buffer, items, 2)`. Any po
 
 | Operation | Behavior |
 |---|---|
-| `push` | Append the pointer and return the overwritten pointer, or `NULL` if there was room. A `NULL` input leaves the buffer unchanged and returns `NULL`. |
-| `pop` | Remove and return the oldest entry, or return `NULL` if empty. |
-| `get_first`, `get_last`, `get_at` | Inspect the oldest, newest or indexed entry. Index zero is the oldest. Missing entries return `NULL`. |
+| `push(&buffer, item, &evicted)` | Always append the item. If full, copy the oldest value to `evicted` and return `true`. Otherwise leave `evicted` unchanged and return `false`. Pass `NULL` to discard the old value. |
+| `pop(&buffer, &item)` | Remove the oldest value and return `true`. If empty, leave `item` unchanged and return `false`. Pass `NULL` to discard the value. |
+| `get_first`, `get_last`, `get_at` | Get the slot address for the oldest, newest or indexed entry. Index zero is the oldest. Missing entries return `NULL`. |
 | `get_count`, `get_capacity`, `is_empty`, `is_full` | Check the number of entries, capacity or occupancy. A full buffer still accepts new entries. |
 | `clear` | Discard all entries without writing to the slots. |
 | `LWC_FOREACH` | Visit entries from oldest to newest. Any change invalidates iterators. |
@@ -553,19 +569,19 @@ struct job {
     int id;
 };
 
-#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job)
+#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job*)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job)
+#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job*)
 #include <lwc/template.h>
 ```
 
-The deque stores pointers in a circular array. The array list keeps the first `count` slots contiguous. Both use zero-based indices and a fixed capacity.
+The deque stores entries in a circular array. The array list keeps the first `count` slots contiguous. Both use zero-based indices and a fixed capacity.
 
 - **Storage** — Supply a separate array for each collection. For example, declare `struct job* items[3]` to store three job pointers. Keep the array at a stable address and each item alive until its last entry is removed. Duplicate pointers are allowed.
 - **Initialization** — `job_deque_init(&jobs, deque_items, 3)` and `job_list_init(&list, list_items, 3)` each start with all three slots available. A NULL array or zero capacity returns `false` and leaves the collection unchanged.
-- **Insertion and replacement** — These operations return `true` on success. They return `false` for a NULL item, an invalid index or an insertion into a full collection. Failure leaves all entries unchanged.
-- **Lookup and removal** — These operations return the requested pointer or `NULL` if the collection is empty or the index is outside the occupied range.
+- **Insertion and replacement** — Return `true` on success. An invalid index or insertion into a full list or deque returns `false` and preserves all entries.
+- **Lookup and removal** — Lookups return a slot address or `NULL`. Removals take a final output argument and return `false` for a missing entry. For example, `job_list_remove_at(&list, 1, &job)` writes the removed pointer to `struct job* job` on success.
 - **State** — Both provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` empties the collection without writing to the array.
 - **Traversal** — `LWC_FOREACH` visits entries from first to last in O(n) time. Changes invalidate iterators.
 
@@ -573,17 +589,17 @@ The deque stores pointers in a circular array. The array list keeps the first `c
 |---|---|---|---|
 | Insert at the front | `push_first` | `add_first` | O(1) for deque, O(n) for array list |
 | Insert at the back | `push_last` | `add_last` | O(1) |
-| Remove and return the first entry | `pop_first` | `remove_first` | O(1) for deque, O(n) for array list |
-| Remove and return the last entry | `pop_last` | `remove_last` | O(1) |
+| Remove the first entry | `pop_first` | `remove_first` | O(1) for deque, O(n) for array list |
+| Remove the last entry | `pop_last` | `remove_last` | O(1) |
 | Inspect an entry | `get_first`, `get_last`, `get_at` | `get_first`, `get_last`, `get_at` | O(1) |
 | Insert at an index from 0 through `count` | — | `insert_at(&list, index, item)` | O(n), O(1) at the end |
 | Replace an existing entry, even when full | — | `set_at(&list, index, item)` | O(1) |
-| Remove and preserve order | — | `remove_at(&list, index)` | O(n) |
-| Remove and fill the gap with the last entry | — | `swap_remove_at(&list, index)` | O(1) |
+| Remove and preserve order | — | `remove_at(&list, index, &item)` | O(n) |
+| Remove and fill the gap with the last entry | — | `swap_remove_at(&list, index, &item)` | O(1) |
 
-**[Job deque](examples/src/deque.c)** — Append `sample` and `log`, then prepend `alarm`. Cancel `log` with `pop_last`. Two calls to `pop_first` return `alarm` and `sample`, in that order.
+**[Job deque](examples/src/deque.c)** — Append `sample` and `log`, then prepend `alarm`. Cancel `log` with `pop_last`. Two calls to `pop_first` retrieve `alarm` and `sample`, in that order.
 
-**[Device array list](examples/src/arraylist.c)** — Start from `[led, fan, sensor, motor]` and remove index 1. Both removals return `fan`. The remaining entries are `[led, sensor, motor]` with `remove_at` and `[led, motor, sensor]` with `swap_remove_at`.
+**[Device array list](examples/src/arraylist.c)** — Start from `[led, fan, sensor, motor]` and remove index 1. The first removal saves `fan` for reinsertion. The second discards it. The remaining entries are `[led, sensor, motor]` with `remove_at` and `[led, motor, sensor]` with `swap_remove_at`.
 
 ### Memory pool
 
@@ -709,8 +725,8 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 호출자가 관리하는 노드 내장 항목, 항목 포인터 배열, 맵 엔트리 또는 메모리 풀용 블록 사용
-- **삽입 및 삭제** — 기본 빌드에서는 동적 메모리 할당과 항목 복사가 없습니다. 선택 기능인 문자열 풀은 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
+- **저장 방식** — 호출자가 관리하는 노드 내장 항목, 값 또는 포인터 배열, 맵 엔트리 또는 메모리 풀용 블록 사용
+- **삽입 및 삭제** — 기본 빌드에서는 동적 메모리를 할당하지 않습니다. 배열형 자료구조는 전달받은 값을 슬롯에 복사합니다. 선택 기능인 문자열 풀은 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
 - **라이선스** — [MIT](LICENSE)
 
 | 자료구조 | 공개 헤더 | 예제 |
@@ -809,10 +825,25 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 템플릿으로 생성한 API만 사용하며 `lwc`를 링크할 필요가 없습니다. 항목 타입이 `T`이면 `T* items[N]` 배열을 준비합니다. 여러 타입의 객체 포인터를 한 큐에 저장하려면 `LWC_QUEUE(pointer_queue, void)`로 선언하고 `void* items[N]`을 사용합니다.
+- **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 - **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
 - **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트와 트리는 선언 시 초기값만으로도 유효한 빈 상태입니다. 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
+
+#### 배열 원소 타입
+
+다섯 배열형 자료구조의 예제 파일은 각각 정수형을 사용하는 `examples_int()`와 구조체 포인터를 사용하는 `examples_struct_pointer()`를 차례로 실행합니다.
+
+대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
+
+| 큐 템플릿 | 저장 공간 | 삽입 | 조회 및 순회 | 삭제 |
+|---|---|---|---|---|
+| [`LWC_QUEUE(int_queue, int)`](examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int*` | `int_queue_pop(&queue, &value)`로 `int value`에 저장 |
+| [`LWC_QUEUE(event_queue, struct event*)`](examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `struct event**` | `event_queue_pop(&queue, &item)`으로 `struct event* item`에 저장 |
+
+- **조회와 순회** — 원소 조회 함수와 `LWC_FOREACH`는 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 원소가 없으면 `NULL`을 반환합니다. 저장된 값이 `0`이나 널 포인터여도 슬롯 주소는 유효합니다. 항목이 이동하거나 덮어써질 수 있으므로 자료구조를 변경한 뒤에는 다시 조회합니다.
+- **삭제** — `pop`과 `remove` 계열 함수는 성공하면 마지막 `T*` 인자가 가리키는 곳에 값을 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 실패하면 자료구조와 출력값을 그대로 두고 `false`를 반환합니다. 출력 변수는 저장 배열과 별도로 준비합니다.
+- **기존 코드 변경** — 포인터를 계속 저장하려면 원소 타입을 `T`에서 `T*`로 바꿉니다. `void`는 `void*`로 바꿉니다. `item = event_queue_pop(&queue)`는 `event_queue_pop(&queue, &item)`으로 바꾸고 반환값으로 성공 여부를 확인합니다. [링 버퍼](#링-버퍼)의 `push`에도 덮어쓴 값을 받을 출력 인자가 추가됩니다.
 
 ### 메모리 요구 사항
 
@@ -820,6 +851,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 - **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
 - **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
+- **E** — 배열 원소 하나의 바이트 수인 `sizeof(items[0])`입니다.
 - **B** — 해시 집합, 해시 맵 또는 문자열 풀의 버킷 수입니다.
 - **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
 - **T** — 풀에 저장된 서로 다른 문자열 `N`개의 전체 바이트 수입니다. 문자열마다 종료 문자 하나를 포함하며 할당자 자체의 관리 비용은 제외합니다.
@@ -834,11 +866,11 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 레드 블랙 트리 | `8 + 16 × N` | `16 + 32 × N` |
 | AVL 트리 | `8 + 16 × N` | `16 + 32 × N` |
 | 이진 힙 | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
-| 큐 | `16 + 4 × C` | `32 + 8 × C` |
-| 스택 | `12 + 4 × C` | `24 + 8 × C` |
-| 링 버퍼 | `16 + 4 × C` | `32 + 8 × C` |
-| 덱 | `16 + 4 × C` | `32 + 8 × C` |
-| 배열 리스트 | `12 + 4 × C` | `24 + 8 × C` |
+| 큐 | `16 + E × C` | `32 + E × C` |
+| 스택 | `12 + E × C` | `24 + E × C` |
+| 링 버퍼 | `16 + E × C` | `32 + E × C` |
+| 덱 | `16 + E × C` | `32 + E × C` |
+| 배열 리스트 | `12 + E × C` | `24 + E × C` |
 | 메모리 풀 | `4 + C × S` | `8 + C × S` |
 | 문자열 풀 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
@@ -846,13 +878,13 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 - **노드 내장형 자료구조** — `N`이 들어간 항을 `N × sizeof(항목 타입)`으로 바꾸면 노드, 항목 데이터, 패딩이 모두 포함됩니다. 해시 집합의 버킷 배열과 이진 힙의 노드 포인터 배열은 계산식에 그대로 둡니다.
 - **해시 맵** — 다른 타입의 키를 사용하면 엔트리 배열의 크기를 `C × sizeof(item_map_entry)`로 계산합니다. 값 객체의 크기와 포인터 키가 가리키는 저장 공간도 각각 한 번씩 더합니다.
-- **큐, 스택, 링 버퍼, 덱, 배열 리스트** — 포인터 배열이 가리키는 각 객체의 크기를 더합니다.
+- **큐, 스택, 링 버퍼, 덱, 배열 리스트** — 배열에 값 자체가 포함됩니다. 포인터를 저장할 때는 가리키는 각 객체의 크기를 한 번씩 더합니다.
 - **메모리 풀** — 블록 크기에 항목을 저장할 공간이 이미 포함됩니다.
 
 **x86-64 계산 예시**
 
 - [빠른 시작](#빠른-시작)의 `item_list`는 24바이트이고 `struct item`은 각각 24바이트입니다. 리스트와 항목 두 개의 합은 72바이트입니다. 항목 크기에 16바이트 노드가 이미 포함됩니다.
-- 용량이 100인 큐의 본체와 포인터 배열에는 `32 + 8 × 100 = 832`바이트가 필요합니다. 포인터가 가리키는 항목의 크기는 별도입니다.
+- 용량이 100인 큐에 `int`를 저장하면 `32 + 4 × 100 = 432`바이트가 필요합니다. `int*`를 저장하면 본체와 배열에 `32 + 8 × 100 = 832`바이트가 필요하고 포인터가 가리키는 정수의 크기는 별도입니다.
 
 ### 노드 수명
 
@@ -1184,25 +1216,25 @@ struct event {
     int id;
 };
 
-#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
+#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event*)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_STACK(event_stack, struct event)
+#define LWC_TEMPLATE LWC_STACK(event_stack, struct event*)
 #include <lwc/template.h>
 ```
 
-큐는 원형 배열을 사용합니다. 스택은 배열의 첫 칸부터 항목 포인터를 연속으로 저장하며, 비어 있지 않을 때 맨 위 항목은 `items[count - 1]`에 있습니다. 호출자가 자료구조마다 별도의 고정 용량 배열을 준비합니다. 예를 들어 `struct event* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
+큐는 원형 배열을 사용합니다. 스택은 배열의 첫 칸부터 항목을 연속으로 저장하며, 비어 있지 않을 때 맨 위 항목은 `items[count - 1]`에 있습니다. 호출자가 자료구조마다 별도의 고정 용량 배열을 준비합니다. 예를 들어 `struct event* items[3]`처럼 선언합니다. 1 이상의 모든 용량을 지원하며 배열의 모든 칸을 사용할 수 있습니다.
 
 | 연산 | FIFO 큐 | LIFO 스택 |
 |---|---|---|
 | `push` | 큐의 뒤에 추가 | 스택의 맨 위에 추가 |
-| `pop` | 가장 먼저 넣은 항목 제거 및 반환 | 가장 나중에 넣은 항목 제거 및 반환 |
+| `pop` | 가장 먼저 넣은 항목 제거 | 가장 나중에 넣은 항목 제거 |
 | 삭제 없이 조회 | `get_first`, `get_last` | `get_top` |
 | `LWC_FOREACH` | 먼저 넣은 항목부터 순회 | 맨 위에서 아래로 순회 |
 
 - **초기화** — `event_queue_init(&queue, items, 3)`으로 빈 큐를 초기화합니다. 큐와 스택 모두 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
-- **소유권** — 사용 중인 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 해당 포인터를 모두 제거할 때까지 항목을 유지합니다.
-- **경계 조건** — `push`는 항목이 `NULL`이거나 빈 칸이 없으면 기존 항목을 유지하고 `false`를 반환합니다. 비어 있을 때 항목을 조회하거나 꺼내면 `NULL`을 반환합니다.
+- **소유권** — 사용 중인 배열의 주소를 유지합니다. 포인터를 저장할 때는 해당 항목을 모두 제거할 때까지 객체를 유지합니다. 같은 포인터와 널 포인터도 여러 번 넣을 수 있습니다.
+- **경계 조건** — 가득 차면 `push`가 `false`를 반환합니다. 비어 있으면 `pop(&collection, &item)`은 `false`를, 조회 함수는 `NULL`을 반환합니다.
 - **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — 자료구조를 변경하면 반복자가 무효화됩니다. 전체 순회는 O(n), 개별 연산은 O(1)입니다.
 
@@ -1212,7 +1244,7 @@ struct event {
 
 ### 링 버퍼
 
-링 버퍼는 고정 용량의 포인터 배열에 최근 항목을 저장합니다. 가득 찬 상태에서 `push`를 호출하면 가장 오래된 항목을 덮어쓰고 그 포인터를 반환합니다. [두 칸짜리 링 버퍼 예제](examples/src/ringbuffer.c)에서 `[connect, send]`에 `close`를 넣으면 `connect`가 반환되고 `[send, close]`가 남습니다.
+링 버퍼는 고정 용량의 원형 배열에 최근 항목을 저장합니다. [두 칸짜리 링 버퍼 예제](examples/src/ringbuffer.c)에서 `[connect, send]`에 `close`를 넣으면 `connect`를 덮어쓰고 `[send, close]`가 남습니다.
 
 ```c
 #include <lwc/ringbuffer.h>
@@ -1221,7 +1253,7 @@ struct event {
     const char* name;
 };
 
-#define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event)
+#define LWC_TEMPLATE LWC_RINGBUFFER(event_buffer, struct event*)
 #include <lwc/template.h>
 ```
 
@@ -1229,9 +1261,9 @@ struct event {
 
 | 연산 | 동작 |
 |---|---|
-| `push` | 맨 뒤에 추가하고 덮어쓴 포인터를 반환. 빈칸이 있었다면 `NULL` 반환. 입력이 `NULL`이면 기존 상태를 유지하고 `NULL` 반환 |
-| `pop` | 가장 오래된 항목을 제거하고 반환. 비어 있으면 `NULL` 반환 |
-| `get_first`, `get_last`, `get_at` | 가장 오래된 항목, 최신 항목, 지정한 인덱스의 항목을 각각 조회. 가장 오래된 항목의 인덱스는 0이며 해당 항목이 없으면 `NULL` 반환 |
+| `push(&buffer, item, &evicted)` | 항상 삽입합니다. 가득 찼으면 가장 오래된 값을 `evicted`에 복사하고 `true`를 반환합니다. 빈칸이 있었으면 `evicted`를 그대로 두고 `false`를 반환합니다. 덮어쓴 값이 필요 없으면 `NULL`을 전달합니다. |
+| `pop(&buffer, &item)` | 가장 오래된 값을 꺼내 `item`에 저장하고 `true`를 반환합니다. 비어 있으면 `item`을 그대로 두고 `false`를 반환합니다. 값이 필요 없으면 `NULL`을 전달합니다. |
+| `get_first`, `get_last`, `get_at` | 가장 오래된 항목, 최신 항목, 지정한 인덱스의 슬롯 주소를 각각 조회. 가장 오래된 항목의 인덱스는 0이며 해당 항목이 없으면 `NULL` 반환 |
 | `get_count`, `get_capacity`, `is_empty`, `is_full` | 항목 수, 용량, 빈 상태, 가득 찬 상태 확인. 가득 차도 삽입 가능 |
 | `clear` | 배열 내용을 그대로 두고 버퍼를 비움 |
 | `LWC_FOREACH` | 가장 오래된 항목부터 최신 항목까지 순회. 버퍼를 변경하면 반복자가 무효화됨 |
@@ -1248,19 +1280,19 @@ struct job {
     int id;
 };
 
-#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job)
+#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job*)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job)
+#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job*)
 #include <lwc/template.h>
 ```
 
-덱은 원형 배열에 포인터를 저장합니다. 배열 리스트는 배열의 첫 칸부터 `count`개를 연속으로 사용합니다. 두 자료구조 모두 인덱스는 0부터 시작하며 용량은 고정됩니다.
+덱은 원형 배열에 항목을 저장합니다. 배열 리스트는 배열의 첫 칸부터 `count`개를 연속으로 사용합니다. 두 자료구조 모두 인덱스는 0부터 시작하며 용량은 고정됩니다.
 
 - **저장 공간** — 자료구조마다 별도의 배열을 준비합니다. 예를 들어 작업 포인터 3개를 저장하려면 `struct job* items[3]`을 사용합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
 - **초기화** — `job_deque_init(&jobs, deque_items, 3)`과 `job_list_init(&list, list_items, 3)`은 각각 세 칸을 모두 사용할 수 있는 빈 자료구조를 만듭니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
-- **삽입과 교체** — 성공하면 `true`를 반환합니다. 항목이 `NULL`이거나 인덱스가 범위를 벗어난 경우, 또는 가득 찬 상태에서 삽입하는 경우에는 기존 상태를 유지하고 `false`를 반환합니다.
-- **조회와 삭제** — 해당 항목의 포인터를 반환합니다. 자료구조가 비어 있거나 인덱스가 사용 중인 범위를 벗어나면 `NULL`을 반환합니다.
+- **삽입과 교체** — 성공하면 `true`를 반환합니다. 인덱스가 범위를 벗어나거나 가득 찬 상태에서 삽입하면 기존 상태를 유지하고 `false`를 반환합니다.
+- **조회와 삭제** — 조회는 슬롯 주소 또는 `NULL`을 반환합니다. 삭제는 마지막 인자로 출력 변수를 받고 해당 항목이 없으면 `false`를 반환합니다. 예를 들어 `job_list_remove_at(&list, 1, &job)`은 성공하면 삭제한 포인터를 `struct job* job`에 저장합니다.
 - **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — `LWC_FOREACH`는 첫 항목부터 마지막 항목까지 O(n)에 순회합니다. 자료구조를 변경하면 반복자가 무효화됩니다.
 
@@ -1268,17 +1300,17 @@ struct job {
 |---|---|---|---|
 | 맨 앞에 삽입 | `push_first` | `add_first` | 덱 O(1), 배열 리스트 O(n) |
 | 맨 뒤에 삽입 | `push_last` | `add_last` | O(1) |
-| 첫 항목 삭제 및 반환 | `pop_first` | `remove_first` | 덱 O(1), 배열 리스트 O(n) |
-| 마지막 항목 삭제 및 반환 | `pop_last` | `remove_last` | O(1) |
+| 첫 항목 삭제 | `pop_first` | `remove_first` | 덱 O(1), 배열 리스트 O(n) |
+| 마지막 항목 삭제 | `pop_last` | `remove_last` | O(1) |
 | 항목 조회 | `get_first`, `get_last`, `get_at` | `get_first`, `get_last`, `get_at` | O(1) |
 | 0 이상 `count` 이하의 위치에 삽입 | — | `insert_at(&list, index, item)` | O(n), 맨 뒤는 O(1) |
 | 기존 항목 교체, 가득 찬 경우에도 가능 | — | `set_at(&list, index, item)` | O(1) |
-| 순서를 유지하며 삭제 | — | `remove_at(&list, index)` | O(n) |
-| 삭제한 자리에 마지막 항목 이동 | — | `swap_remove_at(&list, index)` | O(1) |
+| 순서를 유지하며 삭제 | — | `remove_at(&list, index, &item)` | O(n) |
+| 삭제한 자리에 마지막 항목 이동 | — | `swap_remove_at(&list, index, &item)` | O(1) |
 
 **[작업 덱](examples/src/deque.c)** — `sample`과 `log`를 맨 뒤에 추가한 뒤 `alarm`을 맨 앞에 추가합니다. `pop_last`로 `log`를 취소하고 `pop_first`를 두 번 호출하면 `alarm`, `sample` 순서로 작업을 꺼냅니다.
 
-**[장치 배열 리스트](examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 두 방식 모두 `fan`을 반환하며, `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
+**[장치 배열 리스트](examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 첫 삭제에서는 `fan`을 받아 다시 넣고, 두 번째 삭제에서는 출력 인자에 `NULL`을 전달합니다. `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
 
 ### 메모리 풀
 

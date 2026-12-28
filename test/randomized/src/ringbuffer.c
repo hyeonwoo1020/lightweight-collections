@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Compares void and int ring buffers with a linear array of recent entries.
+ * @brief Compares void* and int* ring buffers with a linear array of recent entries.
  */
 #include <lwc/ringbuffer.h>
 
@@ -10,10 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LWC_TEMPLATE LWC_RINGBUFFER(pointer_buffer, void)
+#define LWC_TEMPLATE LWC_RINGBUFFER(pointer_buffer, void*)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int)
+#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int*)
 #include <lwc/template.h>
 
 /* Check returned pointers, logical indices and traversal after each operation. */
@@ -28,15 +28,18 @@ int main(void) {
 	int* expected[CAPACITY];
 	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
 	int* item;
-	int* removed;
 	void* result;
 	int* typed_result;
+	void** slot;
+	int** typed_slot;
 	size_t head = 0;
 	size_t count = 0;
 	size_t i;
 	int step;
 	int operation;
 	bool initialized;
+	bool removed;
+	bool typed_removed;
 
 	initialized = pointer_buffer_init(&buffer, items, CAPACITY);
 	assert(initialized);
@@ -53,31 +56,29 @@ int main(void) {
 			count = 0;
 		} else if(operation <= 22) {
 			item = operation == 1 ? NULL : &values[rand() % CAPACITY];
-			result = pointer_buffer_push(&buffer, item);
-			typed_result = int_buffer_push(&typed, item);
+			removed = pointer_buffer_push(&buffer, item, &result);
+			typed_removed = int_buffer_push(&typed, item, &typed_result);
 
-			removed = NULL;
-			if(item != NULL) {
-				if(count == CAPACITY) {
-					removed = expected[0];
-					head = (head + 1) % CAPACITY;
-					count--;
-					memmove(expected, expected + 1, count * sizeof(*expected));
-				}
-
-				expected[count++] = item;
+			assert(removed == (count == CAPACITY));
+			assert(typed_removed == removed);
+			if(count == CAPACITY) {
+				assert(result == expected[0]);
+				assert(typed_result == expected[0]);
+				head = (head + 1) % CAPACITY;
+				count--;
+				memmove(expected, expected + 1, count * sizeof(*expected));
 			}
 
-			assert(result == removed);
-			assert(typed_result == removed);
+			expected[count++] = item;
 		} else {
-			result = pointer_buffer_pop(&buffer);
-			typed_result = int_buffer_pop(&typed);
-			removed = count == 0 ? NULL : expected[0];
-			assert(result == removed);
-			assert(typed_result == removed);
+			removed = pointer_buffer_pop(&buffer, &result);
+			typed_removed = int_buffer_pop(&typed, &typed_result);
 
+			assert(removed == (count > 0));
+			assert(typed_removed == removed);
 			if(count > 0) {
+				assert(result == expected[0]);
+				assert(typed_result == expected[0]);
 				head = (head + 1) % CAPACITY;
 				count--;
 				memmove(expected, expected + 1, count * sizeof(*expected));
@@ -89,10 +90,10 @@ int main(void) {
 		assert(int_buffer_get_count(&typed) == count);
 		assert(pointer_buffer_is_full(&buffer) == (count == CAPACITY));
 		assert(int_buffer_is_full(&typed) == (count == CAPACITY));
-		assert(pointer_buffer_get_first(&buffer) == (count == 0 ? NULL : expected[0]));
-		assert(int_buffer_get_first(&typed) == (count == 0 ? NULL : expected[0]));
-		assert(pointer_buffer_get_last(&buffer) == (count == 0 ? NULL : expected[count - 1]));
-		assert(int_buffer_get_last(&typed) == (count == 0 ? NULL : expected[count - 1]));
+		assert(pointer_buffer_get_first(&buffer) == (count == 0 ? NULL : &items[head]));
+		assert(int_buffer_get_first(&typed) == (count == 0 ? NULL : &typed_items[head]));
+		assert(pointer_buffer_get_last(&buffer) == (count == 0 ? NULL : &items[(head + count - 1) % CAPACITY]));
+		assert(int_buffer_get_last(&typed) == (count == 0 ? NULL : &typed_items[(head + count - 1) % CAPACITY]));
 		assert(pointer_buffer_get_at(&buffer, count) == NULL);
 		assert(int_buffer_get_at(&typed, count) == NULL);
 
@@ -101,18 +102,18 @@ int main(void) {
 		for(i = 0; i < count; i++) {
 			assert(items[(head + i) % CAPACITY] == expected[i]);
 			assert(typed_items[(head + i) % CAPACITY] == expected[i]);
-			assert(pointer_buffer_get_at(&buffer, i) == expected[i]);
-			assert(int_buffer_get_at(&typed, i) == expected[i]);
-			result = pointer_buffer_iter_next(&iter);
-			typed_result = int_buffer_iter_next(&typed_iter);
-			assert(result == expected[i]);
-			assert(typed_result == expected[i]);
+			assert(pointer_buffer_get_at(&buffer, i) == &items[(head + i) % CAPACITY]);
+			assert(int_buffer_get_at(&typed, i) == &typed_items[(head + i) % CAPACITY]);
+			slot = pointer_buffer_iter_next(&iter);
+			typed_slot = int_buffer_iter_next(&typed_iter);
+			assert(slot == &items[(head + i) % CAPACITY]);
+			assert(typed_slot == &typed_items[(head + i) % CAPACITY]);
 		}
 
-		result = pointer_buffer_iter_next(&iter);
-		typed_result = int_buffer_iter_next(&typed_iter);
-		assert(result == NULL);
-		assert(typed_result == NULL);
+		slot = pointer_buffer_iter_next(&iter);
+		typed_slot = int_buffer_iter_next(&typed_iter);
+		assert(slot == NULL);
+		assert(typed_slot == NULL);
 	}
 
 	return 0;

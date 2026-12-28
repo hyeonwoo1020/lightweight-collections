@@ -8,7 +8,7 @@
 #include <assert.h>
 #include <stddef.h>
 
-#define LWC_TEMPLATE LWC_ARRAYLIST(pointer_list, void)
+#define LWC_TEMPLATE LWC_ARRAYLIST(pointer_list, void*)
 #include <lwc/template.h>
 
 /* Start with [] and leave both caller-owned slots untouched. */
@@ -42,7 +42,7 @@ static void test_init_rejects_null_array(void) {
 
 	assert(!initialized);
 	assert(pointer_list_get_capacity(&list) == 1);
-	assert(pointer_list_get_first(&list) == &one);
+	assert(*pointer_list_get_first(&list) == &one);
 }
 
 /* A zero capacity must leave [1] in the original array. */
@@ -57,22 +57,25 @@ static void test_init_rejects_zero_capacity(void) {
 
 	assert(!initialized);
 	assert(pointer_list_get_capacity(&list) == 1);
-	assert(pointer_list_get_first(&list) == &one);
+	assert(*pointer_list_get_first(&list) == &one);
 }
 
 /* Neither end of [] can be removed. The stale slot must be ignored. */
-static void test_remove_from_empty_list_returns_null(void) {
+static void test_remove_from_empty_list_preserves_outputs(void) {
 	int old = 7;
 	void* items[1] = { &old };
 	pointer_list list = { .items = items, .capacity = 1 };
-	void* first;
-	void* last;
+	void* first = &old;
+	void* last = &old;
+	bool success;
 
-	first = pointer_list_remove_first(&list);
-	last = pointer_list_remove_last(&list);
+	success = pointer_list_remove_first(&list, &first);
+	assert(!success);
+	success = pointer_list_remove_last(&list, &last);
 
-	assert(first == NULL);
-	assert(last == NULL);
+	assert(!success);
+	assert(first == &old);
+	assert(last == &old);
 	assert(pointer_list_is_empty(&list));
 	assert(items[0] == &old);
 }
@@ -92,8 +95,8 @@ static void test_add_first_and_last_fill_contiguous_slots(void) {
 
 	assert(added);
 	assert(pointer_list_is_full(&list));
-	assert(pointer_list_get_first(&list) == &one);
-	assert(pointer_list_get_last(&list) == &three);
+	assert(*pointer_list_get_first(&list) == &one);
+	assert(*pointer_list_get_last(&list) == &three);
 	assert(items[0] == &one && items[1] == &two && items[2] == &three);
 }
 
@@ -185,8 +188,8 @@ static void test_insert_at_rejects_index_past_count(void) {
 	assert(items[0] == &one && items[1] == NULL && items[2] == NULL);
 }
 
-/* Reject a NULL insertion before 1 without shifting [1]. */
-static void test_insert_at_rejects_null(void) {
+/* Inserting NULL before 1 shifts [1] to [NULL, 1]. */
+static void test_insert_at_accepts_null(void) {
 	int one = 1;
 	void* items[2] = { &one };
 	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
@@ -194,9 +197,10 @@ static void test_insert_at_rejects_null(void) {
 
 	inserted = pointer_list_insert_at(&list, 0, NULL);
 
-	assert(!inserted);
-	assert(pointer_list_get_count(&list) == 1);
-	assert(items[0] == &one && items[1] == NULL);
+	assert(inserted);
+	assert(pointer_list_get_count(&list) == 2);
+	assert(pointer_list_get_at(&list, 0) == &items[0]);
+	assert(items[0] == NULL && items[1] == &one);
 }
 
 /* A full one-slot list must reject insertion before its only entry. */
@@ -227,12 +231,12 @@ static void test_set_at_replaces_an_entry_when_full(void) {
 
 	assert(replaced);
 	assert(pointer_list_get_count(&list) == 2);
-	assert(pointer_list_get_at(&list, 0) == &one);
-	assert(pointer_list_get_at(&list, 1) == &three);
+	assert(*pointer_list_get_at(&list, 0) == &one);
+	assert(*pointer_list_get_at(&list, 1) == &three);
 }
 
-/* Replacing the entry in [1] with NULL must fail without modifying it. */
-static void test_set_at_rejects_null(void) {
+/* Replacing 1 with NULL keeps its slot occupied. */
+static void test_set_at_accepts_null(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
@@ -240,8 +244,9 @@ static void test_set_at_rejects_null(void) {
 
 	replaced = pointer_list_set_at(&list, 0, NULL);
 
-	assert(!replaced);
-	assert(pointer_list_get_at(&list, 0) == &one);
+	assert(replaced);
+	assert(pointer_list_get_at(&list, 0) == &items[0]);
+	assert(items[0] == NULL);
 }
 
 /* Index 1 is free in [1]. A replacement there must not append 2. */
@@ -268,13 +273,14 @@ static void test_remove_at_shifts_the_suffix_left(void) {
 	void* items[4] = { &one, &two, &three, &four };
 	pointer_list list = { .items = items, .capacity = 4, .count = 4 };
 	void* removed;
+	bool success;
 
-	removed = pointer_list_remove_at(&list, 1);
+	success = pointer_list_remove_at(&list, 1, &removed);
 
+	assert(success);
 	assert(removed == &two);
 	assert(pointer_list_get_count(&list) == 3);
 	assert(items[0] == &one && items[1] == &three && items[2] == &four);
-	assert(items[3] == NULL);
 }
 
 /* Swap removal of 2 from [1, 2, 3, 4] moves 4 to its slot, giving [1, 4, 3]. */
@@ -286,27 +292,30 @@ static void test_swap_remove_at_fills_gap_with_last_entry(void) {
 	void* items[4] = { &one, &two, &three, &four };
 	pointer_list list = { .items = items, .capacity = 4, .count = 4 };
 	void* removed;
+	bool success;
 
-	removed = pointer_list_swap_remove_at(&list, 1);
+	success = pointer_list_swap_remove_at(&list, 1, &removed);
 
+	assert(success);
 	assert(removed == &two);
 	assert(pointer_list_get_count(&list) == 3);
 	assert(items[0] == &one && items[1] == &four && items[2] == &three);
-	assert(items[3] == NULL);
 }
 
-/* Removing the only entry by swap takes [1] to [] and clears its slot. */
+/* Removing the only entry by swap takes [1] to [] without shifting entries. */
 static void test_swap_remove_at_handles_the_only_entry(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_list list = { .items = items, .capacity = 1, .count = 1 };
 	void* removed;
+	bool success;
 
-	removed = pointer_list_swap_remove_at(&list, 0);
+	success = pointer_list_swap_remove_at(&list, 0, &removed);
 
+	assert(success);
 	assert(removed == &one);
 	assert(pointer_list_is_empty(&list));
-	assert(items[0] == NULL);
+	assert(pointer_list_get_at(&list, 0) == NULL);
 }
 
 /* Neither removal mode may use the free slot after [1]. */
@@ -314,13 +323,16 @@ static void test_removal_rejects_index_equal_to_count(void) {
 	int one = 1;
 	void* items[2] = { &one };
 	pointer_list list = { .items = items, .capacity = 2, .count = 1 };
-	void* ordered;
-	void* unordered;
+	void* ordered = &one;
+	void* unordered = &one;
+	bool success;
 
-	ordered = pointer_list_remove_at(&list, 1);
-	unordered = pointer_list_swap_remove_at(&list, 1);
+	success = pointer_list_remove_at(&list, 1, &ordered);
+	assert(!success);
+	success = pointer_list_swap_remove_at(&list, 1, &unordered);
 
-	assert(ordered == NULL && unordered == NULL);
+	assert(!success);
+	assert(ordered == &one && unordered == &one);
 	assert(pointer_list_get_count(&list) == 1);
 	assert(items[0] == &one && items[1] == NULL);
 }
@@ -334,13 +346,16 @@ static void test_remove_first_and_last_keep_entries_contiguous(void) {
 	pointer_list list = { .items = items, .capacity = 3, .count = 3 };
 	void* first;
 	void* last;
+	bool success;
 
-	first = pointer_list_remove_first(&list);
-	last = pointer_list_remove_last(&list);
+	success = pointer_list_remove_first(&list, &first);
+	assert(success);
+	success = pointer_list_remove_last(&list, &last);
 
+	assert(success);
 	assert(first == &one && last == &three);
 	assert(pointer_list_get_count(&list) == 1);
-	assert(items[0] == &two && items[1] == NULL && items[2] == NULL);
+	assert(items[0] == &two);
 }
 
 /* Clear [1, 2] to [] in place without overwriting either slot. */
@@ -365,16 +380,16 @@ static void test_iterator_preserves_duplicates_and_stays_exhausted(void) {
 	void* items[3] = { &two, &one, &two };
 	pointer_list list = { .items = items, .capacity = 3, .count = 3 };
 	pointer_list_iter iter;
-	void* entry;
+	void** entry;
 
 	pointer_list_get_iter(&list, &iter);
 
 	entry = pointer_list_iter_next(&iter);
-	assert(entry == &two);
+	assert(entry == &items[0]);
 	entry = pointer_list_iter_next(&iter);
-	assert(entry == &one);
+	assert(entry == &items[1]);
 	entry = pointer_list_iter_next(&iter);
-	assert(entry == &two);
+	assert(entry == &items[2]);
 	entry = pointer_list_iter_next(&iter);
 	assert(entry == NULL);
 	entry = pointer_list_iter_next(&iter);
@@ -385,16 +400,16 @@ int main(void) {
 	test_init_preserves_slots_and_starts_empty();
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
-	test_remove_from_empty_list_returns_null();
+	test_remove_from_empty_list_preserves_outputs();
 	test_add_first_and_last_fill_contiguous_slots();
 	test_insert_at_shifts_the_suffix_right();
 	test_mixed_insertions_keep_all_entries_contiguous();
 	test_insert_at_count_appends();
 	test_insert_at_rejects_index_past_count();
-	test_insert_at_rejects_null();
+	test_insert_at_accepts_null();
 	test_insert_at_preserves_full_list();
 	test_set_at_replaces_an_entry_when_full();
-	test_set_at_rejects_null();
+	test_set_at_accepts_null();
 	test_set_at_rejects_index_equal_to_count();
 	test_remove_at_shifts_the_suffix_left();
 	test_swap_remove_at_fills_gap_with_last_entry();

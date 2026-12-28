@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks typed deque operations with caller-owned item pointers.
+ * @brief Checks typed deque operations with structure values.
  */
 #include <lwc/deque.h>
 
@@ -19,7 +19,7 @@ struct event {
 #error "lwc/template.h must undefine LWC_TEMPLATE after generating a deque"
 #endif
 
-/* The deque must reject a missing pointer array. */
+/* The deque must reject a missing array. */
 static void test_init_rejects_null_array(void) {
 	event_deque deque;
 	bool initialized;
@@ -32,7 +32,7 @@ static void test_init_rejects_null_array(void) {
 /* The deque must reject zero capacity even when storage is available. */
 static void test_init_rejects_zero_capacity(void) {
 	event_deque deque;
-	struct event* items[1];
+	struct event items[1];
 	bool initialized;
 
 	initialized = event_deque_init(&deque, items, 0);
@@ -40,58 +40,63 @@ static void test_init_rejects_zero_capacity(void) {
 	assert(!initialized);
 }
 
-/* An empty deque returns NULL for all lookups and pops. */
+/* Lookups on [] return NULL and both failed pops preserve their outputs. */
 static void test_empty_deque_has_no_endpoints(void) {
 	event_deque deque;
-	struct event* items[1];
-	struct event* first;
-	struct event* last;
+	struct event items[1];
+	struct event first = { .id = 7 };
+	struct event last = { .id = 7 };
 	bool initialized;
+	bool success;
 
 	initialized = event_deque_init(&deque, items, 1);
 	assert(initialized);
 
-	first = event_deque_pop_first(&deque);
-	last = event_deque_pop_last(&deque);
+	success = event_deque_pop_first(&deque, &first);
+	assert(!success);
+	success = event_deque_pop_last(&deque, &last);
 
-	assert(first == NULL && last == NULL);
+	assert(!success);
+	assert(first.id == 7);
+	assert(last.id == 7);
 	assert(event_deque_is_empty(&deque));
 	assert(event_deque_get_first(&deque) == NULL);
 	assert(event_deque_get_last(&deque) == NULL);
 	assert(event_deque_get_at(&deque, 0) == NULL);
 }
 
-/* Neither end may store a NULL pointer, even with a free slot. */
-static void test_push_rejects_null_at_both_ends(void) {
-	struct event* items[1] = { NULL };
-	event_deque deque = { .items = items, .capacity = 1 };
+/* Discard both ends of [1, 2, 3] without outputs and leave [2]. */
+static void test_pop_discards_both_ends_without_outputs(void) {
+	struct event items[3] = { { 1 }, { 2 }, { 3 } };
+	event_deque deque = { .items = items, .capacity = 3, .count = 3 };
 	bool first;
 	bool last;
 
-	first = event_deque_push_first(&deque, NULL);
-	last = event_deque_push_last(&deque, NULL);
+	first = event_deque_pop_first(&deque, NULL);
+	last = event_deque_pop_last(&deque, NULL);
 
-	assert(!first && !last);
-	assert(event_deque_is_empty(&deque));
-	assert(items[0] == NULL);
+	assert(first && last);
+	assert(event_deque_get_count(&deque) == 1);
+	assert(event_deque_get_first(&deque) == &items[1]);
+	assert(items[1].id == 2);
 }
 
 /* Pushing at either end of a full [1] must preserve the only entry. */
 static void test_full_deque_rejects_both_pushes(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	struct event* items[1] = { &one };
+	struct event items[1] = { one };
 	event_deque deque = { .items = items, .capacity = 1, .count = 1 };
 	bool first;
 	bool last;
 
-	first = event_deque_push_first(&deque, &two);
-	last = event_deque_push_last(&deque, &two);
+	first = event_deque_push_first(&deque, two);
+	last = event_deque_push_last(&deque, two);
 
 	assert(!first && !last);
 	assert(event_deque_is_full(&deque));
-	assert(event_deque_get_first(&deque) == &one);
-	assert(event_deque_get_last(&deque) == &one);
+	assert(event_deque_get_first(&deque)->id == 1);
+	assert(event_deque_get_last(&deque)->id == 1);
 }
 
 /* Prepending twice wraps the front. Removing both ends of [1, 2, 3] leaves [2]. */
@@ -99,25 +104,28 @@ static void test_mixed_pops_leave_middle_entry_at_the_front(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
-	struct event* items[3] = { &three };
+	struct event items[3] = { three };
 	event_deque deque = { .items = items, .capacity = 3, .count = 1 };
-	struct event* first;
-	struct event* last;
+	struct event first;
+	struct event last;
 	bool pushed;
+	bool success;
 
-	pushed = event_deque_push_first(&deque, &two);
+	pushed = event_deque_push_first(&deque, two);
 	assert(pushed);
-	pushed = event_deque_push_first(&deque, &one);
+	pushed = event_deque_push_first(&deque, one);
 	assert(pushed);
-	assert(event_deque_get_at(&deque, 1) == &two);
+	assert(event_deque_get_at(&deque, 1)->id == 2);
 
-	first = event_deque_pop_first(&deque);
-	last = event_deque_pop_last(&deque);
+	success = event_deque_pop_first(&deque, &first);
+	assert(success);
+	success = event_deque_pop_last(&deque, &last);
 
-	assert(first == &one && last == &three);
+	assert(success);
+	assert(first.id == 1 && last.id == 3);
 	assert(event_deque_get_count(&deque) == 1);
-	assert(event_deque_get_first(&deque) == &two);
-	assert(event_deque_get_last(&deque) == &two);
+	assert(event_deque_get_first(&deque)->id == 2);
+	assert(event_deque_get_last(&deque)->id == 2);
 }
 
 /* Pop 1 from [1, 2] across the physical boundary, then append 3 to get [2, 3]. */
@@ -125,41 +133,43 @@ static void test_pop_first_wraps_and_frees_the_last_slot(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
 	struct event three = { .id = 3 };
-	struct event* items[2] = { &two, &one };
+	struct event items[2] = { two, one };
 	event_deque deque = { .items = items, .capacity = 2, .count = 2, .head = 1 };
-	struct event* popped;
+	struct event popped;
 	bool pushed;
+	bool success;
 
-	popped = event_deque_pop_first(&deque);
-	assert(popped == &one);
-	pushed = event_deque_push_last(&deque, &three);
+	success = event_deque_pop_first(&deque, &popped);
+	assert(success);
+	assert(popped.id == 1);
+	pushed = event_deque_push_last(&deque, three);
 
 	assert(pushed);
-	assert(event_deque_get_first(&deque) == &two);
-	assert(event_deque_get_last(&deque) == &three);
+	assert(event_deque_get_first(&deque)->id == 2);
+	assert(event_deque_get_last(&deque)->id == 3);
 }
 
 /* Slots [2, 1, 1] with head 2 must yield [1, 2, 1], including both copies of 1. */
 static void test_foreach_visits_wrapped_duplicates_from_front_to_back(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	struct event* items[3] = { &two, NULL, &one };
+	struct event items[3] = { two, { 0 }, one };
 	event_deque deque = { .items = items, .capacity = 3, .count = 2, .head = 2 };
 	struct event* event;
-	struct event* visited[3];
+	struct event visited[3];
 	size_t count = 0;
 	bool pushed;
 
-	pushed = event_deque_push_last(&deque, &one);
+	pushed = event_deque_push_last(&deque, one);
 	assert(pushed);
 
 	LWC_FOREACH(event_deque, &deque, event) {
 		assert(count < 3);
-		visited[count++] = event;
+		visited[count++] = *event;
 	}
 
 	assert(count == 3);
-	assert(visited[0] == &one && visited[1] == &two && visited[2] == &one);
+	assert(visited[0].id == 1 && visited[1].id == 2 && visited[2].id == 1);
 	assert(event_deque_get_count(&deque) == 3);
 }
 
@@ -167,7 +177,7 @@ static void test_foreach_visits_wrapped_duplicates_from_front_to_back(void) {
 static void test_clear_allows_reuse(void) {
 	struct event one = { .id = 1 };
 	struct event two = { .id = 2 };
-	struct event* items[1] = { &one };
+	struct event items[1] = { one };
 	event_deque deque = { .items = items, .capacity = 1, .count = 1 };
 	bool pushed;
 
@@ -175,17 +185,17 @@ static void test_clear_allows_reuse(void) {
 
 	assert(event_deque_is_empty(&deque));
 	assert(event_deque_get_capacity(&deque) == 1);
-	assert(items[0] == &one);
-	pushed = event_deque_push_last(&deque, &two);
+	assert(items[0].id == 1);
+	pushed = event_deque_push_last(&deque, two);
 	assert(pushed);
-	assert(event_deque_get_first(&deque) == &two);
+	assert(event_deque_get_first(&deque)->id == 2);
 }
 
 int main(void) {
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
 	test_empty_deque_has_no_endpoints();
-	test_push_rejects_null_at_both_ends();
+	test_pop_discards_both_ends_without_outputs();
 	test_full_deque_rejects_both_pushes();
 	test_mixed_pops_leave_middle_entry_at_the_front();
 	test_pop_first_wraps_and_frees_the_last_slot();

@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define LWC_TEMPLATE LWC_QUEUE(int_queue, int)
+#define LWC_TEMPLATE LWC_QUEUE(int_queue, int*)
 #include <lwc/template.h>
 
 static int_queue queue;
@@ -29,7 +29,7 @@ static void pop(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		popped[i] = int_queue_pop(&queue);
+		int_queue_pop(&queue, &popped[i]);
 	}
 }
 

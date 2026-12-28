@@ -9,9 +9,9 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-/** @brief A ring buffer backed by a caller-owned pointer array. */
+/** @brief A ring buffer backed by a caller-owned array. */
 typedef struct LWC_TYPE {
-	LWC_ITEM_TYPE** items; /**< Array of item pointers. */
+	LWC_ITEM_TYPE* items; /**< Array of entries. */
 	size_t capacity; /**< Number of slots in the array. */
 	size_t count; /**< Number of occupied slots. */
 	size_t head; /**< Index of the oldest entry when nonempty. */
@@ -30,12 +30,12 @@ static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset
 /**
  * @brief Initializes an empty buffer.
  * @param[out] lwc_self Ring buffer to initialize.
- * @param[in] lwc_items Storage for capacity item pointers.
+ * @param[in] lwc_items Storage for capacity entries.
  * @param[in] lwc_capacity Number of usable slots.
  * @return true on success, false if items is NULL or capacity is zero.
  * @note Initialization leaves the array untouched. Failure preserves the buffer.
  */
-static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items, size_t lwc_capacity) {
+static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_items, size_t lwc_capacity) {
 	if(lwc_items == NULL)
 		return false;
 
@@ -52,7 +52,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE** lwc_items
 /**
  * @brief Empties the buffer.
  * @param[in,out] lwc_self Ring buffer to clear.
- * @note Leaves the array untouched. Unused slots may contain stale pointers.
+ * @note Leaves the array untouched. Unused slots may contain stale values.
  */
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 	lwc_self->count = 0;
@@ -62,79 +62,79 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 /**
  * @brief Appends an item to the buffer.
  * @param[in,out] lwc_self Ring buffer to update.
- * @param[in] lwc_item Pointer to store.
- * @return The overwritten pointer if the buffer was full, otherwise NULL.
- * @note A NULL item leaves the buffer unchanged and returns NULL.
- * @note The caller owns the returned item. Other entries may still point to it.
+ * @param[in] lwc_item Value to store.
+ * @param[out] lwc_evicted Destination for the overwritten value, or NULL to discard it.
+ * @return true if the oldest entry was overwritten, false if there was room.
+ * @pre The buffer has been successfully initialized.
+ * @note Both cases append the new value. If there was room, lwc_evicted is unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	LWC_ITEM_TYPE* lwc_evicted;
-
-	if(lwc_item == NULL)
-		return NULL;
-
+static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item,
+		LWC_ITEM_TYPE* lwc_evicted) {
 	if(lwc_self->count == lwc_self->capacity) {
-		lwc_evicted = lwc_self->items[lwc_self->head];
+		if(lwc_evicted != NULL)
+			*lwc_evicted = lwc_self->items[lwc_self->head];
+
 		lwc_self->items[lwc_self->head] = lwc_item;
 		lwc_self->head = LWC_NAME(_slot)(lwc_self, 1);
-		return lwc_evicted;
+		return true;
 	}
 
 	lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count)] = lwc_item;
 	lwc_self->count++;
-	return NULL;
+	return false;
 }
 
 /**
- * @brief Removes and returns the oldest entry.
+ * @brief Removes the oldest entry.
  * @param[in,out] lwc_self Ring buffer to update.
- * @return The removed pointer or NULL if the buffer is empty.
+ * @param[out] lwc_out Destination for the removed value, or NULL to discard it.
+ * @return true on success, false if the buffer is empty.
+ * @note Failure leaves the buffer and output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_pop)(LWC_TYPE* lwc_self) {
-	LWC_ITEM_TYPE* lwc_item;
-
+static inline bool LWC_NAME(_pop)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
 	if(lwc_self->count == 0)
-		return NULL;
+		return false;
 
-	lwc_item = lwc_self->items[lwc_self->head];
-	lwc_self->items[lwc_self->head] = NULL;
+	if(lwc_out != NULL)
+		*lwc_out = lwc_self->items[lwc_self->head];
+
 	lwc_self->head = LWC_NAME(_slot)(lwc_self, 1);
 	lwc_self->count--;
-	return lwc_item;
+	return true;
 }
 
 /**
  * @brief Gets the oldest entry without removing it.
  * @param[in] lwc_self Ring buffer to inspect.
- * @return The first pointer or NULL if the buffer is empty.
+ * @return The first slot address or NULL if the buffer is empty.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
-	return lwc_self->count == 0 ? NULL : lwc_self->items[lwc_self->head];
+	return lwc_self->count == 0 ? NULL : &lwc_self->items[lwc_self->head];
 }
 
 /**
  * @brief Gets the newest entry without removing it.
  * @param[in] lwc_self Ring buffer to inspect.
- * @return The last pointer or NULL if the buffer is empty.
+ * @return The last slot address or NULL if the buffer is empty.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
 	if(lwc_self->count == 0)
 		return NULL;
 
-	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
+	return &lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
 }
 
 /**
  * @brief Gets an entry by its position in the buffer.
  * @param[in] lwc_self Ring buffer to inspect.
  * @param[in] lwc_index Zero-based offset from the oldest entry.
- * @return The stored pointer or NULL if index is at least the entry count.
+ * @return The slot address or NULL if index is at least the entry count.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index) {
 	if(lwc_index >= lwc_self->count)
 		return NULL;
 
-	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_index)];
+	return &lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_index)];
 }
 
 /**
@@ -186,7 +186,7 @@ static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)
 /**
  * @brief Returns the next entry and advances the iterator.
  * @param[in,out] lwc_iter Iterator initialized by the generated get_iter function.
- * @return The next pointer or NULL when exhausted.
+ * @return The next slot address or NULL when exhausted.
  * @note Any change to the buffer invalidates its iterators.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
@@ -195,7 +195,7 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	if(lwc_iter->next == lwc_self->count)
 		return NULL;
 
-	return lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_iter->next++)];
+	return &lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_iter->next++)];
 }
 
 #endif

@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-#define LWC_TEMPLATE LWC_STACK(int_stack, int)
+#define LWC_TEMPLATE LWC_STACK(int_stack, int*)
 #include <lwc/template.h>
 
 static int_stack stack;
@@ -29,7 +29,7 @@ static void pop(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		popped[i] = int_stack_pop(&stack);
+		int_stack_pop(&stack, &popped[i]);
 	}
 }
 

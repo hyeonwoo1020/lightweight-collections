@@ -1,10 +1,12 @@
 /**
  * @file
- * @brief Fixed-capacity LIFO stack of pointers.
+ * @brief Fixed-capacity LIFO stack.
  *
- * @note The caller owns the array and the items. Keep the array
- *       available for the lifetime of the stack and each item alive until
- *       its last entry is removed. Duplicate pointers are allowed.
+ * @note The caller owns the array. Each slot holds a copy of the supplied value.
+ *       Pointer values may be NULL. The caller manages the pointed-to objects.
+ * @note Lookups and iteration return slot addresses. After a change, a slot
+ *       may be unused or hold a different value.
+ * @pre Removal outputs, if supplied, must be separate from the array.
  * @note Each operation takes O(1) time. Traversing the stack takes O(n).
  */
 #ifndef LWC_STACK_H
@@ -24,7 +26,7 @@
 /**
  * @brief Configures a typed LIFO stack for lwc/template.h.
  * @param stack_type Name of the stack type and prefix for its functions.
- * @param item_type Type of the items in the stack. Use @c void for generic object pointers.
+ * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per stack type.
  * @code{.c}
  * #include <lwc/stack.h>
@@ -34,8 +36,8 @@
  * #define LWC_TEMPLATE LWC_STACK(undo_stack, struct edit)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct edit pointers to undo_stack_init.
- *       Items need no embedded node. LWC_FOREACH visits entries in pop order.
+ * @note Pass an array of struct edit values to undo_stack_init.
+ *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_STACK(stack_type, item_type) \
 	("lwc/tmpl/stack.h", stack_type, item_type, (), ())

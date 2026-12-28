@@ -17,15 +17,16 @@ int main(void) {
 	enum { CAPACITY = 5 };
 	int_stack stack;
 	int_stack_iter iter;
-	int* items[CAPACITY];
-	int* expected[CAPACITY];
-	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
-	int* item;
+	int items[CAPACITY];
+	int expected[CAPACITY];
+	int item;
+	int* slot;
 	size_t count = 0;
 	size_t i;
 	int step;
 	int operation;
 	bool initialized;
+	bool removed;
 	bool pushed;
 
 	initialized = int_stack_init(&stack, items, CAPACITY);
@@ -38,7 +39,7 @@ int main(void) {
 			int_stack_clear(&stack);
 			count = 0;
 		} else if(operation <= 16) {
-			item = &values[rand() % CAPACITY];
+			item = rand() % CAPACITY;
 			pushed = int_stack_push(&stack, item);
 			assert(pushed == (count < CAPACITY));
 
@@ -47,25 +48,27 @@ int main(void) {
 				count++;
 			}
 		} else {
-			item = int_stack_pop(&stack);
-			assert(item == (count == 0 ? NULL : expected[count - 1]));
+			removed = int_stack_pop(&stack, &item);
+			assert(removed == (count > 0));
 
-			if(count > 0)
+			if(count > 0) {
+				assert(item == expected[count - 1]);
 				count--;
+			}
 		}
 
 		assert(int_stack_get_count(&stack) == count);
-		assert(int_stack_get_top(&stack) == (count == 0 ? NULL : expected[count - 1]));
+		assert(int_stack_get_top(&stack) == (count == 0 ? NULL : &items[count - 1]));
 
 		int_stack_get_iter(&stack, &iter);
 		for(i = 0; i < count; i++) {
 			assert(items[i] == expected[i]);
-			item = int_stack_iter_next(&iter);
-			assert(item == expected[count - 1 - i]);
+			slot = int_stack_iter_next(&iter);
+			assert(slot == &items[count - 1 - i]);
 		}
 
-		item = int_stack_iter_next(&iter);
-		assert(item == NULL);
+		slot = int_stack_iter_next(&iter);
+		assert(slot == NULL);
 	}
 
 	return 0;

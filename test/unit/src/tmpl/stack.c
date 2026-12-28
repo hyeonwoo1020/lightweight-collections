@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks typed stack operations with caller-owned item pointers.
+ * @brief Checks typed stack operations with integer values.
  */
 #include <lwc/stack.h>
 
@@ -8,132 +8,167 @@
 #include <assert.h>
 #include <stddef.h>
 
-struct event {
-	int id;
-};
-
-#define LWC_TEMPLATE LWC_STACK(event_stack, struct event)
+#define LWC_TEMPLATE LWC_STACK(int_stack, int)
 #include <lwc/template.h>
 
 #ifdef LWC_TEMPLATE
 #error "lwc/template.h must undefine LWC_TEMPLATE after generating a stack"
 #endif
 
-/* The stack must reject a missing pointer array. */
+/* The stack must reject a missing array. */
 static void test_init_rejects_null_array(void) {
-	event_stack stack;
+	int_stack stack;
 	bool initialized;
 
-	initialized = event_stack_init(&stack, NULL, 1);
+	initialized = int_stack_init(&stack, NULL, 1);
 
 	assert(!initialized);
 }
 
 /* The stack must reject zero capacity even when storage is available. */
 static void test_init_rejects_zero_capacity(void) {
-	event_stack stack;
-	struct event* items[1];
+	int_stack stack;
+	int items[1];
 	bool initialized;
 
-	initialized = event_stack_init(&stack, items, 0);
+	initialized = int_stack_init(&stack, items, 0);
 
 	assert(!initialized);
 }
 
-/* A NULL push leaves [] empty. A subsequent stack pop returns NULL. */
-static void test_stack_rejects_null_and_returns_null_when_empty(void) {
-	event_stack stack;
-	struct event* items[1];
-	struct event* popped;
+/* An empty stack leaves the output untouched and has no top slot. */
+static void test_pop_preserves_output_when_empty(void) {
+	int_stack stack;
+	int items[1];
+	int value = 42;
 	bool initialized;
-	bool pushed;
+	bool popped;
 
-	initialized = event_stack_init(&stack, items, 1);
+	initialized = int_stack_init(&stack, items, 1);
 	assert(initialized);
 
-	pushed = event_stack_push(&stack, NULL);
-	popped = event_stack_pop(&stack);
+	popped = int_stack_pop(&stack, &value);
 
-	assert(!pushed);
-	assert(popped == NULL);
-	assert(event_stack_is_empty(&stack));
-	assert(event_stack_get_top(&stack) == NULL);
+	assert(!popped);
+	assert(value == 42);
+	assert(int_stack_is_empty(&stack));
+	assert(int_stack_get_top(&stack) == NULL);
 }
 
 /* Slots [1, 2, 3] stay intact after rejecting 4. Traversal visits [3, 2, 1]. */
 static void test_stack_foreach_visits_full_stack_newest_first(void) {
-	event_stack stack;
-	struct event* items[3];
-	struct event one = { .id = 1 };
-	struct event two = { .id = 2 };
-	struct event three = { .id = 3 };
-	struct event four = { .id = 4 };
-	struct event* event;
-	struct event* visited[3];
+	int_stack stack;
+	int items[3];
+	int* slot;
+	int value;
+	int visited[3];
 	size_t count = 0;
 	bool initialized;
 	bool pushed;
+	bool popped;
 
-	initialized = event_stack_init(&stack, items, 3);
+	initialized = int_stack_init(&stack, items, 3);
 	assert(initialized);
-	pushed = event_stack_push(&stack, &one);
+	pushed = int_stack_push(&stack, 1);
 	assert(pushed);
-	pushed = event_stack_push(&stack, &two);
+	pushed = int_stack_push(&stack, 2);
 	assert(pushed);
-	pushed = event_stack_push(&stack, &three);
+	pushed = int_stack_push(&stack, 3);
 	assert(pushed);
-	assert(event_stack_is_full(&stack));
-	pushed = event_stack_push(&stack, &four);
+	assert(int_stack_is_full(&stack));
+	pushed = int_stack_push(&stack, 4);
 	assert(!pushed);
-	assert(items[0] == &one && items[1] == &two && items[2] == &three);
+	assert(items[0] == 1 && items[1] == 2 && items[2] == 3);
 
-	LWC_FOREACH(event_stack, &stack, event) {
+	LWC_FOREACH(int_stack, &stack, slot) {
 		assert(count < 3);
-		visited[count++] = event;
+		visited[count++] = *slot;
 	}
 
 	assert(count == 3);
-	assert(visited[0] == &three);
-	assert(visited[1] == &two);
-	assert(visited[2] == &one);
-	assert(event_stack_get_count(&stack) == 3);
-	assert(event_stack_get_top(&stack) == &three);
-	event = event_stack_pop(&stack);
-	assert(event == &three);
-	assert(items[2] == NULL);
-	event = event_stack_pop(&stack);
-	assert(event == &two);
-	assert(event_stack_get_top(&stack) == &one);
+	assert(visited[0] == 3);
+	assert(visited[1] == 2);
+	assert(visited[2] == 1);
+	assert(int_stack_get_count(&stack) == 3);
+	assert(int_stack_get_top(&stack) == &items[2]);
+
+	popped = int_stack_pop(&stack, &value);
+	assert(popped);
+	assert(value == 3);
+	popped = int_stack_pop(&stack, &value);
+	assert(popped);
+	assert(value == 2);
+	assert(int_stack_get_top(&stack) == &items[0]);
 }
 
-/* Store the same pointer twice. Clear [1, 1] to [] without modifying the item. */
-static void test_clear_drops_all_occurrences_without_changing_the_item(void) {
-	event_stack stack;
-	struct event* items[2];
-	struct event one = { .id = 1 };
+/* Editing the top slot changes [10, 20] to [10, 30] without changing the count. */
+static void test_get_top_returns_writable_slot(void) {
+	int items[2] = { 10, 20 };
+	int_stack stack = { .items = items, .capacity = 2, .count = 2 };
+	int* top;
+
+	top = int_stack_get_top(&stack);
+	assert(top == &items[1]);
+	*top = 30;
+
+	assert(items[0] == 10 && items[1] == 30);
+	assert(int_stack_get_count(&stack) == 2);
+}
+
+/* Store the same value twice. Clear [1, 1] to [] without modifying the slots. */
+static void test_clear_drops_all_occurrences_without_changing_the_slots(void) {
+	int_stack stack;
+	int items[2];
 	bool initialized;
 	bool pushed;
 
-	initialized = event_stack_init(&stack, items, 2);
+	initialized = int_stack_init(&stack, items, 2);
 	assert(initialized);
-	pushed = event_stack_push(&stack, &one);
+	pushed = int_stack_push(&stack, 1);
 	assert(pushed);
-	pushed = event_stack_push(&stack, &one);
+	pushed = int_stack_push(&stack, 1);
 	assert(pushed);
-	assert(event_stack_get_count(&stack) == 2);
+	assert(int_stack_get_count(&stack) == 2);
 
-	event_stack_clear(&stack);
+	int_stack_clear(&stack);
 
-	assert(event_stack_is_empty(&stack));
-	assert(event_stack_get_capacity(&stack) == 2);
-	assert(one.id == 1);
+	assert(int_stack_is_empty(&stack));
+	assert(int_stack_get_capacity(&stack) == 2);
+	assert(items[0] == 1 && items[1] == 1);
+}
+
+/* Push 0, then discard -1 from [0, -1]. Reusing the slot must preserve the popped 0. */
+static void test_zero_survives_discard_and_slot_reuse(void) {
+	int items[2];
+	int_stack stack = { .items = items, .capacity = 2 };
+	int value = 7;
+	bool pushed;
+	bool popped;
+
+	pushed = int_stack_push(&stack, 0);
+	assert(pushed);
+	pushed = int_stack_push(&stack, -1);
+	assert(pushed);
+
+	popped = int_stack_pop(&stack, NULL);
+	assert(popped);
+	assert(int_stack_get_top(&stack) == &items[0]);
+	popped = int_stack_pop(&stack, &value);
+	assert(popped);
+	pushed = int_stack_push(&stack, 8);
+
+	assert(pushed);
+	assert(items[0] == 8);
+	assert(value == 0);
 }
 
 int main(void) {
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
-	test_stack_rejects_null_and_returns_null_when_empty();
+	test_pop_preserves_output_when_empty();
 	test_stack_foreach_visits_full_stack_newest_first();
-	test_clear_drops_all_occurrences_without_changing_the_item();
+	test_get_top_returns_writable_slot();
+	test_clear_drops_all_occurrences_without_changing_the_slots();
+	test_zero_survives_discard_and_slot_reuse();
 	return 0;
 }
