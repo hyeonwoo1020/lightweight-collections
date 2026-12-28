@@ -1,7 +1,7 @@
 #include "benchmark.h"
 
-#if defined(BENCHMARK_HASHTABLE)
-#include <lwc/hashtable.h>
+#if defined(BENCHMARK_HASHSET)
+#include <lwc/hashset.h>
 #elif defined(BENCHMARK_RBTREE)
 #include <lwc/rbtree.h>
 #elif defined(BENCHMARK_AVLTREE)
@@ -14,9 +14,9 @@
 #include <stddef.h>
 
 /* Specialize the same workload for each index without per-operation dispatch. */
-#if defined(BENCHMARK_HASHTABLE)
-typedef struct lwc_hashtable_node index_node;
-#define LWC_TEMPLATE LWC_HASHTABLE(item_index, struct item, node, LWC_KEY_UINT(key))
+#if defined(BENCHMARK_HASHSET)
+typedef struct lwc_hashset_node index_node;
+#define LWC_TEMPLATE LWC_HASHSET(item_index, struct item, node, LWC_KEY_UINT(key))
 #elif defined(BENCHMARK_RBTREE)
 typedef struct lwc_rbtree_node index_node;
 #define LWC_TEMPLATE LWC_RBTREE(item_index, struct item, node, LWC_KEY_UINT(key))
@@ -109,8 +109,8 @@ static void run_lookup(size_t item_count, const char* scenario) {
 	benchmark_run(steps, sizeof(steps) / sizeof(steps[0]), item_count, scenario);
 }
 
-#ifdef BENCHMARK_HASHTABLE
-static void run_table(size_t item_count, size_t bucket_count, const char* scenario) {
+#ifdef BENCHMARK_HASHSET
+static void run_set(size_t item_count, size_t bucket_count, const char* scenario) {
 	static index_node* buckets[MAX_ITEM_COUNT * 2];
 	bool initialized;
 
@@ -131,8 +131,8 @@ void benchmark_suite(size_t item_count) {
 		items[i].key = keys[i] * 2u;
 	}
 
-#ifdef BENCHMARK_HASHTABLE
-	run_table(item_count, item_count / 2 + 1, "default");
+#ifdef BENCHMARK_HASHSET
+	run_set(item_count, item_count / 2 + 1, "default");
 
 	/* The offset is a multiple of each bucket count, so misses visit occupied buckets. */
 	miss_offset = (unsigned int)item_count * 2u;
@@ -140,10 +140,10 @@ void benchmark_suite(size_t item_count) {
 		items[i].key = keys[i];
 	}
 
-	run_table(item_count, item_count * 2, "load=0.5 uniform");
-	run_table(item_count, item_count, "load=1 uniform");
-	run_table(item_count, item_count / 2, "load=2 uniform");
-	run_table(item_count, item_count / 4, "load=4 uniform");
+	run_set(item_count, item_count * 2, "load=0.5 uniform");
+	run_set(item_count, item_count, "load=1 uniform");
+	run_set(item_count, item_count / 2, "load=2 uniform");
+	run_set(item_count, item_count / 4, "load=4 uniform");
 
 	/* At load one, a stride of eight puts eight keys in every eighth bucket. */
 	miss_offset = (unsigned int)item_count * 8u;
@@ -151,7 +151,7 @@ void benchmark_suite(size_t item_count) {
 		items[i].key = keys[i] * 8u;
 	}
 
-	run_table(item_count, item_count, "load=1 clustered");
+	run_set(item_count, item_count, "load=1 clustered");
 #else
 	item_index_init(&collection);
 	run_lookup(item_count, "default");

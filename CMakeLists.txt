@@ -63,7 +63,7 @@ if(LWC_ENABLE_SANITIZERS)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
 endif()
 
-add_library(lwc src/linkedlist.c src/forwardlist.c src/tree.c src/hashtable.c src/rbtree.c src/avltree.c
+add_library(lwc src/linkedlist.c src/forwardlist.c src/tree.c src/hashset.c src/rbtree.c src/avltree.c
     src/heap.c src/mempool.c)
 add_library(lwc::lwc ALIAS lwc)
 target_compile_features(lwc PUBLIC c_std_99)

@@ -12,7 +12,7 @@
 typedef LWC_TMPL_APPLY(LWC_TMPL_KEY_TYPE, LWC_OPTIONS) LWC_NAME(_key_type);
 
 /* Define only the operations used by this collection. */
-#ifdef LWC_TMPL_HASHTABLE
+#ifdef LWC_TMPL_HASHSET
 #define LWC_TMPL_HASH_FN(type, member, hash_fn, match_fn, match_value, compare_fn) hash_fn
 #define LWC_TMPL_MATCH_FN(type, member, hash_fn, match_fn, match_value, compare_fn) match_fn
 #define LWC_TMPL_MATCH_VALUE(type, member, hash_fn, match_fn, match_value, compare_fn) match_value

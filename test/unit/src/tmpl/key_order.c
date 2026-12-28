@@ -3,7 +3,7 @@
  * @brief Checks explicit ordering of built-in keys across typed collections.
  */
 #include <lwc/avltree.h>
-#include <lwc/hashtable.h>
+#include <lwc/hashset.h>
 #include <lwc/heap.h>
 #include <lwc/rbtree.h>
 
@@ -16,7 +16,7 @@
 struct number {
 	unsigned int value;
 	struct lwc_rbtree_node tree_node;
-	struct lwc_hashtable_node hash_node;
+	struct lwc_hashset_node hash_node;
 };
 
 #define LWC_TEMPLATE LWC_RBTREE(ascending_tree, struct number, tree_node, LWC_KEY_UINT_ASC(value))
@@ -25,7 +25,7 @@ struct number {
 #define LWC_TEMPLATE LWC_RBTREE(descending_tree, struct number, tree_node, LWC_KEY_UINT_DESC(value))
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_HASHTABLE(number_table, struct number, hash_node, LWC_KEY_UINT_DESC(value))
+#define LWC_TEMPLATE LWC_HASHSET(number_set, struct number, hash_node, LWC_KEY_UINT_DESC(value))
 #include <lwc/template.h>
 
 /* Inserting 0 into [UINT_MAX] gives [0, UINT_MAX] with 1 between the two keys. */
@@ -70,24 +70,24 @@ static void test_uint_desc_orders_bounds_from_largest_to_smallest(void) {
 
 /* With descending keys, 4 still hashes to bucket 1 of 3 and a second 4 is rejected. */
 static void test_uint_desc_preserves_hash_and_equality(void) {
-	number_table table;
-	struct lwc_hashtable_node* buckets[3];
+	number_set set;
+	struct lwc_hashset_node* buckets[3];
 	struct number original = { .value = 4 };
 	struct number duplicate = { .value = 4 };
 	bool initialized;
 	bool inserted;
 
-	initialized = number_table_init(&table, buckets, 3);
+	initialized = number_set_init(&set, buckets, 3);
 	assert(initialized);
-	inserted = number_table_insert(&table, &original);
+	inserted = number_set_insert(&set, &original);
 	assert(inserted);
 
-	inserted = number_table_insert(&table, &duplicate);
+	inserted = number_set_insert(&set, &duplicate);
 
 	assert(!inserted);
 	assert(buckets[1] == &original.hash_node);
-	assert(number_table_find(&table, 4) == &original);
-	assert(number_table_find(&table, 1) == NULL);
+	assert(number_set_find(&set, 4) == &original);
+	assert(number_set_find(&set, 1) == NULL);
 }
 
 struct word {
@@ -170,7 +170,7 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 	assert(priority_heap_get_top(&heap) == &low);
 }
 
-/* Mixing hash tables, trees and heaps must leave no temporary macros. */
+/* Mixing hash sets, trees and heaps must leave no temporary macros. */
 #if defined(LWC_TMPL_NODE_TYPE) || defined(LWC_TMPL_TREE_INSERT)
 #error "Tree helpers leaked from a template"
 #endif
@@ -179,9 +179,9 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 #error "Key type or member helpers leaked from a template"
 #endif
 
-#if defined(LWC_TMPL_HASHTABLE) || defined(LWC_TMPL_HASH_FN) || defined(LWC_TMPL_MATCH_FN) || \
+#if defined(LWC_TMPL_HASHSET) || defined(LWC_TMPL_HASH_FN) || defined(LWC_TMPL_MATCH_FN) || \
 	defined(LWC_TMPL_MATCH_VALUE) || defined(LWC_HASH_FN) || defined(LWC_MATCH_FN) || defined(LWC_MATCH_VALUE)
-#error "Hash table helpers leaked from a template"
+#error "Hash set helpers leaked from a template"
 #endif
 
 #if defined(LWC_TMPL_COMPARE_FN) || defined(LWC_COMPARE_FN)

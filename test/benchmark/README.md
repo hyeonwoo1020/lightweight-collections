@@ -9,11 +9,11 @@ cmake --build build/benchmark --config Release --target benchmarks
 ctest --test-dir build/benchmark -C Release -L benchmark -V
 ```
 
-To build and run just the hash table benchmark, use the same configuration and run
+To build and run just the hash set benchmark, use the same configuration and run
 
 ```sh
-cmake --build build/benchmark --config Release --target benchmark_hashtable
-ctest --test-dir build/benchmark -C Release -R '^benchmark_hashtable$' -V
+cmake --build build/benchmark --config Release --target benchmark_hashset
+ctest --test-dir build/benchmark -C Release -R '^benchmark_hashset$' -V
 ```
 
 ### Reading the results
@@ -21,7 +21,7 @@ ctest --test-dir build/benchmark -C Release -R '^benchmark_hashtable$' -V
 Each row identifies the operation, item count (`n`) and scenario. After one
 warm-up batch, the runner takes seven samples and reports the median in
 nanoseconds per operation (`ns/op`). It times each step separately. For
-example, `hashtable.find_hit` measures lookups in an already populated table.
+example, `hashset.find_hit` measures lookups in an already populated set.
 
 | Items per batch | Batches per sample | Operations per sample |
 |---:|---:|---:|
@@ -48,7 +48,7 @@ build flags. Disable sanitizers and coverage when measuring performance.
 |---|---|
 | Linked list and forward list | Append, traverse from head to tail, remove from the head. Link the same array of nodes in address order (`sequential`) and in a fixed permutation (`shuffled`). |
 | N-ary tree | Append children to a single root, visit them in preorder, detach them in insertion order. |
-| Hash table, red-black tree and AVL tree | In the `default` scenario, insert shuffled even keys, look up each stored key, look up each adjacent odd key and remove known nodes. The hash table uses `n / 2 + 1` buckets. |
+| Hash set, red-black tree and AVL tree | In the `default` scenario, insert shuffled even keys, look up each stored key, look up each adjacent odd key and remove known nodes. The hash set uses `n / 2 + 1` buckets. |
 | Binary heap | Insert shuffled priorities, pop in ascending order. |
 | Queue and stack | Push to capacity, then pop in FIFO or LIFO order. |
 | Ring buffer | Fill, overwrite every slot, then pop the replacements. |
@@ -56,7 +56,7 @@ build flags. Disable sanitizers and coverage when measuring performance.
 | Array list | Append, read shuffled indices, repeatedly swap-remove at index zero. |
 | Memory pool and C allocator | Allocate all blocks, then free them in reverse order. Each `malloc` requests `sizeof(int_pool_block)` bytes. Pool initialization is excluded. |
 
-### Hash table load and collisions
+### Hash set load and collisions
 
 Load is the number of items divided by the number of buckets. The additional
 scenarios use the integer key modulo the bucket count. All missing keys

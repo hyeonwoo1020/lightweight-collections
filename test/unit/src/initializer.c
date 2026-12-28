@@ -6,7 +6,7 @@
 #include <lwc/avltree.h>
 #include <lwc/deque.h>
 #include <lwc/forwardlist.h>
-#include <lwc/hashtable.h>
+#include <lwc/hashset.h>
 #include <lwc/heap.h>
 #include <lwc/linkedlist.h>
 #include <lwc/mempool.h>
@@ -25,7 +25,7 @@ struct item {
 	struct lwc_linkedlist_node link;
 	struct lwc_forwardlist_node forward;
 	struct lwc_tree_node tree;
-	struct lwc_hashtable_node hash;
+	struct lwc_hashset_node hash;
 	struct lwc_rbtree_node rb;
 	struct lwc_avltree_node avl;
 	struct lwc_heap_node heap;
@@ -40,7 +40,7 @@ struct item {
 #define LWC_TEMPLATE LWC_TREE(item_tree, struct item, tree)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_HASHTABLE(item_table, struct item, hash, LWC_KEY_INT(key))
+#define LWC_TEMPLATE LWC_HASHSET(item_set, struct item, hash, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RBTREE(item_rbtree, struct item, rb, LWC_KEY_INT(key))
@@ -105,17 +105,17 @@ static void test_tree_initializer(void) {
 	assert(typed.tree.root == NULL);
 }
 
-/* Neither table has bucket storage or entries. */
-static void test_hashtable_initializer(void) {
-	static struct lwc_hashtable base = LWC_HASHTABLE_INITIALIZER;
-	static item_table typed = LWC_HASHTABLE_TMPL_INITIALIZER;
+/* Neither set has bucket storage or entries. */
+static void test_hashset_initializer(void) {
+	static struct lwc_hashset base = LWC_HASHSET_INITIALIZER;
+	static item_set typed = LWC_HASHSET_TMPL_INITIALIZER;
 
 	assert(base.buckets == NULL);
 	assert(base.bucket_count == 0);
 	assert(base.count == 0);
-	assert(typed.table.buckets == NULL);
-	assert(typed.table.bucket_count == 0);
-	assert(typed.table.count == 0);
+	assert(typed.set.buckets == NULL);
+	assert(typed.set.bucket_count == 0);
+	assert(typed.set.count == 0);
 }
 
 /* Both red-black trees have a null root and zero nodes. */
@@ -214,7 +214,7 @@ int main(void) {
 	test_linkedlist_initializer();
 	test_forwardlist_initializer();
 	test_tree_initializer();
-	test_hashtable_initializer();
+	test_hashset_initializer();
 	test_rbtree_initializer();
 	test_avltree_initializer();
 	test_heap_initializer();

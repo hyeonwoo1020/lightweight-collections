@@ -1,15 +1,15 @@
 /**
  * @file
- * @brief Built-in and custom key definitions for typed hash tables, trees and heaps.
+ * @brief Built-in and custom key definitions for typed hash sets, trees and heaps.
  *
- * @note Built-in keys and LWC_KEY_CUSTOM support LWC_HASHTABLE,
- *       LWC_RBTREE, LWC_AVLTREE and LWC_HEAP. Use LWC_KEY_HASHED for a hash table
+ * @note Built-in keys and LWC_KEY_CUSTOM support LWC_HASHSET,
+ *       LWC_RBTREE, LWC_AVLTREE and LWC_HEAP. Use LWC_KEY_HASHED for a hash set
  *       alone or LWC_KEY_ORDERED for a tree or heap.
  *       The member must have the specified type. Fixed-width definitions
  *       are available when <stdint.h> provides the corresponding type.
  * @note Built-in keys default to ascending order. Append _ASC or _DESC to
  *       select ascending or descending order in trees and heaps. Both
- *       orders use the same hash and equality rules in hash tables.
+ *       orders use the same hash and equality rules in hash sets.
  */
 #ifndef LWC_KEY_H
 #define LWC_KEY_H
@@ -19,12 +19,12 @@
 #include <stdint.h>
 #include <string.h>
 
-/* A table tests the match function's result against the supplied value
+/* A set tests the match function's result against the supplied value
  * (zero for a comparator, true for a predicate). Trees and heaps use the last field.
  * A missing operation is 0 so calling it fails at compile time. */
 
 /**
- * @brief Defines a key for hash tables, ordered trees and heaps.
+ * @brief Defines a key for hash sets, ordered trees and heaps.
  * @param type Key type passed by value.
  * @param member Name of the item member of this type.
  * @param compare_fn Function taking two keys and returning a negative int,
@@ -32,13 +32,13 @@
  * @param hash_fn Function that takes one key and returns a size_t hash.
  * @pre Declare both functions before including lwc/template.h. The ordering
  *      must remain consistent and keys that compare equal must hash alike.
- * @note Hash tables and trees reject equal keys. Heaps accept ties.
+ * @note Hash sets and trees reject equal keys. Heaps accept ties.
  */
 #define LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn) \
 	(type, member, hash_fn, compare_fn, 0, compare_fn)
 
 /**
- * @brief Defines a hash table key with a custom equality predicate.
+ * @brief Defines a hash set key with a custom equality predicate.
  * @param type Key type passed by value.
  * @param member Name of the item member of this type.
  * @param hash_fn Function that takes one key and returns a size_t hash.

@@ -9,7 +9,7 @@
 #include <lwc/avltree.h>
 #include <lwc/deque.h>
 #include <lwc/forwardlist.h>
-#include <lwc/hashtable.h>
+#include <lwc/hashset.h>
 #include <lwc/heap.h>
 #include <lwc/linkedlist.h>
 #include <lwc/mempool.h>
@@ -39,7 +39,7 @@ struct record {
 	int key;
 	struct lwc_forwardlist_node link;
 	struct lwc_tree_node tree;
-	struct lwc_hashtable_node hash;
+	struct lwc_hashset_node hash;
 	struct lwc_rbtree_node rb;
 	struct lwc_avltree_node avl;
 	struct lwc_heap_node heap;
@@ -54,7 +54,7 @@ struct record {
 #define LWC_TEMPLATE LWC_TREE(record_tree, struct record, tree)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_HASHTABLE(record_table, struct record, hash, LWC_KEY_INT(key))
+#define LWC_TEMPLATE LWC_HASHSET(record_set, struct record, hash, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RBTREE(record_rbtree, struct record, rb, LWC_KEY_INT(key))
@@ -114,14 +114,14 @@ static void test_tree_object_and_node_sizes(void) {
 	assert(sizeof(struct lwc_tree_node) == (is_32_bit ? 20u : 40u));
 }
 
-/* Check the fixed table, embedded node and separate bucket head independently. */
-static void test_hashtable_object_node_and_bucket_sizes(void) {
-	struct lwc_hashtable table;
+/* Check the fixed set, embedded node and separate bucket head independently. */
+static void test_hashset_object_node_and_bucket_sizes(void) {
+	struct lwc_hashset set;
 
-	assert(sizeof(struct lwc_hashtable) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(record_table) == sizeof(struct lwc_hashtable));
-	assert(sizeof(struct lwc_hashtable_node) == (is_32_bit ? 8u : 16u));
-	assert(sizeof(table.buckets[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(struct lwc_hashset) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(record_set) == sizeof(struct lwc_hashset));
+	assert(sizeof(struct lwc_hashset_node) == (is_32_bit ? 8u : 16u));
+	assert(sizeof(set.buckets[0]) == (is_32_bit ? 4u : 8u));
 }
 
 /* The red-black node size includes the color and trailing padding. */
@@ -244,7 +244,7 @@ int main(void) {
 	test_quick_start_list_with_two_items();
 	test_forwardlist_object_and_node_sizes();
 	test_tree_object_and_node_sizes();
-	test_hashtable_object_node_and_bucket_sizes();
+	test_hashset_object_node_and_bucket_sizes();
 	test_rbtree_object_and_node_sizes();
 	test_avltree_object_and_node_sizes();
 	test_heap_object_node_and_slot_sizes();

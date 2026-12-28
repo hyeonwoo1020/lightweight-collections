@@ -1,38 +1,38 @@
 /**
  * @file
- * @brief Generates a typed intrusive hash table for lwc/template.h.
+ * @brief Generates a typed intrusive hash set for lwc/template.h.
  */
-#include "lwc/hashtable.h"
+#include "lwc/hashset.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
 typedef struct LWC_TYPE {
-	struct lwc_hashtable table;
+	struct lwc_hashset set;
 } LWC_TYPE;
 
 typedef struct LWC_NAME(_iter) {
-	struct lwc_hashtable_iter iter;
+	struct lwc_hashset_iter iter;
 } LWC_NAME(_iter);
 
-#define LWC_TMPL_HASHTABLE
+#define LWC_TMPL_HASHSET
 #include "../internal/key_begin.h"
 
-#define LWC_TMPL_NODE_TYPE struct lwc_hashtable_node
+#define LWC_TMPL_NODE_TYPE struct lwc_hashset_node
 #include "../internal/from_node.h"
 #undef LWC_TMPL_NODE_TYPE
 
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self,
-		struct lwc_hashtable_node** lwc_buckets, size_t lwc_bucket_count) {
-	return lwc_hashtable_init(&lwc_self->table, lwc_buckets, lwc_bucket_count);
+		struct lwc_hashset_node** lwc_buckets, size_t lwc_bucket_count) {
+	return lwc_hashset_init(&lwc_self->set, lwc_buckets, lwc_bucket_count);
 }
 
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
-	lwc_hashtable_clear(&lwc_self->table);
+	lwc_hashset_clear(&lwc_self->set);
 }
 
-static inline LWC_ITEM_TYPE* LWC_NAME(_find_in_bucket)(struct lwc_hashtable_node* lwc_node,
+static inline LWC_ITEM_TYPE* LWC_NAME(_find_in_bucket)(struct lwc_hashset_node* lwc_node,
 		const LWC_NAME(_key_type)* lwc_key) {
 	LWC_ITEM_TYPE* lwc_item;
 
@@ -50,43 +50,43 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_find_in_bucket)(struct lwc_hashtable_node
 static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
 	const LWC_NAME(_key_type)* lwc_key = &lwc_item->LWC_KEY_MEMBER;
 	size_t lwc_hash = LWC_HASH_FN(*lwc_key);
-	size_t lwc_index = lwc_hash % lwc_self->table.bucket_count;
+	size_t lwc_index = lwc_hash % lwc_self->set.bucket_count;
 
-	if(LWC_NAME(_find_in_bucket)(lwc_self->table.buckets[lwc_index], lwc_key) != NULL)
+	if(LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], lwc_key) != NULL)
 		return false;
 
-	return lwc_hashtable_insert(&lwc_self->table, lwc_index, &lwc_item->LWC_NODE_MEMBER);
+	return lwc_hashset_insert(&lwc_self->set, lwc_index, &lwc_item->LWC_NODE_MEMBER);
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_find)(const LWC_TYPE* lwc_self,
 		LWC_NAME(_key_type) lwc_key) {
 	size_t lwc_hash = LWC_HASH_FN(lwc_key);
-	size_t lwc_index = lwc_hash % lwc_self->table.bucket_count;
+	size_t lwc_index = lwc_hash % lwc_self->set.bucket_count;
 
-	return LWC_NAME(_find_in_bucket)(lwc_self->table.buckets[lwc_index], &lwc_key);
+	return LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
 }
 
 static inline void LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_hashtable_remove(&lwc_self->table, &lwc_item->LWC_NODE_MEMBER);
+	lwc_hashset_remove(&lwc_self->set, &lwc_item->LWC_NODE_MEMBER);
 }
 
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
-	return lwc_hashtable_get_count(&lwc_self->table);
+	return lwc_hashset_get_count(&lwc_self->set);
 }
 
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return lwc_hashtable_is_empty(&lwc_self->table);
+	return lwc_hashset_is_empty(&lwc_self->set);
 }
 
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
-	lwc_hashtable_get_iter(&lwc_self->table, &lwc_iter->iter);
+	lwc_hashset_get_iter(&lwc_self->set, &lwc_iter->iter);
 }
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
-	return LWC_NAME(_from_node)(lwc_hashtable_iter_next(&lwc_iter->iter));
+	return LWC_NAME(_from_node)(lwc_hashset_iter_next(&lwc_iter->iter));
 }
 
 #include "../internal/key_end.h"
-#undef LWC_TMPL_HASHTABLE
+#undef LWC_TMPL_HASHSET
 
 #endif
