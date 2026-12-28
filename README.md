@@ -611,11 +611,18 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | Build and register unit tests in standalone builds. |
 | `LWC_INSTALL` | `ON` standalone, `OFF` as a subdirectory | Install the library, headers, license and CMake package. |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | Build the [allocator configuration API](include/lwc/allocator.h). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for all collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for all collections](test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
+
+#### Allocator configuration
+
+With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. The default pair is `malloc` and `free`. Existing collections do not use this setting.
+
+`lwc_set_allocator(&allocator)` copies both functions from a `struct lwc_allocator`. A NULL pointer or missing function returns `false` and preserves the current pair. Save the value returned by `lwc_get_allocator()` and use its `allocate` and `deallocate` functions together. A later change leaves saved copies intact. Synchronize changes with concurrent readers and writers.
 
 #### Using lwc in another CMake project
 
@@ -1249,11 +1256,18 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
 | `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h) 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 벤치마크](test/benchmark/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |
+
+#### 할당자 설정
+
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 기본 함수 쌍은 `malloc`과 `free`입니다. 기존 자료구조는 이 설정을 사용하지 않습니다.
+
+`lwc_set_allocator(&allocator)`는 `struct lwc_allocator`의 두 함수 포인터를 복사합니다. 인자나 함수 포인터 중 하나라도 `NULL`이면 기존 설정을 유지하고 `false`를 반환합니다. `lwc_get_allocator()`가 반환한 값을 저장해 두고 그 안의 `allocate`와 `deallocate`를 한 쌍으로 사용합니다. 설정을 변경해도 저장해 둔 값은 유지됩니다. 여러 스레드에서 설정을 변경할 때는 조회와 변경이 겹치지 않도록 호출자가 동기화합니다.
 
 #### 다른 CMake 프로젝트에서 lwc 사용하기
 

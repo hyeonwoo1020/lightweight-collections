@@ -20,6 +20,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(LWC_ENABLE_WERROR "Treat compiler warnings as errors" OFF)
 option(LWC_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(LWC_ENABLE_ALLOCATOR "Build the allocator configuration API" OFF)
 
 function(lwc_enable_warnings target)
     if(MSVC OR CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
@@ -68,6 +69,11 @@ add_library(lwc::lwc ALIAS lwc)
 target_compile_features(lwc PUBLIC c_std_99)
 target_include_directories(lwc PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 lwc_enable_warnings(lwc)
+
+if(LWC_ENABLE_ALLOCATOR)
+    target_sources(lwc PRIVATE src/allocator.c)
+    target_compile_definitions(lwc PUBLIC LWC_ENABLE_ALLOCATOR)
+endif()
 
 if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
     target_compile_options(lwc PUBLIC /Zc:preprocessor)

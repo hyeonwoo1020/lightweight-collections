@@ -9,6 +9,10 @@ function(lwc_add_test name source)
     set_tests_properties(${name} PROPERTIES LABELS unit)
 endfunction()
 
+if(LWC_ENABLE_ALLOCATOR)
+    lwc_add_test(allocator_test src/allocator.c)
+endif()
+
 lwc_add_test(linkedlist_test src/linkedlist.c)
 lwc_add_test(tmpl_linkedlist_test src/tmpl/linkedlist.c)
 lwc_add_test(forwardlist_test src/forwardlist.c)
