@@ -5,9 +5,9 @@
  * @note The caller supplies the bucket heads and the entry array. Keep both
  *       arrays at stable addresses and dedicated to this map while in use.
  *       The entry array determines capacity. Multiple keys can share a bucket.
- * @note Each entry stores a key by value and a non-NULL value pointer. Several
- *       keys may refer to the same object. Keep it alive until its last entry
- *       is removed. A pointer key is copied without copying its target.
+ * @note Each entry holds a copy of the key and value. Pointer values may be
+ *       NULL. The caller manages the objects referenced by keys and values.
+ * @pre Use output variables separate from the bucket and entry arrays.
  */
 #ifndef LWC_HASHMAP_H
 #define LWC_HASHMAP_H
@@ -23,7 +23,7 @@
 /**
  * @brief Configures a typed hash map for lwc/template.h.
  * @param map_type Name of the map type and prefix for its functions.
- * @param value_type Type of the objects referenced by the map, or void.
+ * @param value_type Assignable type stored in each entry, such as int or struct item*.
  * @param key Built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM definition.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per map type.
  * @code{.c}
@@ -31,12 +31,12 @@
  *
  * struct item { int data; };
  *
- * #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+ * #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
  * #include <lwc/template.h>
  * @endcode
  * @note The key definition names a member of the generated item_map_entry.
- *       The names node and value are reserved for its link and value pointer.
- *       The value object needs no embedded node or key.
+ *       The names node and value are reserved for its link and stored value.
+ *       The value needs no embedded node or key.
  * @note Pass an array of item_map_bucket and an array of item_map_entry to
  *       item_map_init. LWC_FOREACH yields const entries.
  */

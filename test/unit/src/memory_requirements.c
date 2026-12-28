@@ -58,7 +58,7 @@ struct record {
 #define LWC_TEMPLATE LWC_HASHSET(record_set, struct record, hash, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RBTREE(record_rbtree, struct record, rb, LWC_KEY_INT(key))

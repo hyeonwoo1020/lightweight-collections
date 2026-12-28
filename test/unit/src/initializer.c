@@ -44,7 +44,7 @@ struct item {
 #define LWC_TEMPLATE LWC_HASHSET(item_set, struct item, hash, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_INT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RBTREE(item_rbtree, struct item, rb, LWC_KEY_INT(key))

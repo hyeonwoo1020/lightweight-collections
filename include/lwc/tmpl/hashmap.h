@@ -18,7 +18,7 @@ typedef struct lwc_hashset_node* LWC_NAME(_bucket);
 typedef struct LWC_NAME(_entry) {
 	struct lwc_hashset_node node; /**< First member so a node pointer identifies the entry. */
 	LWC_NAME(_key_type) LWC_KEY_MEMBER; /**< Key supplied at insertion. */
-	LWC_ITEM_TYPE* value; /**< Caller-owned value. */
+	LWC_ITEM_TYPE value; /**< Copy of the supplied value. */
 } LWC_NAME(_entry);
 
 /** @brief A hash map backed by fixed bucket and entry arrays. */
@@ -89,20 +89,17 @@ static inline LWC_NAME(_entry)* LWC_NAME(_find_in_bucket)(struct lwc_hashset_nod
 }
 
 /**
- * @brief Associates a key with a value pointer.
+ * @brief Associates a key with a value.
  * @param[in,out] lwc_self Map to update.
  * @param[in] lwc_key Key to store by value.
- * @param[in] lwc_value Pointer to store.
- * @return true on success, false for a duplicate key, a NULL value or a full map.
+ * @param[in] lwc_value Value to store.
+ * @return true on success, false for a duplicate key or a full map.
  * @note Failure preserves all mappings. Different keys may share a value.
  */
 static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
-		LWC_ITEM_TYPE* lwc_value) {
+		LWC_ITEM_TYPE lwc_value) {
 	LWC_NAME(_entry)* lwc_entry;
 	size_t lwc_index;
-
-	if(lwc_value == NULL)
-		return false;
 
 	if(lwc_self->set.count == lwc_self->capacity)
 		return false;
@@ -125,36 +122,66 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
 }
 
 /**
+ * @brief Checks whether a key is present.
+ * @param[in] lwc_self Map to search.
+ * @param[in] lwc_key Key to find.
+ * @return true if the key is present, false otherwise.
+ * @note The stored value is never copied and may be NULL for pointer types.
+ */
+static inline bool LWC_NAME(_contains)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key) {
+	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+
+	return LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key) != NULL;
+}
+
+/**
  * @brief Looks up a value by key.
  * @param[in] lwc_self Map to search.
  * @param[in] lwc_key Key to find.
- * @return The stored pointer or NULL if the key is absent.
+ * @param[out] lwc_out Destination for the stored value.
+ * @return true on success, false if the key is absent or lwc_out is NULL.
+ * @note Failure leaves the output unchanged.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key) {
-	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
+		LWC_ITEM_TYPE* lwc_out) {
+	const LWC_NAME(_entry)* lwc_entry;
+	size_t lwc_index;
 
-	return lwc_entry == NULL ? NULL : lwc_entry->value;
+	if(lwc_out == NULL)
+		return false;
+
+	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+	if(lwc_entry == NULL)
+		return false;
+
+	*lwc_out = lwc_entry->value;
+	return true;
 }
 
 /**
  * @brief Removes the mapping for a key.
  * @param[in,out] lwc_self Map to update.
  * @param[in] lwc_key Key to remove.
- * @return The removed value pointer or NULL if the key is absent.
- * @note The entry slot can be reused immediately. The value remains caller-owned.
+ * @param[out] lwc_out Destination for the removed value, or NULL to discard it.
+ * @return true on success, false if the key is absent.
+ * @note Failure leaves the map and output unchanged. A removed slot can be reused immediately.
  */
-static inline LWC_ITEM_TYPE* LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key) {
+static inline bool LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
+		LWC_ITEM_TYPE* lwc_out) {
 	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
 	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
 
 	if(lwc_entry == NULL)
-		return NULL;
+		return false;
+
+	if(lwc_out != NULL)
+		*lwc_out = lwc_entry->value;
 
 	lwc_hashset_remove(&lwc_self->set, &lwc_entry->node);
 	lwc_entry->node.next = lwc_self->free_head;
 	lwc_self->free_head = &lwc_entry->node;
-	return lwc_entry->value;
+	return true;
 }
 
 /**

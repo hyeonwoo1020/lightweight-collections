@@ -24,7 +24,7 @@
 | [Intrusive singly linked list](#singly-linked-list) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [Job queue](examples/src/forwardlist.c) |
 | [Intrusive N-ary tree](#n-ary-tree) | [`<lwc/tree.h>`](include/lwc/tree.h) | [Device hierarchy](examples/src/tree.c) |
 | [Intrusive hash set](#hash-set) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [Collisions and 12-byte keys](examples/src/hashset.c) |
-| [Hash map](#hash-map) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [Two keys for one object](examples/src/hashmap.c) |
+| [Hash map](#hash-map) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [Integer counts and shared object pointers](examples/src/hashmap.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
 | [Intrusive binary heap](#binary-heap) | [`<lwc/heap.h>`](include/lwc/heap.h) | [Timer deadlines](examples/src/heap.c) |
@@ -154,7 +154,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Singly linked list | `12 + 4 × N` | `24 + 8 × N` |
 | N-ary tree | `4 + 20 × N` | `8 + 40 × N` |
 | Hash set | `12 + 8 × N + 4 × B` | `24 + 16 × N + 8 × B` |
-| Hash map with unsigned int keys | `24 + 16 × C + 4 × B` | `48 + 32 × C + 8 × B` |
+| Hash map with `unsigned int` keys and pointer values | `24 + 16 × C + 4 × B` | `48 + 32 × C + 8 × B` |
 | Red-black tree | `8 + 16 × N` | `16 + 32 × N` |
 | AVL tree | `8 + 16 × N` | `16 + 32 × N` |
 | Binary heap | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
@@ -169,7 +169,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 To include the items themselves, count each object once. Allow extra space for any active iterators.
 
 - **Intrusive collections** — Replace the term containing `N` with `N × sizeof(your_item_type)` to include the node, payload and padding. Keep the bucket array term for hash sets and the node pointer array term for heaps.
-- **Hash maps** — For other key types, use `C × sizeof(item_map_entry)` for the entry array. Add each distinct value object and any storage referenced by pointer keys.
+- **Hash maps** — The entry array takes `C × sizeof(item_map_entry)` bytes, including both keys and values. For pointer keys or values, add the size of each distinct object they reference.
 - **Queues, stacks, ring buffers, deques and array lists** — The array already includes the values. For pointers, add the size of each distinct object they reference.
 - **Memory pools** — The blocks already include space for the items.
 
@@ -379,29 +379,35 @@ The [shared key test](test/unit/src/tmpl/custom_key.c) uses one key definition a
 
 ### Hash map
 
-Pass the key and value pointer separately. The map stores both in a generated entry, so the value object needs no key or link. In the [example](examples/src/hashmap.c), keys `42` and `45` point to the same sensor. Removing `42` frees one slot and leaves `45` available for lookup.
+Pass the key and value separately. Each generated entry stores both, so the value needs no key or link. The second template argument is the exact type of `entry->value`. The [example](examples/src/hashmap.c) stores integer counts under string keys and a shared sensor pointer under keys `42` and `45`.
 
 ```c
 #include <lwc/hashmap.h>
+
+#define LWC_TEMPLATE LWC_HASHMAP(count_map, int, LWC_KEY_STR(key))
+#include <lwc/template.h>
 
 struct item {
 	const char* name;
 };
 
-#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
 #include <lwc/template.h>
 ```
 
 - **Storage** — Supply `item_map_bucket buckets[3]` and `item_map_entry entries[2]` for three buckets and room for two keys. Keep both arrays at stable addresses. The map uses the bucket chains in `lwc` and allocates no memory.
 - **Keys** — `LWC_KEY_UINT(key)` generates `entry->key`. The names `node` and `value` are reserved. Use [built-in keys](#built-in-keys), `LWC_KEY_HASHED` or `LWC_KEY_CUSTOM`. The map copies each key by value. For string keys, keep the original string alive and unchanged while stored.
-- **Values** — Keep each object alive until its last mapping is removed. Removing or clearing entries never frees the objects.
+- **Values** — Insertion copies the supplied value. A pointer value may be `NULL`. The caller manages the pointed-to objects. Keep each object alive until its last mapping is removed.
+- **Outputs** — Use a separate variable of the stored type, such as `int count` or `struct item* item`. Both `find` and `remove` return `true` even for a stored `0` or `NULL`. A missing key returns `false` and leaves the output unchanged.
+- **Migration** — To keep storing pointers, change the second argument from `T` to `T*`, including `void` to `void*`. Pass the output address to `find` and `remove` and check their return values. Use `contains` when you only need to know whether a key exists.
 
 | Call | Behavior |
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | Initializes an empty map. Returns `false` for a `NULL` array or zero size, leaving the map and arrays unchanged. |
-| `item_map_insert(&map, 42, &sensor)` | Returns `true` on insertion. A duplicate key, a `NULL` value or a full map returns `false` and preserves existing entries. |
-| `item_map_find(&map, 42)` | Returns the stored `struct item*` or `NULL` if absent. |
-| `item_map_remove(&map, 42)` | Returns the removed pointer or `NULL` if absent. The slot is immediately reusable. |
+| `item_map_insert(&map, 42, &sensor)` | Copies the value and returns `true`. A duplicate key or a full map returns `false` and preserves existing entries. |
+| `item_map_contains(&map, 42)` | Returns `true` if the key exists, without copying the value. |
+| `item_map_find(&map, 42, &item)` | Copies the stored pointer to `item` and returns `true`. A `NULL` output argument returns `false`. |
+| `item_map_remove(&map, 42, &item)` | Copies the removed pointer to `item` and returns `true`. Pass `NULL` to discard it. The slot is immediately reusable. |
 | `item_map_clear(&map)` | Empties the map and restores all slots. |
 | `LWC_FOREACH(item_map, &map, entry)` | Yields a `const item_map_entry*` in ascending bucket order, newest first within each bucket. You may remove the current entry by key before advancing. |
 
@@ -744,7 +750,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [침투형 단일 연결 리스트](#단일-연결-리스트) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [작업 큐](examples/src/forwardlist.c) |
 | [침투형 일반 트리](#일반-트리) | [`<lwc/tree.h>`](include/lwc/tree.h) | [장치 계층](examples/src/tree.c) |
 | [침투형 해시 집합](#해시-집합) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [해시 충돌과 12바이트 키](examples/src/hashset.c) |
-| [해시 맵](#해시-맵) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [한 객체에 두 키 연결](examples/src/hashmap.c) |
+| [해시 맵](#해시-맵) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [정수와 구조체 포인터 저장](examples/src/hashmap.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
 | [침투형 이진 힙](#이진-힙) | [`<lwc/heap.h>`](include/lwc/heap.h) | [타이머 예약 관리](examples/src/heap.c) |
@@ -874,7 +880,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 단일 연결 리스트 | `12 + 4 × N` | `24 + 8 × N` |
 | 일반 트리 | `4 + 20 × N` | `8 + 40 × N` |
 | 해시 집합 | `12 + 8 × N + 4 × B` | `24 + 16 × N + 8 × B` |
-| 해시 맵 (`unsigned int` 키) | `24 + 16 × C + 4 × B` | `48 + 32 × C + 8 × B` |
+| 해시 맵 (`unsigned int` 키, 포인터 값) | `24 + 16 × C + 4 × B` | `48 + 32 × C + 8 × B` |
 | 레드 블랙 트리 | `8 + 16 × N` | `16 + 32 × N` |
 | AVL 트리 | `8 + 16 × N` | `16 + 32 × N` |
 | 이진 힙 | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
@@ -889,7 +895,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
 
 - **노드 내장형 자료구조** — `N`이 들어간 항을 `N × sizeof(항목 타입)`으로 바꾸면 노드, 항목 데이터, 패딩이 모두 포함됩니다. 해시 집합의 버킷 배열과 이진 힙의 노드 포인터 배열은 계산식에 그대로 둡니다.
-- **해시 맵** — 다른 타입의 키를 사용하면 엔트리 배열의 크기를 `C × sizeof(item_map_entry)`로 계산합니다. 값 객체의 크기와 포인터 키가 가리키는 저장 공간도 각각 한 번씩 더합니다.
+- **해시 맵** — 엔트리 배열의 크기는 `C × sizeof(item_map_entry)`이며 키와 값이 모두 포함됩니다. 키나 값이 포인터이면 가리키는 각 객체의 크기를 한 번씩 더합니다.
 - **큐, 스택, 링 버퍼, 덱, 배열 리스트** — 배열에 값 자체가 포함됩니다. 포인터를 저장할 때는 가리키는 각 객체의 크기를 한 번씩 더합니다.
 - **메모리 풀** — 블록 크기에 항목을 저장할 공간이 이미 포함됩니다.
 
@@ -1099,29 +1105,35 @@ struct item {
 
 ### 해시 맵
 
-키와 값 포인터를 별도 인자로 전달합니다. 맵이 생성한 엔트리에 둘을 함께 저장하므로 값 객체에 키나 노드를 넣을 필요가 없습니다. [예제](examples/src/hashmap.c)에서는 키 `42`와 `45`가 같은 센서를 가리킵니다. `42`를 삭제하면 엔트리 한 칸이 비고, `45`로는 여전히 센서를 찾을 수 있습니다.
+키와 값을 별도 인자로 전달합니다. 맵이 생성한 엔트리에 둘을 함께 저장하므로 값에 키나 노드를 넣을 필요가 없습니다. 두 번째 템플릿 인자가 `entry->value`의 실제 타입입니다. [예제](examples/src/hashmap.c)에서는 문자열 키에 정수를 저장하고, 숫자 키 `42`와 `45`에 같은 센서의 포인터를 저장합니다.
 
 ```c
 #include <lwc/hashmap.h>
+
+#define LWC_TEMPLATE LWC_HASHMAP(count_map, int, LWC_KEY_STR(key))
+#include <lwc/template.h>
 
 struct item {
 	const char* name;
 };
 
-#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
 #include <lwc/template.h>
 ```
 
 - **저장 공간** — `item_map_bucket buckets[3]`과 `item_map_entry entries[2]`를 준비하면 버킷 3개에 최대 2개의 키를 저장할 수 있습니다. 두 배열의 주소를 유지합니다. 맵은 `lwc`의 버킷 연결 방식을 사용하며 메모리를 동적으로 할당하지 않습니다.
 - **키** — `LWC_KEY_UINT(key)`는 `entry->key` 멤버를 생성합니다. `node`와 `value`는 예약된 멤버 이름입니다. [기본 키](#기본-키), `LWC_KEY_HASHED`, `LWC_KEY_CUSTOM`을 사용할 수 있습니다. 맵은 키를 값으로 복사합니다. 문자열 키는 포인터만 복사하므로 저장하는 동안 원본 문자열의 수명과 내용을 유지합니다.
-- **값** — 해당 객체를 가리키는 마지막 키를 삭제할 때까지 객체의 수명을 유지합니다. 맵에서 항목을 삭제하거나 맵을 비워도 값 객체는 해제되지 않습니다.
+- **값** — 삽입할 때 전달한 값을 복사합니다. 포인터 값으로 `NULL`도 저장할 수 있습니다. 포인터가 가리키는 객체는 호출자가 관리하며, 해당 객체를 가리키는 마지막 키를 삭제할 때까지 객체의 수명을 유지합니다.
+- **출력** — `int count`나 `struct item* item`처럼 저장 타입과 같은 출력 변수를 별도로 준비합니다. 저장된 값이 `0`이나 `NULL`이어도 `find`와 `remove`는 `true`를 반환합니다. 키가 없으면 `false`를 반환하고 출력값을 그대로 둡니다.
+- **기존 코드 변경** — 포인터를 계속 저장하려면 두 번째 인자를 `T`에서 `T*`로, `void`에서 `void*`로 바꿉니다. `find`와 `remove`에 출력 변수의 주소를 전달하고 반환값으로 성공 여부를 확인합니다. 키의 존재 여부만 확인할 때는 `contains`를 사용합니다.
 
 | 호출 | 동작 |
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | 빈 맵으로 초기화합니다. 배열이 `NULL`이거나 크기가 0이면 맵과 두 배열을 그대로 두고 `false`를 반환합니다. |
-| `item_map_insert(&map, 42, &sensor)` | 삽입하면 `true`를 반환합니다. 키가 중복되거나 값이 `NULL`이거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
-| `item_map_find(&map, 42)` | 저장된 `struct item*`를 반환합니다. 키가 없으면 `NULL`을 반환합니다. |
-| `item_map_remove(&map, 42)` | 삭제한 값의 포인터를 반환합니다. 키가 없으면 `NULL`을 반환합니다. 빈자리는 즉시 재사용할 수 있습니다. |
+| `item_map_insert(&map, 42, &sensor)` | 값을 복사하고 `true`를 반환합니다. 키가 중복되거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
+| `item_map_contains(&map, 42)` | 값을 복사하지 않고 키가 있는지 확인합니다. 키가 있으면 `true`를 반환합니다. |
+| `item_map_find(&map, 42, &item)` | 저장된 포인터를 `item`에 복사하고 `true`를 반환합니다. 출력 인자가 `NULL`이면 `false`를 반환합니다. |
+| `item_map_remove(&map, 42, &item)` | 삭제한 항목의 포인터를 `item`에 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 빈자리는 즉시 재사용할 수 있습니다. |
 | `item_map_clear(&map)` | 맵을 비우고 모든 엔트리 슬롯을 다시 사용할 수 있게 합니다. |
 | `LWC_FOREACH(item_map, &map, entry)` | 버킷을 인덱스 오름차순으로 방문하고 각 버킷에서는 최근에 삽입한 순서로 `const item_map_entry*`를 반환합니다. 다음으로 넘어가기 전에 현재 엔트리를 키로 삭제할 수 있습니다. |
 

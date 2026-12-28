@@ -13,7 +13,7 @@ struct item {
 	int data;
 };
 
-#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
 #include <lwc/template.h>
 
 /* Initialization empties both buckets without writing to the unused entry. */
@@ -41,8 +41,10 @@ static void test_init_rejects_null_buckets_without_losing_mapping(void) {
 	item_map_bucket buckets[1];
 	item_map_entry entries[1];
 	struct item item = { 10 };
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 1, entries, 1);
 	assert(initialized);
@@ -52,7 +54,9 @@ static void test_init_rejects_null_buckets_without_losing_mapping(void) {
 	initialized = item_map_init(&map, NULL, 1, entries, 1);
 
 	assert(!initialized);
-	assert(item_map_find(&map, 1) == &item);
+	found = item_map_find(&map, 1, &result);
+	assert(found);
+	assert(result == &item);
 }
 
 /* A zero bucket count leaves the supplied bucket head untouched. */
@@ -87,8 +91,10 @@ static void test_init_rejects_zero_capacity_without_clearing_map(void) {
 	item_map_bucket buckets[1];
 	item_map_entry entries[1];
 	struct item item = { 30 };
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 1, entries, 1);
 	assert(initialized);
@@ -99,7 +105,9 @@ static void test_init_rejects_zero_capacity_without_clearing_map(void) {
 
 	assert(!initialized);
 	assert(item_map_get_capacity(&map) == 1);
-	assert(item_map_find(&map, 3) == &item);
+	found = item_map_find(&map, 3, &result);
+	assert(found);
+	assert(result == &item);
 }
 
 /* Changing the value object's only field leaves its external key 42 intact. */
@@ -108,8 +116,10 @@ static void test_find_uses_external_key_after_value_changes(void) {
 	item_map_bucket buckets[2];
 	item_map_entry entries[1];
 	struct item item = { 10 };
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 2, entries, 1);
 	assert(initialized);
@@ -118,26 +128,126 @@ static void test_find_uses_external_key_after_value_changes(void) {
 
 	item.data = 99;
 
-	assert(item_map_find(&map, 42) == &item);
-	assert(item_map_find(&map, 99) == NULL);
+	found = item_map_find(&map, 42, &result);
+	assert(found);
+	assert(result == &item);
+	assert(result->data == 99);
+	assert(!item_map_contains(&map, 99));
 	assert(item_map_get_count(&map) == 1);
 	assert(!item_map_is_empty(&map));
 }
 
-/* Rejecting NULL leaves the only slot available and the bucket empty. */
-static void test_insert_rejects_null_value(void) {
+/* In the chain [4, 1], the tail key stores NULL and key 7 shares the bucket but is absent. */
+static void test_contains_distinguishes_null_value_from_missing_key_in_chain(void) {
 	item_map map;
-	item_map_bucket buckets[1];
-	item_map_entry entries[1];
+	item_map_bucket buckets[3];
+	item_map_entry entries[2];
+	struct item four = { 40 };
 	bool initialized;
 	bool inserted;
 
-	initialized = item_map_init(&map, buckets, 1, entries, 1);
+	initialized = item_map_init(&map, buckets, 3, entries, 2);
 	assert(initialized);
+	assert(!item_map_contains(&map, 1));
 
 	inserted = item_map_insert(&map, 1, NULL);
+	assert(inserted);
+	inserted = item_map_insert(&map, 4, &four);
+	assert(inserted);
 
-	assert(!inserted);
+	assert(item_map_contains(&map, 4));
+	assert(item_map_contains(&map, 1));
+	assert(!item_map_contains(&map, 7));
+}
+
+/* A stored NULL occupies the only slot and can be found by its key. */
+static void test_find_succeeds_for_stored_null(void) {
+	item_map map;
+	item_map_bucket buckets[1];
+	item_map_entry entries[1];
+	struct item other = { 20 };
+	struct item* result = &other;
+	bool initialized;
+	bool inserted;
+	bool found;
+
+	initialized = item_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, NULL);
+	assert(inserted);
+
+	found = item_map_find(&map, 1, &result);
+
+	assert(found);
+	assert(result == NULL);
+	assert(item_map_is_full(&map));
+}
+
+/* A missing key leaves the output intact even when the bucket holds a NULL value. */
+static void test_find_missing_key_preserves_output(void) {
+	item_map map;
+	item_map_bucket buckets[1];
+	item_map_entry entries[1];
+	struct item other = { 20 };
+	struct item* result = &other;
+	bool initialized;
+	bool inserted;
+	bool found;
+
+	initialized = item_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, NULL);
+	assert(inserted);
+
+	found = item_map_find(&map, 2, &result);
+
+	assert(!found);
+	assert(result == &other);
+}
+
+/* A lookup without an output must fail and preserve the mapping. */
+static void test_find_rejects_null_output(void) {
+	item_map map;
+	item_map_bucket buckets[1];
+	item_map_entry entries[1];
+	struct item item = { 10 };
+	bool initialized;
+	bool inserted;
+	bool found;
+
+	initialized = item_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, &item);
+	assert(inserted);
+
+	found = item_map_find(&map, 1, NULL);
+
+	assert(!found);
+	assert(item_map_contains(&map, 1));
+	assert(entries[0].value == &item);
+}
+
+/* Removing the only key must copy its NULL value and empty the bucket. */
+static void test_remove_succeeds_for_stored_null(void) {
+	item_map map;
+	item_map_bucket buckets[1];
+	item_map_entry entries[1];
+	struct item other = { 20 };
+	struct item* result = &other;
+	bool initialized;
+	bool inserted;
+	bool removed;
+
+	initialized = item_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, NULL);
+	assert(inserted);
+
+	removed = item_map_remove(&map, 1, &result);
+
+	assert(removed);
+	assert(result == NULL);
+	assert(!item_map_contains(&map, 1));
 	assert(item_map_is_empty(&map));
 	assert(buckets[0] == NULL);
 }
@@ -149,8 +259,10 @@ static void test_insert_rejects_duplicate_at_tail_of_chain(void) {
 	item_map_entry entries[3];
 	struct item one = { 10 };
 	struct item four = { 40 };
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 3, entries, 3);
 	assert(initialized);
@@ -164,9 +276,13 @@ static void test_insert_rejects_duplicate_at_tail_of_chain(void) {
 	assert(!inserted);
 	assert(item_map_get_count(&map) == 2);
 	assert(!item_map_is_full(&map));
-	assert(item_map_find(&map, 1) == &one);
-	assert(item_map_find(&map, 4) == &four);
-	assert(item_map_find(&map, 7) == NULL);
+	found = item_map_find(&map, 1, &result);
+	assert(found);
+	assert(result == &one);
+	found = item_map_find(&map, 4, &result);
+	assert(found);
+	assert(result == &four);
+	assert(!item_map_contains(&map, 7));
 }
 
 /* With one slot, a second key fails even though its bucket is empty. */
@@ -175,8 +291,10 @@ static void test_insert_stops_at_entry_capacity(void) {
 	item_map_bucket buckets[2];
 	item_map_entry entries[1];
 	struct item item = { 10 };
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 2, entries, 1);
 	assert(initialized);
@@ -187,8 +305,10 @@ static void test_insert_stops_at_entry_capacity(void) {
 
 	assert(!inserted);
 	assert(item_map_is_full(&map));
-	assert(item_map_find(&map, 1) == &item);
-	assert(item_map_find(&map, 2) == NULL);
+	found = item_map_find(&map, 1, &result);
+	assert(found);
+	assert(result == &item);
+	assert(!item_map_contains(&map, 2));
 }
 
 /* Removing 1 from [4, 1] leaves [4] pointing to the same object. */
@@ -198,8 +318,11 @@ static void test_remove_preserves_other_key_for_shared_value(void) {
 	item_map_entry entries[2];
 	struct item item = { 10 };
 	struct item* removed;
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool success;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 3, entries, 2);
 	assert(initialized);
@@ -208,34 +331,44 @@ static void test_remove_preserves_other_key_for_shared_value(void) {
 	inserted = item_map_insert(&map, 4, &item);
 	assert(inserted);
 
-	removed = item_map_remove(&map, 1);
+	success = item_map_remove(&map, 1, &removed);
 
+	assert(success);
 	assert(removed == &item);
-	assert(item_map_find(&map, 1) == NULL);
-	assert(item_map_find(&map, 4) == &item);
+	assert(!item_map_contains(&map, 1));
+	found = item_map_find(&map, 4, &result);
+	assert(found);
+	assert(result == &item);
 	assert(item_map_get_count(&map) == 1);
 	assert(!item_map_is_full(&map));
 }
 
-/* A missing key in the same bucket leaves [1] unchanged. */
-static void test_remove_missing_key_returns_null(void) {
+/* A missing key in the same bucket leaves [1] and the output unchanged. */
+static void test_remove_missing_key_preserves_output(void) {
 	item_map map;
 	item_map_bucket buckets[1];
 	item_map_entry entries[1];
 	struct item item = { 10 };
-	struct item* removed;
+	struct item other = { 20 };
+	struct item* removed = &other;
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool success;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 1, entries, 1);
 	assert(initialized);
 	inserted = item_map_insert(&map, 1, &item);
 	assert(inserted);
 
-	removed = item_map_remove(&map, 2);
+	success = item_map_remove(&map, 2, &removed);
 
-	assert(removed == NULL);
-	assert(item_map_find(&map, 1) == &item);
+	assert(!success);
+	assert(removed == &other);
+	found = item_map_find(&map, 1, &result);
+	assert(found);
+	assert(result == &item);
 	assert(item_map_is_full(&map));
 }
 
@@ -248,8 +381,11 @@ static void test_insert_reuses_multiple_removed_slots(void) {
 	struct item second = { 20 };
 	struct item third = { 30 };
 	struct item* removed;
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool success;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 1, entries, 3);
 	assert(initialized);
@@ -259,9 +395,11 @@ static void test_insert_reuses_multiple_removed_slots(void) {
 	assert(inserted);
 	inserted = item_map_insert(&map, 3, &third);
 	assert(inserted);
-	removed = item_map_remove(&map, 2);
+	success = item_map_remove(&map, 2, &removed);
+	assert(success);
 	assert(removed == &second);
-	removed = item_map_remove(&map, 1);
+	success = item_map_remove(&map, 1, &removed);
+	assert(success);
 	assert(removed == &first);
 
 	inserted = item_map_insert(&map, 4, &first);
@@ -270,9 +408,15 @@ static void test_insert_reuses_multiple_removed_slots(void) {
 
 	assert(inserted);
 	assert(item_map_is_full(&map));
-	assert(item_map_find(&map, 3) == &third);
-	assert(item_map_find(&map, 4) == &first);
-	assert(item_map_find(&map, 5) == &second);
+	found = item_map_find(&map, 3, &result);
+	assert(found);
+	assert(result == &third);
+	found = item_map_find(&map, 4, &result);
+	assert(found);
+	assert(result == &first);
+	found = item_map_find(&map, 5, &result);
+	assert(found);
+	assert(result == &second);
 }
 
 /* Clearing [1] with one removed slot must allow a fresh chain [4, 3]. */
@@ -283,8 +427,11 @@ static void test_clear_restores_all_slots_after_removal(void) {
 	struct item first = { 10 };
 	struct item second = { 20 };
 	struct item* removed;
+	struct item* result;
 	bool initialized;
 	bool inserted;
+	bool success;
+	bool found;
 
 	initialized = item_map_init(&map, buckets, 1, entries, 2);
 	assert(initialized);
@@ -292,20 +439,25 @@ static void test_clear_restores_all_slots_after_removal(void) {
 	assert(inserted);
 	inserted = item_map_insert(&map, 2, &second);
 	assert(inserted);
-	removed = item_map_remove(&map, 2);
+	success = item_map_remove(&map, 2, &removed);
+	assert(success);
 	assert(removed == &second);
 
 	item_map_clear(&map);
 
 	assert(item_map_is_empty(&map));
-	assert(item_map_find(&map, 1) == NULL);
+	assert(!item_map_contains(&map, 1));
 	assert(buckets[0] == NULL);
 	inserted = item_map_insert(&map, 3, &first);
 	assert(inserted);
 	inserted = item_map_insert(&map, 4, &second);
 	assert(inserted);
-	assert(item_map_find(&map, 3) == &first);
-	assert(item_map_find(&map, 4) == &second);
+	found = item_map_find(&map, 3, &result);
+	assert(found);
+	assert(result == &first);
+	found = item_map_find(&map, 4, &result);
+	assert(found);
+	assert(result == &second);
 }
 
 /* Visit [2] then [3, 1]. Removing 3 during traversal must still yield 1. */
@@ -321,6 +473,7 @@ static void test_iter_next_visits_pairs_after_removing_current_entry(void) {
 	const item_map_entry* entry;
 	bool initialized;
 	bool inserted;
+	bool success;
 
 	initialized = item_map_init(&map, buckets, 2, entries, 3);
 	assert(initialized);
@@ -336,7 +489,8 @@ static void test_iter_next_visits_pairs_after_removing_current_entry(void) {
 	assert(entry != NULL && entry->key == 2 && entry->value == &two);
 	entry = item_map_iter_next(&iter);
 	assert(entry != NULL && entry->key == 3 && entry->value == &three);
-	removed = item_map_remove(&map, entry->key);
+	success = item_map_remove(&map, entry->key, &removed);
+	assert(success);
 	assert(removed == &three);
 
 	entry = item_map_iter_next(&iter);
@@ -345,7 +499,39 @@ static void test_iter_next_visits_pairs_after_removing_current_entry(void) {
 	assert(entry == NULL);
 }
 
-#define LWC_TEMPLATE LWC_HASHMAP(name_map, void, LWC_KEY_STR(name))
+#define LWC_TEMPLATE LWC_HASHMAP(count_map, int, LWC_KEY_STR(key))
+#include <lwc/template.h>
+
+/* A zero count is present until its key is removed without requesting the value. */
+static void test_remove_discards_zero_count_and_releases_slot(void) {
+	count_map map;
+	count_map_bucket buckets[1];
+	count_map_entry entries[1];
+	int count = 7;
+	bool initialized;
+	bool inserted;
+	bool found;
+	bool removed;
+
+	initialized = count_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = count_map_insert(&map, "apple", 0);
+	assert(inserted);
+	assert(count_map_contains(&map, "apple"));
+	found = count_map_find(&map, "apple", &count);
+	assert(found);
+	assert(count == 0);
+
+	removed = count_map_remove(&map, "apple", NULL);
+
+	assert(removed);
+	assert(!count_map_contains(&map, "apple"));
+	inserted = count_map_insert(&map, "pear", 4);
+	assert(inserted);
+	assert(entries[0].value == 4);
+}
+
+#define LWC_TEMPLATE LWC_HASHMAP(name_map, void*, LWC_KEY_STR(name))
 #include <lwc/template.h>
 
 /* Distinct buffers containing "cat" refer to one key in the generated name field. */
@@ -357,8 +543,10 @@ static void test_string_keys_compare_contents_and_preserve_original_pointer(void
 	char duplicate[] = "cat";
 	int value = 1;
 	int other = 2;
+	void* result;
 	bool initialized;
 	bool inserted;
+	bool found;
 
 	initialized = name_map_init(&map, buckets, 1, entries, 2);
 	assert(initialized);
@@ -369,8 +557,10 @@ static void test_string_keys_compare_contents_and_preserve_original_pointer(void
 
 	assert(!inserted);
 	assert(entries[0].name == original);
-	assert(name_map_find(&map, duplicate) == &value);
-	assert(name_map_find(&map, "Cat") == NULL);
+	found = name_map_find(&map, duplicate, &result);
+	assert(found);
+	assert(result == &value);
+	assert(!name_map_contains(&map, "Cat"));
 }
 
 struct point {
@@ -396,22 +586,65 @@ static void test_custom_struct_key_is_copied_and_compared_by_value(void) {
 	point_map_entry entries[1];
 	struct point key = { 1, 2 };
 	struct point original = { 1, 2 };
-	int value = 10;
-	int* removed;
+	int result;
+	int removed_value = 0;
 	bool initialized;
 	bool inserted;
+	bool found;
+	bool removed;
 
 	initialized = point_map_init(&map, buckets, 2, entries, 1);
 	assert(initialized);
-	inserted = point_map_insert(&map, key, &value);
+	inserted = point_map_insert(&map, key, 10);
 	assert(inserted);
 
 	key.y = 3;
 
-	assert(point_map_find(&map, key) == NULL);
-	assert(point_map_find(&map, original) == &value);
-	removed = point_map_remove(&map, original);
-	assert(removed == &value);
+	assert(!point_map_contains(&map, key));
+	assert(point_map_contains(&map, original));
+	found = point_map_find(&map, original, &result);
+	assert(found);
+	assert(result == 10);
+
+	removed = point_map_remove(&map, original, &removed_value);
+
+	assert(removed);
+	assert(removed_value == 10);
+	assert(!point_map_contains(&map, original));
+}
+
+#define LWC_TEMPLATE LWC_HASHMAP(position_map, struct point, LWC_KEY_UINT(id))
+#include <lwc/template.h>
+
+/* Editing the source and lookup result must leave the stored point (1, 2) intact. */
+static void test_struct_value_is_copied_on_insert_find_and_remove(void) {
+	position_map map;
+	position_map_bucket buckets[1];
+	position_map_entry entries[1];
+	struct point source = { 1, 2 };
+	struct point result;
+	struct point removed_value;
+	bool initialized;
+	bool inserted;
+	bool found;
+	bool removed;
+
+	initialized = position_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = position_map_insert(&map, 7, source);
+	assert(inserted);
+	source.x = 9;
+
+	found = position_map_find(&map, 7, &result);
+	assert(found);
+	assert(result.x == 1 && result.y == 2);
+	result.y = 8;
+
+	removed = position_map_remove(&map, 7, &removed_value);
+
+	assert(removed);
+	assert(removed_value.x == 1 && removed_value.y == 2);
+	assert(position_map_is_empty(&map));
 }
 
 #if defined(LWC_TEMPLATE) || defined(LWC_TMPL_HASHMAP) || defined(LWC_KEY_MEMBER) || \
@@ -426,16 +659,22 @@ int main(void) {
 	test_init_rejects_null_entries();
 	test_init_rejects_zero_capacity_without_clearing_map();
 	test_find_uses_external_key_after_value_changes();
-	test_insert_rejects_null_value();
+	test_contains_distinguishes_null_value_from_missing_key_in_chain();
+	test_find_succeeds_for_stored_null();
+	test_find_missing_key_preserves_output();
+	test_find_rejects_null_output();
+	test_remove_succeeds_for_stored_null();
 	test_insert_rejects_duplicate_at_tail_of_chain();
 	test_insert_stops_at_entry_capacity();
 	test_remove_preserves_other_key_for_shared_value();
-	test_remove_missing_key_returns_null();
+	test_remove_missing_key_preserves_output();
 	test_insert_reuses_multiple_removed_slots();
 	test_clear_restores_all_slots_after_removal();
 	test_iter_next_visits_pairs_after_removing_current_entry();
+	test_remove_discards_zero_count_and_releases_slot();
 	test_string_keys_compare_contents_and_preserve_original_pointer();
 	test_custom_struct_key_is_copied_and_compared_by_value();
+	test_struct_value_is_copied_on_insert_find_and_remove();
 
 	return 0;
 }

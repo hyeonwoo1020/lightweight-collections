@@ -20,7 +20,7 @@
 typedef struct lwc_hashset_node index_node;
 #define LWC_TEMPLATE LWC_HASHSET(item_index, struct item, node, LWC_KEY_UINT(key))
 #elif defined(BENCHMARK_HASHMAP)
-#define LWC_TEMPLATE LWC_HASHMAP(item_index, struct item, LWC_KEY_UINT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(item_index, struct item*, LWC_KEY_UINT(key))
 #elif defined(BENCHMARK_RBTREE)
 typedef struct lwc_rbtree_node index_node;
 #define LWC_TEMPLATE LWC_RBTREE(item_index, struct item, node, LWC_KEY_UINT(key))
@@ -60,12 +60,26 @@ static void check_count(size_t item_count) {
 	assert(item_index_get_count(&collection) == item_count);
 }
 
+/* All stored pointers in this workload are non-NULL, so NULL marks a miss. */
+static inline struct item* find_item(unsigned int key) {
+#ifdef BENCHMARK_HASHMAP
+	struct item* item;
+
+	if(!item_index_find(&collection, key, &item))
+		return NULL;
+
+	return item;
+#else
+	return item_index_find(&collection, key);
+#endif
+}
+
 /* Search for every inserted key in the same order. */
 static void find_hits(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		found[i] = item_index_find(&collection, items[i].key);
+		found[i] = find_item(items[i].key);
 	}
 }
 
@@ -82,7 +96,7 @@ static void find_misses(size_t item_count) {
 	size_t i;
 
 	for(i = 0; i < item_count; i++) {
-		found[i] = item_index_find(&collection, items[i].key + miss_offset);
+		found[i] = find_item(items[i].key + miss_offset);
 	}
 }
 
@@ -100,7 +114,7 @@ static void remove_items(size_t item_count) {
 
 	for(i = 0; i < item_count; i++) {
 #ifdef BENCHMARK_HASHMAP
-		item_index_remove(&collection, items[i].key);
+		item_index_remove(&collection, items[i].key, NULL);
 #else
 		item_index_remove(&collection, &items[i]);
 #endif

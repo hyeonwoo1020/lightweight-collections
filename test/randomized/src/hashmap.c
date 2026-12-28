@@ -12,14 +12,22 @@
 
 enum { KEY_COUNT = 19, CAPACITY = 7, BUCKET_COUNT = 3 };
 
-#define LWC_TEMPLATE LWC_HASHMAP(int_map, int, LWC_KEY_INT(key))
+#define LWC_TEMPLATE LWC_HASHMAP(int_map, int*, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
+struct expected_entry {
+	bool present;
+	int* value;
+};
+
 /* Check each key by lookup and ensure traversal yields every live mapping once. */
-static void check_map(const int_map* map, int* const* expected, size_t count) {
+static void check_map(const int_map* map, const struct expected_entry* expected, size_t count) {
 	bool seen[KEY_COUNT] = { false };
 	const int_map_entry* entry;
+	int sentinel = -1;
+	int* value;
 	int key;
+	bool found;
 
 	assert(int_map_get_count(map) == count);
 	assert(int_map_is_empty(map) == (count == 0));
@@ -28,32 +36,37 @@ static void check_map(const int_map* map, int* const* expected, size_t count) {
 		key = entry->key;
 		assert(key >= 0 && key < KEY_COUNT);
 		assert(!seen[key]);
-		assert(entry->value != NULL);
-		assert(entry->value == expected[key]);
+		assert(expected[key].present);
+		assert(entry->value == expected[key].value);
 		seen[key] = true;
 	}
 
 	for(key = 0; key < KEY_COUNT; key++) {
-		assert(seen[key] == (expected[key] != NULL));
-		assert(int_map_find(map, key) == expected[key]);
+		assert(seen[key] == expected[key].present);
+		assert(int_map_contains(map, key) == expected[key].present);
+		value = &sentinel;
+		found = int_map_find(map, key, &value);
+		assert(found == expected[key].present);
+		assert(value == (found ? expected[key].value : &sentinel));
 	}
 }
 
-/* Share four values across keys and repeatedly fill, empty and reuse slots. */
+/* Store shared pointers and NULL while repeatedly filling, emptying and reusing slots. */
 int main(void) {
 	int_map map;
 	int_map_bucket buckets[BUCKET_COUNT];
 	int_map_entry entries[CAPACITY];
 	int values[4] = { 10, 20, 30, 40 };
-	int* expected[KEY_COUNT] = { NULL };
+	struct expected_entry expected[KEY_COUNT] = { { false, NULL } };
 	size_t count = 0;
+	int sentinel = -1;
 	int* value;
-	int* removed;
 	int key;
 	int action;
 	int step;
 	bool initialized;
 	bool inserted;
+	bool removed;
 
 	initialized = int_map_init(&map, buckets, BUCKET_COUNT, entries, CAPACITY);
 	assert(initialized);
@@ -64,23 +77,26 @@ int main(void) {
 		if(action == 0) {
 			int_map_clear(&map);
 			for(key = 0; key < KEY_COUNT; key++) {
-				expected[key] = NULL;
+				expected[key].present = false;
 			}
 
 			count = 0;
 		} else if(action < 32) {
-			removed = int_map_remove(&map, key);
-			assert(removed == expected[key]);
-			if(removed != NULL) {
-				expected[key] = NULL;
+			value = &sentinel;
+			removed = int_map_remove(&map, key, &value);
+			assert(removed == expected[key].present);
+			assert(value == (removed ? expected[key].value : &sentinel));
+			if(removed) {
+				expected[key].present = false;
 				count--;
 			}
 		} else {
-			value = &values[rand() % 4];
+			value = action == 32 ? NULL : &values[rand() % 4];
 			inserted = int_map_insert(&map, key, value);
-			assert(inserted == (expected[key] == NULL && count < CAPACITY));
+			assert(inserted == (!expected[key].present && count < CAPACITY));
 			if(inserted) {
-				expected[key] = value;
+				expected[key].present = true;
+				expected[key].value = value;
 				count++;
 			}
 		}
