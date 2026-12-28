@@ -311,6 +311,98 @@ static void test_insert_stops_at_entry_capacity(void) {
 	assert(!item_map_contains(&map, 2));
 }
 
+/* A missing key in the same bucket must not consume the free slot or change [1]. */
+static void test_update_rejects_missing_key_with_space_available(void) {
+	item_map map;
+	item_map_bucket buckets[1];
+	item_map_entry entries[2];
+	struct item one = { 10 };
+	struct item two = { 20 };
+	bool initialized;
+	bool inserted;
+	bool updated;
+
+	initialized = item_map_init(&map, buckets, 1, entries, 2);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, &one);
+	assert(inserted);
+
+	updated = item_map_update(&map, 2, &two);
+
+	assert(!updated);
+	assert(item_map_get_count(&map) == 1);
+	assert(!item_map_contains(&map, 2));
+	assert(entries[0].key == 1 && entries[0].value == &one);
+}
+
+/* Updating the tail of the full chain [4, 1] must keep both entries in place. */
+static void test_update_preserves_full_chain_and_active_iterator(void) {
+	item_map map;
+	item_map_bucket buckets[3];
+	item_map_entry entries[2];
+	struct item shared = { 10 };
+	struct item replacement = { 20 };
+	item_map_iter iter;
+	const item_map_entry* entry;
+	bool initialized;
+	bool inserted;
+	bool updated;
+
+	initialized = item_map_init(&map, buckets, 3, entries, 2);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, &shared);
+	assert(inserted);
+	inserted = item_map_insert(&map, 4, &shared);
+	assert(inserted);
+	assert(item_map_is_full(&map));
+	item_map_get_iter(&map, &iter);
+	entry = item_map_iter_next(&iter);
+	assert(entry == &entries[1] && entry->key == 4);
+
+	updated = item_map_update(&map, 1, &replacement);
+
+	assert(updated);
+	assert(item_map_get_count(&map) == 2);
+	assert(buckets[1] == &entries[1].node);
+	assert(entries[1].node.next == &entries[0].node);
+	assert(entry->value == &shared);
+	entry = item_map_iter_next(&iter);
+	assert(entry == &entries[0] && entry->key == 1);
+	assert(entry->value == &replacement);
+	entry = item_map_iter_next(&iter);
+	assert(entry == NULL);
+}
+
+/* Replacing a pointer with NULL and back must keep the key present throughout. */
+static void test_update_accepts_null_as_new_and_existing_value(void) {
+	item_map map;
+	item_map_bucket buckets[1];
+	item_map_entry entries[1];
+	struct item item = { 10 };
+	struct item* result = &item;
+	bool initialized;
+	bool inserted;
+	bool updated;
+	bool found;
+
+	initialized = item_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = item_map_insert(&map, 1, &item);
+	assert(inserted);
+
+	updated = item_map_update(&map, 1, NULL);
+	assert(updated);
+	found = item_map_find(&map, 1, &result);
+	assert(found);
+	assert(result == NULL);
+
+	updated = item_map_update(&map, 1, &item);
+	assert(updated);
+	found = item_map_find(&map, 1, &result);
+	assert(found);
+	assert(result == &item);
+}
+
 /* Removing 1 from [4, 1] leaves [4] pointing to the same object. */
 static void test_remove_preserves_other_key_for_shared_value(void) {
 	item_map map;
@@ -502,6 +594,29 @@ static void test_iter_next_visits_pairs_after_removing_current_entry(void) {
 #define LWC_TEMPLATE LWC_HASHMAP(count_map, int, LWC_KEY_STR(key))
 #include <lwc/template.h>
 
+/* An equal string in a different buffer updates the count without replacing the key pointer. */
+static void test_update_preserves_original_string_key(void) {
+	count_map map;
+	count_map_bucket buckets[1];
+	count_map_entry entries[1];
+	char original[] = "apple";
+	char equivalent[] = "apple";
+	bool initialized;
+	bool inserted;
+	bool updated;
+
+	initialized = count_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = count_map_insert(&map, original, 4);
+	assert(inserted);
+
+	updated = count_map_update(&map, equivalent, 0);
+
+	assert(updated);
+	assert(entries[0].key == original);
+	assert(entries[0].value == 0);
+}
+
 /* A zero count is present until its key is removed without requesting the value. */
 static void test_remove_discards_zero_count_and_releases_slot(void) {
 	count_map map;
@@ -616,6 +731,29 @@ static void test_custom_struct_key_is_copied_and_compared_by_value(void) {
 #define LWC_TEMPLATE LWC_HASHMAP(position_map, struct point, LWC_KEY_UINT(id))
 #include <lwc/template.h>
 
+/* Replacing (1, 2) with (3, 4) must copy both coordinates independently of the source. */
+static void test_update_copies_struct_value(void) {
+	position_map map;
+	position_map_bucket buckets[1];
+	position_map_entry entries[1];
+	struct point original = { 1, 2 };
+	struct point replacement = { 3, 4 };
+	bool initialized;
+	bool inserted;
+	bool updated;
+
+	initialized = position_map_init(&map, buckets, 1, entries, 1);
+	assert(initialized);
+	inserted = position_map_insert(&map, 7, original);
+	assert(inserted);
+
+	updated = position_map_update(&map, 7, replacement);
+	replacement.x = 9;
+
+	assert(updated);
+	assert(entries[0].value.x == 3 && entries[0].value.y == 4);
+}
+
 /* Editing the source and lookup result must leave the stored point (1, 2) intact. */
 static void test_struct_value_is_copied_on_insert_find_and_remove(void) {
 	position_map map;
@@ -666,14 +804,19 @@ int main(void) {
 	test_remove_succeeds_for_stored_null();
 	test_insert_rejects_duplicate_at_tail_of_chain();
 	test_insert_stops_at_entry_capacity();
+	test_update_rejects_missing_key_with_space_available();
+	test_update_preserves_full_chain_and_active_iterator();
+	test_update_accepts_null_as_new_and_existing_value();
 	test_remove_preserves_other_key_for_shared_value();
 	test_remove_missing_key_preserves_output();
 	test_insert_reuses_multiple_removed_slots();
 	test_clear_restores_all_slots_after_removal();
 	test_iter_next_visits_pairs_after_removing_current_entry();
+	test_update_preserves_original_string_key();
 	test_remove_discards_zero_count_and_releases_slot();
 	test_string_keys_compare_contents_and_preserve_original_pointer();
 	test_custom_struct_key_is_copied_and_compared_by_value();
+	test_update_copies_struct_value();
 	test_struct_value_is_copied_on_insert_find_and_remove();
 
 	return 0;

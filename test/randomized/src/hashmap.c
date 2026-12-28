@@ -66,6 +66,7 @@ int main(void) {
 	int step;
 	bool initialized;
 	bool inserted;
+	bool updated;
 	bool removed;
 
 	initialized = int_map_init(&map, buckets, BUCKET_COUNT, entries, CAPACITY);
@@ -81,7 +82,7 @@ int main(void) {
 			}
 
 			count = 0;
-		} else if(action < 32) {
+		} else if(action < 24) {
 			value = &sentinel;
 			removed = int_map_remove(&map, key, &value);
 			assert(removed == expected[key].present);
@@ -90,8 +91,14 @@ int main(void) {
 				expected[key].present = false;
 				count--;
 			}
+		} else if(action < 40) {
+			value = action == 24 ? NULL : &values[rand() % 4];
+			updated = int_map_update(&map, key, value);
+			assert(updated == expected[key].present);
+			if(updated)
+				expected[key].value = value;
 		} else {
-			value = action == 32 ? NULL : &values[rand() % 4];
+			value = action == 40 ? NULL : &values[rand() % 4];
 			inserted = int_map_insert(&map, key, value);
 			assert(inserted == (!expected[key].present && count < CAPACITY));
 			if(inserted) {

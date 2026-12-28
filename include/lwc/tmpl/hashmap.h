@@ -122,6 +122,27 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
 }
 
 /**
+ * @brief Replaces the value of an existing key.
+ * @param[in,out] lwc_self Map to update.
+ * @param[in] lwc_key Key to find.
+ * @param[in] lwc_value New value to store.
+ * @return true on success, false if the key is absent.
+ * @note Updating a full map is allowed. The stored key, entry location,
+ *       count and iteration order remain unchanged.
+ */
+static inline bool LWC_NAME(_update)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
+		LWC_ITEM_TYPE lwc_value) {
+	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+
+	if(lwc_entry == NULL)
+		return false;
+
+	lwc_entry->value = lwc_value;
+	return true;
+}
+
+/**
  * @brief Checks whether a key is present.
  * @param[in] lwc_self Map to search.
  * @param[in] lwc_key Key to find.
@@ -234,8 +255,8 @@ static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)
  * @brief Returns the next entry and advances the iterator.
  * @param[in,out] lwc_iter Iterator initialized by the generated get_iter function.
  * @return A read-only entry pointer or NULL when exhausted.
- * @note You may remove the current entry by key before advancing. Other changes
- *       to the map invalidate the iterator.
+ * @note You may update values or remove the current entry by key before advancing.
+ *       Other changes to the map invalidate the iterator.
  */
 static inline const LWC_NAME(_entry)* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	return (const LWC_NAME(_entry)*)(const void*)lwc_hashset_iter_next(&lwc_iter->iter);

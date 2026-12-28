@@ -397,7 +397,7 @@ struct item {
 
 - **Storage** — Supply `item_map_bucket buckets[3]` and `item_map_entry entries[2]` for three buckets and room for two keys. Keep both arrays at stable addresses. The map uses the bucket chains in `lwc` and allocates no memory.
 - **Keys** — `LWC_KEY_UINT(key)` generates `entry->key`. The names `node` and `value` are reserved. Use [built-in keys](#built-in-keys), `LWC_KEY_HASHED` or `LWC_KEY_CUSTOM`. The map copies each key by value. For string keys, keep the original string alive and unchanged while stored.
-- **Values** — Insertion copies the supplied value. A pointer value may be `NULL`. The caller manages the pointed-to objects. Keep each object alive until its last mapping is removed.
+- **Values** — `insert` and `update` copy the supplied value. A pointer value may be `NULL`. The caller manages the pointed-to objects. Keep each object alive while any entry refers to it. Replacing a pointer never frees the previous object.
 - **Outputs** — Use a separate variable of the stored type, such as `int count` or `struct item* item`. Both `find` and `remove` return `true` even for a stored `0` or `NULL`. A missing key returns `false` and leaves the output unchanged.
 - **Migration** — To keep storing pointers, change the second argument from `T` to `T*`, including `void` to `void*`. Pass the output address to `find` and `remove` and check their return values. Use `contains` when you only need to know whether a key exists.
 
@@ -405,13 +405,14 @@ struct item {
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | Initializes an empty map. Returns `false` for a `NULL` array or zero size, leaving the map and arrays unchanged. |
 | `item_map_insert(&map, 42, &sensor)` | Copies the value and returns `true`. A duplicate key or a full map returns `false` and preserves existing entries. |
+| `item_map_update(&map, 42, &motor)` | Replaces only the value and returns `true`, even when full. A missing key returns `false` and leaves the map unchanged. |
 | `item_map_contains(&map, 42)` | Returns `true` if the key exists, without copying the value. |
 | `item_map_find(&map, 42, &item)` | Copies the stored pointer to `item` and returns `true`. A `NULL` output argument returns `false`. |
 | `item_map_remove(&map, 42, &item)` | Copies the removed pointer to `item` and returns `true`. Pass `NULL` to discard it. The slot is immediately reusable. |
 | `item_map_clear(&map)` | Empties the map and restores all slots. |
-| `LWC_FOREACH(item_map, &map, entry)` | Yields a `const item_map_entry*` in ascending bucket order, newest first within each bucket. You may remove the current entry by key before advancing. |
+| `LWC_FOREACH(item_map, &map, entry)` | Yields a `const item_map_entry*` in ascending bucket order, newest first within each bucket. You may update values without changing the order or remove the current entry by key before advancing. |
 
-With constant-time key operations and a bounded load factor, insertion, lookup and removal take O(1) on average for well-distributed hashes and O(n) in the worst case. Initialization and clearing take O(b) for b buckets. Traversing n entries takes O(b + n).
+With constant-time key operations and a bounded load factor, insertion, lookup, update and removal take O(1) on average for well-distributed hashes and O(n) in the worst case. Initialization and clearing take O(b) for b buckets. Traversing n entries takes O(b + n).
 
 ### Red-black tree
 
@@ -1123,7 +1124,7 @@ struct item {
 
 - **저장 공간** — `item_map_bucket buckets[3]`과 `item_map_entry entries[2]`를 준비하면 버킷 3개에 최대 2개의 키를 저장할 수 있습니다. 두 배열의 주소를 유지합니다. 맵은 `lwc`의 버킷 연결 방식을 사용하며 메모리를 동적으로 할당하지 않습니다.
 - **키** — `LWC_KEY_UINT(key)`는 `entry->key` 멤버를 생성합니다. `node`와 `value`는 예약된 멤버 이름입니다. [기본 키](#기본-키), `LWC_KEY_HASHED`, `LWC_KEY_CUSTOM`을 사용할 수 있습니다. 맵은 키를 값으로 복사합니다. 문자열 키는 포인터만 복사하므로 저장하는 동안 원본 문자열의 수명과 내용을 유지합니다.
-- **값** — 삽입할 때 전달한 값을 복사합니다. 포인터 값으로 `NULL`도 저장할 수 있습니다. 포인터가 가리키는 객체는 호출자가 관리하며, 해당 객체를 가리키는 마지막 키를 삭제할 때까지 객체의 수명을 유지합니다.
+- **값** — `insert`와 `update`는 전달한 값을 복사합니다. 포인터 값으로 `NULL`도 저장할 수 있습니다. 호출자는 해당 객체를 가리키는 엔트리가 있는 동안 객체의 수명을 유지합니다. 포인터를 교체해도 기존 객체는 해제되지 않습니다.
 - **출력** — `int count`나 `struct item* item`처럼 저장 타입과 같은 출력 변수를 별도로 준비합니다. 저장된 값이 `0`이나 `NULL`이어도 `find`와 `remove`는 `true`를 반환합니다. 키가 없으면 `false`를 반환하고 출력값을 그대로 둡니다.
 - **기존 코드 변경** — 포인터를 계속 저장하려면 두 번째 인자를 `T`에서 `T*`로, `void`에서 `void*`로 바꿉니다. `find`와 `remove`에 출력 변수의 주소를 전달하고 반환값으로 성공 여부를 확인합니다. 키의 존재 여부만 확인할 때는 `contains`를 사용합니다.
 
@@ -1131,13 +1132,14 @@ struct item {
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | 빈 맵으로 초기화합니다. 배열이 `NULL`이거나 크기가 0이면 맵과 두 배열을 그대로 두고 `false`를 반환합니다. |
 | `item_map_insert(&map, 42, &sensor)` | 값을 복사하고 `true`를 반환합니다. 키가 중복되거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
+| `item_map_update(&map, 42, &motor)` | 맵이 가득 차 있어도 기존 키의 값만 교체하고 `true`를 반환합니다. 키가 없으면 맵을 그대로 두고 `false`를 반환합니다. |
 | `item_map_contains(&map, 42)` | 값을 복사하지 않고 키가 있는지 확인합니다. 키가 있으면 `true`를 반환합니다. |
 | `item_map_find(&map, 42, &item)` | 저장된 포인터를 `item`에 복사하고 `true`를 반환합니다. 출력 인자가 `NULL`이면 `false`를 반환합니다. |
 | `item_map_remove(&map, 42, &item)` | 삭제한 항목의 포인터를 `item`에 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 빈자리는 즉시 재사용할 수 있습니다. |
 | `item_map_clear(&map)` | 맵을 비우고 모든 엔트리 슬롯을 다시 사용할 수 있게 합니다. |
-| `LWC_FOREACH(item_map, &map, entry)` | 버킷을 인덱스 오름차순으로 방문하고 각 버킷에서는 최근에 삽입한 순서로 `const item_map_entry*`를 반환합니다. 다음으로 넘어가기 전에 현재 엔트리를 키로 삭제할 수 있습니다. |
+| `LWC_FOREACH(item_map, &map, entry)` | 버킷을 인덱스 오름차순으로 방문하고 각 버킷에서는 최근에 삽입한 순서로 `const item_map_entry*`를 반환합니다. 순회 중에 값을 갱신해도 순서는 유지됩니다. 다음으로 넘어가기 전에 현재 엔트리를 키로 삭제할 수 있습니다. |
 
-키 연산이 O(1)이고 해시값이 고르게 분포하며 버킷당 평균 항목 수가 일정하면 삽입, 조회, 삭제는 평균 O(1)입니다. 최악의 경우 O(n)입니다. 버킷이 b개이고 항목이 n개일 때 초기화와 비우기는 O(b), 전체 순회는 O(b + n)입니다.
+키 연산이 O(1)이고 해시값이 고르게 분포하며 버킷당 평균 항목 수가 일정하면 삽입, 조회, 갱신, 삭제는 평균 O(1)입니다. 최악의 경우 O(n)입니다. 버킷이 b개이고 항목이 n개일 때 초기화와 비우기는 O(b), 전체 순회는 O(b + n)입니다.
 
 ### 레드 블랙 트리
 

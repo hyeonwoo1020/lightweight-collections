@@ -21,11 +21,16 @@ static bool examples_int(void) {
 	if(!count_map_insert(&counts, "pear", 4))
 		return false;
 
-	/* A zero count is a stored value. Removing a key makes it absent. */
+	/* A zero count is a stored value. */
 	if(!count_map_find(&counts, "apple", &count))
 		return false;
 
 	printf("Apples: %d\n", count);
+
+	/* Both slots are occupied, but an existing count can still change. */
+	if(!count_map_update(&counts, "pear", 6))
+		return false;
+
 	if(!count_map_remove(&counts, "pear", &count))
 		return false;
 
@@ -66,7 +71,11 @@ static bool examples_struct_pointer(void) {
 	if(!item_map_remove(&map, 42, NULL))
 		return false;
 
-	if(!item_map_insert(&map, 7, &motor))
+	if(!item_map_insert(&map, 7, NULL))
+		return false;
+
+	/* Assign the motor to the key reserved with a NULL value. */
+	if(!item_map_update(&map, 7, &motor))
 		return false;
 
 	if(item_map_find(&map, 45, &item) && item != NULL)
