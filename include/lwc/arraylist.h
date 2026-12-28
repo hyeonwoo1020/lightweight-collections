@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Array list with fixed or explicitly resizable storage.
+ * @brief Array list with fixed or automatically growing storage.
  *
  * @note The caller supplies the array for LWC_ARRAYLIST.
  *       Each slot holds a copy of the supplied value.
@@ -11,7 +11,7 @@
  * @pre Use output variables separate from the array.
  * @note Entries occupy slots 0 through count - 1. Inserting or removing
  *       an entry in order shifts the following entries in O(n) time.
- *       Traversal and resizing take O(n) time. Other operations take O(1).
+ *       Traversal and growth take O(n) time. Other operations take O(1).
  */
 #ifndef LWC_ARRAYLIST_H
 #define LWC_ARRAYLIST_H
@@ -52,9 +52,9 @@
  * @param list_type Name of the list type and prefix for its functions.
  * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
- * @note Use init(self, capacity) to allocate the array, resize(self, capacity)
- *       to change its capacity explicitly and fini(self) to release it.
- *       Insertion never grows the array. The caller owns any pointed-to objects.
+ * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
+ *       Insertion doubles a full array or returns false on overflow or allocation failure.
+ *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.
  */
 #define LWC_ARRAYLIST_DYNAMIC(list_type, item_type) \
 	("lwc/tmpl/arraylist.h", list_type, item_type, (), (), 1)

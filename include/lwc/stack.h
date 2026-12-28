@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief LIFO stack with fixed or explicitly resizable storage.
+ * @brief LIFO stack with fixed or automatically growing storage.
  *
  * @note The caller supplies the array for LWC_STACK.
  *       Each slot holds a copy of the supplied value.
@@ -9,7 +9,7 @@
  *       Iteration returns slot addresses that may hold different values
  *       after a change.
  * @pre Use output variables separate from the array.
- * @note Traversal and resizing take O(n) time. Other operations take O(1).
+ * @note Traversal and growth take O(n) time. Other operations take O(1).
  */
 #ifndef LWC_STACK_H
 #define LWC_STACK_H
@@ -50,9 +50,9 @@
  * @param stack_type Name of the stack type and prefix for its functions.
  * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
- * @note Use init(self, capacity) to allocate the array, resize(self, capacity)
- *       to change its capacity explicitly and fini(self) to release it.
- *       Insertion never grows the array. The caller owns any pointed-to objects.
+ * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
+ *       Insertion doubles a full array or returns false on overflow or allocation failure.
+ *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.
  */
 #define LWC_STACK_DYNAMIC(stack_type, item_type) \
 	("lwc/tmpl/stack.h", stack_type, item_type, (), (), 1)

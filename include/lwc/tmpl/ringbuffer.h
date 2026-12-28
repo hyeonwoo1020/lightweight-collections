@@ -29,7 +29,9 @@ static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset
 
 #if LWC_DYNAMIC
 #define LWC_TMPL_CIRCULAR
+#define LWC_TMPL_RINGBUFFER
 #include "../internal/dynamic.h"
+#undef LWC_TMPL_RINGBUFFER
 #undef LWC_TMPL_CIRCULAR
 #else
 /**

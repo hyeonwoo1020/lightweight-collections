@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks storage ownership and explicit resizing of dynamic collections.
+ * @brief Checks storage ownership and growth of dynamic collections.
  */
 #include <lwc/allocator.h>
 #include <lwc/arraylist.h>
@@ -153,8 +153,8 @@ static void test_init_preserves_state_on_allocation_failure(void) {
 	assert(queue.head == 0);
 }
 
-/* A full [1] rejects 2 without allocating a second slot. */
-static void test_push_never_grows_a_full_queue(void) {
+/* Pushing 2 into [1] grows the queue to [1, 2]. */
+static void test_push_doubles_a_full_queue(void) {
 	int_queue queue;
 	size_t before;
 	bool success;
@@ -167,10 +167,11 @@ static void test_push_never_grows_a_full_queue(void) {
 
 	success = int_queue_push(&queue, 2);
 
-	assert(!success);
-	assert(requests == before);
-	assert(queue.capacity == 1);
+	assert(success);
+	assert(requests == before + 1);
+	assert(queue.capacity == 2);
 	assert(queue.items[0] == 1);
+	assert(queue.items[1] == 2);
 	int_queue_fini(&queue);
 }
 
@@ -200,113 +201,113 @@ static void test_clear_keeps_storage(void) {
 
 /* A zero-initialized collection has no owned array to resize. */
 static void test_resize_requires_initialized_storage(void) {
-	int_queue queue = LWC_QUEUE_TMPL_INITIALIZER;
+	int_buffer buffer = LWC_RINGBUFFER_TMPL_INITIALIZER;
 	size_t before = requests;
 	bool resized;
 
-	resized = int_queue_resize(&queue, 2);
+	resized = int_buffer_resize(&buffer, 2);
 
 	assert(!resized);
 	assert(requests == before);
-	assert(queue.items == NULL);
+	assert(buffer.items == NULL);
 }
 
 /* Even an empty collection must keep at least one slot. */
 static void test_resize_rejects_zero_capacity_when_empty(void) {
-	int_queue queue;
+	int_buffer buffer;
 	int* items;
 	bool success;
 
-	success = int_queue_init(&queue, 1);
+	success = int_buffer_init(&buffer, 1);
 	assert(success);
-	items = queue.items;
+	items = buffer.items;
 
-	success = int_queue_resize(&queue, 0);
+	success = int_buffer_resize(&buffer, 0);
 
 	assert(!success);
-	assert(queue.items == items);
-	assert(queue.capacity == 1);
-	int_queue_fini(&queue);
+	assert(buffer.items == items);
+	assert(buffer.capacity == 1);
+	int_buffer_fini(&buffer);
 }
 
 /* Shrinking [1, 2] to one slot would discard a live element. */
 static void test_resize_rejects_capacity_below_count(void) {
-	int_queue queue;
+	int_buffer buffer;
 	size_t before;
 	bool success;
 
-	success = int_queue_init(&queue, 2);
+	success = int_buffer_init(&buffer, 2);
 	assert(success);
-	success = int_queue_push(&queue, 1);
+	success = int_buffer_push(&buffer, 1);
 	assert(success);
-	success = int_queue_push(&queue, 2);
+	success = int_buffer_push(&buffer, 2);
 	assert(success);
 	before = requests;
 
-	success = int_queue_resize(&queue, 1);
+	success = int_buffer_resize(&buffer, 1);
 
 	assert(!success);
 	assert(requests == before);
-	assert(queue.capacity == 2);
-	assert(queue.count == 2);
-	assert(queue.items[0] == 1);
-	assert(queue.items[1] == 2);
-	int_queue_fini(&queue);
+	assert(buffer.capacity == 2);
+	assert(buffer.count == 2);
+	assert(buffer.items[0] == 1);
+	assert(buffer.items[1] == 2);
+	int_buffer_fini(&buffer);
 }
 
 /* Keeping the same capacity preserves the allocation and every slot address. */
 static void test_resize_equal_capacity_skips_allocation(void) {
-	int_queue queue;
+	int_buffer buffer;
 	int* items;
 	size_t before;
 	bool success;
 
-	success = int_queue_init(&queue, 2);
+	success = int_buffer_init(&buffer, 2);
 	assert(success);
-	items = queue.items;
+	items = buffer.items;
 	before = requests;
 
-	success = int_queue_resize(&queue, 2);
+	success = int_buffer_resize(&buffer, 2);
 
 	assert(success);
 	assert(requests == before);
-	assert(queue.items == items);
-	int_queue_fini(&queue);
+	assert(buffer.items == items);
+	int_buffer_fini(&buffer);
 }
 
 /* Allocation failure leaves [2] in the second slot and keeps the original array. */
 static void test_resize_failure_preserves_old_array_and_head(void) {
-	int_queue queue;
+	int_buffer buffer;
 	int* items;
 	size_t before = releases;
 	bool success;
 
-	success = int_queue_init(&queue, 2);
+	success = int_buffer_init(&buffer, 2);
 	assert(success);
-	success = int_queue_push(&queue, 1);
+	success = int_buffer_push(&buffer, 1);
 	assert(success);
-	success = int_queue_push(&queue, 2);
+	success = int_buffer_push(&buffer, 2);
 	assert(success);
-	success = int_queue_pop(&queue, NULL);
+	success = int_buffer_pop(&buffer, NULL);
 	assert(success);
-	items = queue.items;
+	items = buffer.items;
 
 	fail_allocation = true;
-	success = int_queue_resize(&queue, 3);
+	success = int_buffer_resize(&buffer, 3);
 	fail_allocation = false;
 
 	assert(!success);
 	assert(releases == before);
-	assert(queue.items == items);
-	assert(queue.capacity == 2);
-	assert(queue.count == 1);
-	assert(queue.head == 1);
-	assert(queue.items[1] == 2);
-	int_queue_fini(&queue);
+	assert(buffer.items == items);
+	assert(buffer.capacity == 2);
+	assert(buffer.count == 1);
+	assert(buffer.head == 1);
+	assert(buffer.items[1] == 2);
+	int_buffer_fini(&buffer);
 }
 
-/* The wrapped slots [3, 2] represent [2, 3]. Growing gives [2, 3, _]. */
-static void test_resize_grows_wrapped_queue_in_fifo_order(void) {
+/* Pushing 4 into the wrapped slots [3, 2] gives [2, 3, 4, _]. */
+static void test_push_grows_wrapped_queue_in_fifo_order(void) {
 	int_queue queue;
 	size_t before = releases;
 	int value;
@@ -323,13 +324,13 @@ static void test_resize_grows_wrapped_queue_in_fifo_order(void) {
 	success = int_queue_push(&queue, 3);
 	assert(success);
 
-	success = int_queue_resize(&queue, 3);
+	success = int_queue_push(&queue, 4);
 
 	assert(success);
-	assert(last_size == 3 * sizeof(int));
+	assert(last_size == 4 * sizeof(int));
 	assert(releases == before + 1);
-	assert(queue.capacity == 3);
-	assert(queue.count == 2);
+	assert(queue.capacity == 4);
+	assert(queue.count == 3);
 	assert(queue.head == 0);
 	success = int_queue_pop(&queue, &value);
 	assert(success);
@@ -337,6 +338,10 @@ static void test_resize_grows_wrapped_queue_in_fifo_order(void) {
 	success = int_queue_pop(&queue, &value);
 	assert(success);
 	assert(value == 3);
+	success = int_queue_pop(&queue, &value);
+	assert(success);
+	assert(value == 4);
+	assert(queue.capacity == 4);
 	int_queue_fini(&queue);
 }
 
@@ -365,82 +370,171 @@ static void test_fini_resets_state_and_allows_repeated_calls(void) {
 	assert(queue.head == 0);
 }
 
-/* Shrink [1, 2, _] to [1, 2] and pop 2 before 1. */
-static void test_stack_shrinks_to_count_in_lifo_order(void) {
+/* Failed growth keeps the wrapped queue [2, 3] available for a retry. */
+static void test_failed_push_preserves_wrapped_queue(void) {
+	int_queue queue;
+	int* items;
+	size_t before = releases;
+	bool success;
+
+	success = int_queue_init(&queue, 2);
+	assert(success);
+	success = int_queue_push(&queue, 1);
+	assert(success);
+	success = int_queue_push(&queue, 2);
+	assert(success);
+	success = int_queue_pop(&queue, NULL);
+	assert(success);
+	success = int_queue_push(&queue, 3);
+	assert(success);
+	items = queue.items;
+
+	fail_allocation = true;
+	success = int_queue_push(&queue, 4);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(releases == before);
+	assert(queue.items == items);
+	assert(queue.capacity == 2);
+	assert(queue.count == 2);
+	assert(queue.head == 1);
+	assert(items[0] == 3);
+	assert(items[1] == 2);
+	int_queue_fini(&queue);
+}
+
+/* Simulate a full array whose slot count cannot double, without accessing storage. */
+static void test_push_rejects_capacity_overflow_before_allocation(void) {
+	int_stack stack = { .capacity = SIZE_MAX / 2 + 1, .count = SIZE_MAX / 2 + 1 };
+	size_t before = requests;
+	bool pushed;
+
+	pushed = int_stack_push(&stack, 2);
+
+	assert(!pushed);
+	assert(requests == before);
+	assert(stack.count == SIZE_MAX / 2 + 1);
+	assert(stack.capacity == stack.count);
+}
+
+/* Grow [1] to [1, 2] and pop 2 before 1 without shrinking. */
+static void test_stack_grows_in_lifo_order(void) {
 	int_stack stack;
 	int value;
 	bool success;
 
-	success = int_stack_init(&stack, 3);
+	success = int_stack_init(&stack, 1);
 	assert(success);
 	success = int_stack_push(&stack, 1);
 	assert(success);
-	success = int_stack_push(&stack, 2);
-	assert(success);
-
-	success = int_stack_resize(&stack, 2);
-
-	assert(success);
 	assert(int_stack_is_full(&stack));
+
+	success = int_stack_push(&stack, 2);
+
+	assert(success);
+	assert(int_stack_get_capacity(&stack) == 2);
 	success = int_stack_pop(&stack, &value);
 	assert(success);
 	assert(value == 2);
 	success = int_stack_pop(&stack, &value);
 	assert(success);
 	assert(value == 1);
+	assert(int_stack_get_capacity(&stack) == 2);
 	int_stack_fini(&stack);
 }
 
-/* Grow [1, _] to [1, _, _], then use the newly available front slot for 0. */
-static void test_deque_accepts_front_insertion_after_growth(void) {
+/* Prepend 0 to a full [1, 2] to obtain [0, 1, 2] in four slots. */
+static void test_deque_grows_at_front(void) {
 	int_deque deque;
 	bool success;
 
 	success = int_deque_init(&deque, 2);
 	assert(success);
-	success = int_deque_push_last(&deque, 1);
+	success = int_deque_push_last(&deque, 2);
+	assert(success);
+	success = int_deque_push_first(&deque, 1);
 	assert(success);
 
-	success = int_deque_resize(&deque, 3);
-
-	assert(success);
-	assert(deque.count == 1);
 	success = int_deque_push_first(&deque, 0);
+
 	assert(success);
-	assert(deque.items[2] == 0);
+	assert(deque.capacity == 4);
+	assert(deque.count == 3);
+	assert(deque.head == 3);
+	assert(deque.items[3] == 0);
 	assert(deque.items[0] == 1);
+	assert(deque.items[1] == 2);
 	int_deque_fini(&deque);
 }
 
-/* The front of [1, 2] is in slot 3. Shrinking [2, _, _, 1] to [1, 2] moves it to slot 0. */
-static void test_deque_shrinks_past_the_old_head(void) {
+/* Append 3 to the wrapped slots [2, 1] to obtain [1, 2, 3, _]. */
+static void test_deque_grows_at_back(void) {
 	int_deque deque;
-	int value;
 	bool success;
 
-	success = int_deque_init(&deque, 4);
+	success = int_deque_init(&deque, 2);
 	assert(success);
 	success = int_deque_push_last(&deque, 2);
 	assert(success);
 	success = int_deque_push_first(&deque, 1);
 	assert(success);
-	assert(deque.head == 3);
 
-	success = int_deque_resize(&deque, 2);
+	success = int_deque_push_last(&deque, 3);
 
 	assert(success);
+	assert(deque.capacity == 4);
 	assert(deque.head == 0);
-	assert(int_deque_is_full(&deque));
-	success = int_deque_pop_first(&deque, &value);
-	assert(success);
-	assert(value == 1);
-	success = int_deque_pop_last(&deque, &value);
-	assert(success);
-	assert(value == 2);
+	assert(deque.items[0] == 1);
+	assert(deque.items[1] == 2);
+	assert(deque.items[2] == 3);
 	int_deque_fini(&deque);
 }
 
-/* Growing [1] to [1, _] preserves the caller's address, then accepts a NULL value. */
+/* Failed prepending to [1] must not move the head or replace the first item. */
+static void test_deque_front_growth_failure_preserves_head(void) {
+	int_deque deque;
+	bool success;
+
+	success = int_deque_init(&deque, 1);
+	assert(success);
+	success = int_deque_push_last(&deque, 1);
+	assert(success);
+
+	fail_allocation = true;
+	success = int_deque_push_first(&deque, 0);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(deque.head == 0);
+	assert(deque.count == 1);
+	assert(deque.capacity == 1);
+	assert(deque.items[0] == 1);
+	int_deque_fini(&deque);
+}
+
+/* Failed appending to [1] must leave its only slot unchanged. */
+static void test_deque_back_growth_failure_preserves_entries(void) {
+	int_deque deque;
+	bool success;
+
+	success = int_deque_init(&deque, 1);
+	assert(success);
+	success = int_deque_push_first(&deque, 1);
+	assert(success);
+
+	fail_allocation = true;
+	success = int_deque_push_last(&deque, 2);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(deque.count == 1);
+	assert(deque.capacity == 1);
+	assert(deque.items[0] == 1);
+	int_deque_fini(&deque);
+}
+
+/* Grow [1] to [1, NULL] and preserve the caller's pointer. */
 static void test_arraylist_preserves_pointer_values(void) {
 	pointer_list list;
 	const int one = 1;
@@ -451,14 +545,148 @@ static void test_arraylist_preserves_pointer_values(void) {
 	success = pointer_list_add_last(&list, &one);
 	assert(success);
 
-	success = pointer_list_resize(&list, 2);
+	success = pointer_list_add_last(&list, NULL);
 
 	assert(success);
-	success = pointer_list_add_last(&list, NULL);
-	assert(success);
+	assert(list.capacity == 2);
 	assert(list.items[0] == &one);
 	assert(list.items[1] == NULL);
 	pointer_list_fini(&list);
+}
+
+/* Grow [1, 3] before shifting the last entry to obtain [1, 2, 3]. */
+static void test_arraylist_grows_before_inserting_in_middle(void) {
+	pointer_list list;
+	const int one = 1;
+	const int two = 2;
+	const int three = 3;
+	bool success;
+
+	success = pointer_list_init(&list, 1);
+	assert(success);
+	success = pointer_list_add_first(&list, &three);
+	assert(success);
+	success = pointer_list_add_first(&list, &one);
+	assert(success);
+
+	success = pointer_list_insert_at(&list, 1, &two);
+
+	assert(success);
+	assert(list.capacity == 4);
+	assert(list.count == 3);
+	assert(list.items[0] == &one);
+	assert(list.items[1] == &two);
+	assert(list.items[2] == &three);
+	pointer_list_fini(&list);
+}
+
+/* Index 2 is invalid for [NULL] and must not trigger growth. */
+static void test_arraylist_invalid_insertion_does_not_grow(void) {
+	pointer_list list;
+	size_t before;
+	bool success;
+
+	success = pointer_list_init(&list, 1);
+	assert(success);
+	success = pointer_list_add_last(&list, NULL);
+	assert(success);
+	before = requests;
+
+	success = pointer_list_insert_at(&list, 2, NULL);
+
+	assert(!success);
+	assert(requests == before);
+	assert(list.capacity == 1);
+	pointer_list_fini(&list);
+}
+
+/* Failure to grow [1, 3] must precede any shift for insertion of 2. */
+static void test_arraylist_growth_failure_does_not_shift_entries(void) {
+	pointer_list list;
+	const int one = 1;
+	const int two = 2;
+	const int three = 3;
+	bool success;
+
+	success = pointer_list_init(&list, 2);
+	assert(success);
+	success = pointer_list_add_last(&list, &one);
+	assert(success);
+	success = pointer_list_add_last(&list, &three);
+	assert(success);
+
+	fail_allocation = true;
+	success = pointer_list_insert_at(&list, 1, &two);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(list.count == 2);
+	assert(list.capacity == 2);
+	assert(list.items[0] == &one);
+	assert(list.items[1] == &three);
+	pointer_list_fini(&list);
+}
+
+/* Explicitly shrink [1, _, _] to [1] while the buffer is only partially occupied. */
+static void test_ringbuffer_shrinks_to_live_count(void) {
+	int_buffer buffer;
+	bool success;
+
+	success = int_buffer_init(&buffer, 3);
+	assert(success);
+	success = int_buffer_push(&buffer, 1);
+	assert(success);
+
+	success = int_buffer_resize(&buffer, 1);
+
+	assert(success);
+	assert(buffer.capacity == 1);
+	assert(buffer.count == 1);
+	assert(buffer.items[0] == 1);
+	int_buffer_fini(&buffer);
+}
+
+/* Shrinking physical slots [2, _, _, 1] to [1, 2] moves the head from 3 to 0. */
+static void test_ringbuffer_shrinks_past_the_old_head(void) {
+	int_buffer buffer;
+	bool success;
+
+	success = int_buffer_init(&buffer, 4);
+	assert(success);
+	buffer.items[3] = 1;
+	buffer.items[0] = 2;
+	buffer.head = 3;
+	buffer.count = 2;
+
+	success = int_buffer_resize(&buffer, 2);
+
+	assert(success);
+	assert(buffer.head == 0);
+	assert(int_buffer_is_full(&buffer));
+	assert(buffer.items[0] == 1);
+	assert(buffer.items[1] == 2);
+	int_buffer_fini(&buffer);
+}
+
+/* A full ring buffer [1] rejects 2 without allocating more space. */
+static void test_ringbuffer_push_keeps_capacity(void) {
+	int_buffer buffer;
+	size_t before;
+	bool success;
+
+	success = int_buffer_init(&buffer, 1);
+	assert(success);
+	success = int_buffer_push(&buffer, 1);
+	assert(success);
+	before = requests;
+
+	success = int_buffer_push(&buffer, 2);
+
+	assert(!success);
+	assert(requests == before);
+	assert(buffer.capacity == 1);
+	assert(buffer.items[0] == 1);
+	int_buffer_fini(&buffer);
 }
 
 /* Force [1, 2] to [2, 3], grow, then append 4 without overwriting 2. */
@@ -486,9 +714,10 @@ static void test_ringbuffer_resize_after_overwrite(void) {
 	int_buffer_fini(&buffer);
 }
 
-/* Grow the max-heap [2, 1] to [2, 1, _] without moving jobs or changing their indices. */
-static void test_heap_resize_preserves_node_indices_and_order(void) {
+/* Grow the max-heap [2, 1] to [2, 1, 0, _] without moving jobs or changing their indices. */
+static void test_heap_growth_preserves_node_indices_and_order(void) {
 	job_heap heap = LWC_HEAP_TMPL_INITIALIZER;
+	struct job lowest = { .priority = 0 };
 	struct job low = { .priority = 1 };
 	struct job high = { .priority = 2 };
 	struct job* top;
@@ -502,11 +731,12 @@ static void test_heap_resize_preserves_node_indices_and_order(void) {
 	success = job_heap_insert(&heap, &high);
 	assert(success);
 
-	success = job_heap_resize(&heap, 3);
+	success = job_heap_insert(&heap, &lowest);
 
 	assert(success);
-	assert(job_heap_get_count(&heap) == 2);
-	assert(job_heap_get_capacity(&heap) == 3);
+	assert(job_heap_get_count(&heap) == 3);
+	assert(job_heap_get_capacity(&heap) == 4);
+	assert(lowest.node.index == 2);
 	assert(high.node.index == 0);
 	assert(low.node.index == 1);
 	top = job_heap_pop(&heap);
@@ -517,6 +747,31 @@ static void test_heap_resize_preserves_node_indices_and_order(void) {
 	assert(heap.heap.nodes == NULL);
 	assert(heap.heap.capacity == 0);
 	assert(heap.heap.count == 0);
+}
+
+/* Failed growth leaves the original root linked and the higher-priority job untouched. */
+static void test_heap_growth_failure_preserves_indices(void) {
+	job_heap heap;
+	struct job low = { .priority = 1 };
+	struct job high = { .priority = 2, .node = { SIZE_MAX } };
+	bool success;
+
+	success = job_heap_init(&heap, 1);
+	assert(success);
+	success = job_heap_insert(&heap, &low);
+	assert(success);
+
+	fail_allocation = true;
+	success = job_heap_insert(&heap, &high);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(job_heap_get_top(&heap) == &low);
+	assert(job_heap_get_capacity(&heap) == 1);
+	assert(job_heap_get_count(&heap) == 1);
+	assert(low.node.index == 0);
+	assert(high.node.index == SIZE_MAX);
+	job_heap_fini(&heap);
 }
 
 int main(void) {
@@ -532,21 +787,32 @@ int main(void) {
 	test_init_rejects_zero_capacity();
 	test_init_rejects_size_overflow();
 	test_init_preserves_state_on_allocation_failure();
-	test_push_never_grows_a_full_queue();
+	test_push_doubles_a_full_queue();
 	test_clear_keeps_storage();
 	test_resize_requires_initialized_storage();
 	test_resize_rejects_zero_capacity_when_empty();
 	test_resize_rejects_capacity_below_count();
 	test_resize_equal_capacity_skips_allocation();
 	test_resize_failure_preserves_old_array_and_head();
-	test_resize_grows_wrapped_queue_in_fifo_order();
+	test_push_grows_wrapped_queue_in_fifo_order();
 	test_fini_resets_state_and_allows_repeated_calls();
-	test_stack_shrinks_to_count_in_lifo_order();
-	test_deque_accepts_front_insertion_after_growth();
-	test_deque_shrinks_past_the_old_head();
+	test_failed_push_preserves_wrapped_queue();
+	test_push_rejects_capacity_overflow_before_allocation();
+	test_stack_grows_in_lifo_order();
+	test_deque_grows_at_front();
+	test_deque_grows_at_back();
+	test_deque_front_growth_failure_preserves_head();
+	test_deque_back_growth_failure_preserves_entries();
 	test_arraylist_preserves_pointer_values();
+	test_arraylist_grows_before_inserting_in_middle();
+	test_arraylist_invalid_insertion_does_not_grow();
+	test_arraylist_growth_failure_does_not_shift_entries();
+	test_ringbuffer_shrinks_to_live_count();
+	test_ringbuffer_shrinks_past_the_old_head();
+	test_ringbuffer_push_keeps_capacity();
 	test_ringbuffer_resize_after_overwrite();
-	test_heap_resize_preserves_node_indices_and_order();
+	test_heap_growth_preserves_node_indices_and_order();
+	test_heap_growth_failure_preserves_indices();
 
 	success = lwc_set_allocator(&original);
 	assert(success);

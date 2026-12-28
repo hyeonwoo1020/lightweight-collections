@@ -1,8 +1,8 @@
 /**
  * @file
- * @brief Fixed-capacity hash map with separate chaining.
+ * @brief Hash map with separate chaining and fixed or automatically growing storage.
  *
- * @note The caller supplies the bucket heads and the entry array. Keep both
+ * @note For LWC_HASHMAP, the caller supplies the bucket heads and entry array. Keep both
  *       arrays at stable addresses and dedicated to this map while in use.
  *       The entry array determines capacity. Multiple keys can share a bucket.
  * @note Each entry holds a copy of the key and value. Pointer values may be
@@ -42,5 +42,21 @@
  */
 #define LWC_HASHMAP(map_type, value_type, key) \
 	("lwc/tmpl/hashmap.h", map_type, value_type, (), key, 0)
+
+#ifdef LWC_ENABLE_ALLOCATOR
+/**
+ * @brief Configures a hash map that grows its bucket and entry arrays automatically.
+ * @param map_type Name of the map type and prefix for its functions.
+ * @param value_type Assignable type stored in each entry.
+ * @param key Built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM definition.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note init(self, capacity) allocates one bucket per entry slot. Inserting a new
+ *       key into a full map doubles both arrays. Growth takes O(n) for constant-time
+ *       hashes and invalidates entry pointers and iterators. Removal and clear
+ *       keep the arrays. Call fini(self) to release them.
+ */
+#define LWC_HASHMAP_DYNAMIC(map_type, value_type, key) \
+	("lwc/tmpl/hashmap.h", map_type, value_type, (), key, 1)
+#endif
 
 #endif /* LWC_HASHMAP_H */

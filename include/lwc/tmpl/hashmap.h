@@ -14,17 +14,17 @@
 /** @brief Head of one bucket chain in the map. */
 typedef struct lwc_hashset_node* LWC_NAME(_bucket);
 
-/** @brief One mapping in the caller's entry array. */
+/** @brief One mapping in the entry array. */
 typedef struct LWC_NAME(_entry) {
 	struct lwc_hashset_node node; /**< First member so a node pointer identifies the entry. */
 	LWC_NAME(_key_type) LWC_KEY_MEMBER; /**< Key supplied at insertion. */
 	LWC_ITEM_TYPE value; /**< Copy of the supplied value. */
 } LWC_NAME(_entry);
 
-/** @brief A hash map backed by fixed bucket and entry arrays. */
+/** @brief A hash map backed by bucket and entry arrays. */
 typedef struct LWC_TYPE {
 	struct lwc_hashset set; /**< Bucket chains of active entries. */
-	LWC_NAME(_entry)* entries; /**< Caller-provided entry storage. */
+	LWC_NAME(_entry)* entries; /**< Entry storage. */
 	size_t capacity; /**< Number of entries in the array. */
 	struct lwc_hashset_node* free_head; /**< Removed entries linked through node.next. */
 } LWC_TYPE;
@@ -34,6 +34,9 @@ typedef struct LWC_NAME(_iter) {
 	struct lwc_hashset_iter iter; /**< Iterator over the bucket chains. */
 } LWC_NAME(_iter);
 
+#if LWC_DYNAMIC
+#include "../internal/hash_dynamic.h"
+#else
 /**
  * @brief Initializes an empty map.
  * @param[out] lwc_self Map to initialize.
@@ -61,6 +64,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_NAME(_bucket)* lwc_bu
 	lwc_self->free_head = NULL;
 	return true;
 }
+#endif
 
 /**
  * @brief Removes all mappings and makes every slot available.
@@ -93,21 +97,38 @@ static inline LWC_NAME(_entry)* LWC_NAME(_find_in_bucket)(struct lwc_hashset_nod
  * @param[in,out] lwc_self Map to update.
  * @param[in] lwc_key Key to store by value.
  * @param[in] lwc_value Value to store.
- * @return true on success, false for a duplicate key or a full map.
- * @note Failure preserves all mappings. Different keys may share a value.
+ * @return true on success, false for a duplicate key or insufficient storage.
+ * @note Failure preserves all mappings. Growth invalidates all entry pointers
+ *       and iterators. Different keys may share a value.
  */
 static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE lwc_value) {
 	LWC_NAME(_entry)* lwc_entry;
+	size_t lwc_hash;
 	size_t lwc_index;
 
+#if LWC_DYNAMIC
+	if(lwc_self->set.bucket_count == 0)
+		return false;
+#else
 	if(lwc_self->set.count == lwc_self->capacity)
 		return false;
+#endif
 
-	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+	lwc_hash = LWC_HASH_FN(lwc_key);
+	lwc_index = lwc_hash % lwc_self->set.bucket_count;
 	if(LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key) != NULL)
 		return false;
 
+#if LWC_DYNAMIC
+	if(lwc_self->set.count == lwc_self->capacity) {
+		if(!LWC_NAME(_grow)(lwc_self))
+			return false;
+
+		lwc_index = lwc_hash % lwc_self->set.bucket_count;
+	}
+
+#endif
 	/* Reuse holes first. With no holes, the first count slots are all occupied. */
 	if(lwc_self->free_head != NULL) {
 		lwc_entry = (LWC_NAME(_entry)*)(void*)lwc_self->free_head;
@@ -212,6 +233,15 @@ static inline bool LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
  */
 static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
 	return lwc_self->capacity;
+}
+
+/**
+ * @brief Gets the current number of buckets.
+ * @param[in] lwc_self Map to inspect.
+ * @return The bucket count.
+ */
+static inline size_t LWC_NAME(_get_bucket_count)(const LWC_TYPE* lwc_self) {
+	return lwc_self->set.bucket_count;
 }
 
 /**

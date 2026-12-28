@@ -69,12 +69,17 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
  * @brief Appends an item to the queue.
  * @param[in,out] lwc_self Queue to update.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the queue is full.
+ * @return true on success, false if the queue is full and cannot grow.
  * @note Failure leaves the queue and its entries unchanged.
  */
 static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
+#if LWC_DYNAMIC
+	if(!LWC_NAME(_ensure_space)(lwc_self))
+		return false;
+#else
 	if(lwc_self->count == lwc_self->capacity)
 		return false;
+#endif
 
 	lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count)] = lwc_item;
 	lwc_self->count++;

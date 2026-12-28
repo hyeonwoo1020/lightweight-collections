@@ -55,31 +55,13 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	return true;
 }
 
-/**
- * @brief Changes the capacity while preserving the entries and their order.
- * @param[in,out] lwc_self Collection to resize.
- * @param[in] lwc_capacity New number of usable slots.
- * @return true on success, false for missing storage, zero capacity, capacity
- *         below the entry count, size overflow or allocation failure.
- * @note Failure and equal capacity leave the collection untouched. Changing
- *       capacity copies the live entries in O(n) time and invalidates slot
- *       addresses and iterators. Both arrays coexist during the copy.
- */
-static inline bool LWC_NAME(_resize)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
+/* The requested capacity must hold every live entry. Allocate before moving any data. */
+static inline bool LWC_NAME(_replace_storage)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	LWC_TYPE lwc_next;
 	size_t lwc_count = lwc_self->LWC_TMPL_COUNT;
 #ifdef LWC_TMPL_CIRCULAR
 	size_t lwc_first;
 #endif
-
-	if(lwc_self->LWC_TMPL_ARRAY == NULL)
-		return false;
-
-	if(lwc_capacity < lwc_count)
-		return false;
-
-	if(lwc_capacity == lwc_self->LWC_TMPL_CAPACITY)
-		return true;
 
 	if(!LWC_NAME(_init)(&lwc_next, lwc_capacity))
 		return false;
@@ -102,6 +84,44 @@ static inline bool LWC_NAME(_resize)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	*lwc_self = lwc_next;
 	return true;
 }
+
+#ifdef LWC_TMPL_RINGBUFFER
+/**
+ * @brief Changes the capacity while preserving the entries and their order.
+ * @param[in,out] lwc_self Collection to resize.
+ * @param[in] lwc_capacity New number of usable slots.
+ * @return true on success, false for missing storage, zero capacity, capacity
+ *         below the entry count, size overflow or allocation failure.
+ * @note Failure and equal capacity leave the collection untouched. Changing
+ *       capacity copies the live entries in O(n) time and invalidates slot
+ *       addresses and iterators. Both arrays coexist during the copy.
+ */
+static inline bool LWC_NAME(_resize)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
+	if(lwc_self->LWC_TMPL_ARRAY == NULL)
+		return false;
+
+	if(lwc_capacity < lwc_self->count)
+		return false;
+
+	if(lwc_capacity == lwc_self->LWC_TMPL_CAPACITY)
+		return true;
+
+	return LWC_NAME(_replace_storage)(lwc_self, lwc_capacity);
+}
+#else
+/* Called before insertion. Check both doubling here and the byte size in init. */
+static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
+	size_t lwc_capacity = lwc_self->LWC_TMPL_CAPACITY;
+
+	if(lwc_self->LWC_TMPL_COUNT < lwc_capacity)
+		return true;
+
+	if(lwc_capacity > SIZE_MAX / 2)
+		return false;
+
+	return LWC_NAME(_replace_storage)(lwc_self, lwc_capacity * 2);
+}
+#endif
 
 /**
  * @brief Releases the owned array and resets the collection to its initial state.

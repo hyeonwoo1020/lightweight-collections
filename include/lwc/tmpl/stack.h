@@ -59,12 +59,17 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
  * @brief Pushes an item onto the stack.
  * @param[in,out] lwc_self Stack to update.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the stack is full.
+ * @return true on success, false if the stack is full and cannot grow.
  * @note Failure leaves the stack and its entries unchanged.
  */
 static inline bool LWC_NAME(_push)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
+#if LWC_DYNAMIC
+	if(!LWC_NAME(_ensure_space)(lwc_self))
+		return false;
+#else
 	if(lwc_self->count == lwc_self->capacity)
 		return false;
+#endif
 
 	lwc_self->items[lwc_self->count] = lwc_item;
 	lwc_self->count++;

@@ -69,12 +69,17 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
  * @brief Prepends an item to the deque.
  * @param[in,out] lwc_self Deque to update.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the deque is full.
+ * @return true on success, false if the deque is full and cannot grow.
  * @note Failure leaves the deque and its entries unchanged.
  */
 static inline bool LWC_NAME(_push_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
+#if LWC_DYNAMIC
+	if(!LWC_NAME(_ensure_space)(lwc_self))
+		return false;
+#else
 	if(lwc_self->count == lwc_self->capacity)
 		return false;
+#endif
 
 	lwc_self->head = lwc_circular_prev(lwc_self->head, lwc_self->capacity);
 	lwc_self->items[lwc_self->head] = lwc_item;
@@ -86,12 +91,17 @@ static inline bool LWC_NAME(_push_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_i
  * @brief Appends an item to the deque.
  * @param[in,out] lwc_self Deque to update.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the deque is full.
+ * @return true on success, false if the deque is full and cannot grow.
  * @note Failure leaves the deque and its entries unchanged.
  */
 static inline bool LWC_NAME(_push_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
+#if LWC_DYNAMIC
+	if(!LWC_NAME(_ensure_space)(lwc_self))
+		return false;
+#else
 	if(lwc_self->count == lwc_self->capacity)
 		return false;
+#endif
 
 	lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count)] = lwc_item;
 	lwc_self->count++;

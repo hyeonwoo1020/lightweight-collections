@@ -18,6 +18,5 @@ lwc_add_example(arraylist)
 lwc_add_example(mempool)
 
 if(LWC_ENABLE_ALLOCATOR)
-    lwc_add_example(dynamic)
     lwc_add_example(stringpool)
 endif()

@@ -12,6 +12,7 @@ endfunction()
 if(LWC_ENABLE_ALLOCATOR)
     lwc_add_test(allocator_test src/allocator.c)
     lwc_add_test(tmpl_dynamic_test src/tmpl/dynamic.c)
+    lwc_add_test(tmpl_hash_dynamic_test src/tmpl/hash_dynamic.c)
     lwc_add_test(stringpool_test src/stringpool.c)
 endif()
 

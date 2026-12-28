@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Intrusive binary heap with fixed or explicitly resizable storage.
+ * @brief Intrusive binary heap with fixed or automatically growing storage.
  *
  * @note The caller owns the items and supplies the pointer array for LWC_HEAP.
  *       Keep their addresses stable while in use. Use a separate node for each heap
@@ -9,8 +9,8 @@
  *       are allowed and may be returned in any order. Use the same ordering
  *       for every operation on a heap.
  * @note Insertion, removal, popping and priority updates take O(log n) time
- *       for constant-time comparisons. They use O(1) extra space and move
- *       only node pointers, preserving item addresses.
+ *       for constant-time comparisons, except when a dynamic heap grows in O(n).
+ *       Only node pointers move, preserving item addresses.
  */
 #ifndef LWC_HEAP_H
 #define LWC_HEAP_H
@@ -220,9 +220,9 @@ struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
  * @param node_member Name of the embedded struct lwc_heap_node.
  * @param key Built-in key, LWC_KEY_ORDERED or LWC_KEY_CUSTOM matching the key member.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
- * @note Use init(self, capacity) to allocate the array, resize(self, capacity)
- *       to change its capacity explicitly and fini(self) to release it.
- *       Insertion never grows the array. The caller owns the items.
+ * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
+ *       Insertion doubles a full array or returns false on overflow or allocation failure.
+ *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.
  */
 #define LWC_HEAP_DYNAMIC(heap_type, item_type, node_member, key) \
 	("lwc/tmpl/heap.h", heap_type, item_type, node_member, key, 1)

@@ -48,6 +48,11 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 }
 
 static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
+#if LWC_DYNAMIC
+	if(!LWC_NAME(_ensure_space)(lwc_self))
+		return false;
+
+#endif
 	return lwc_heap_insert(&lwc_self->heap, &lwc_item->LWC_NODE_MEMBER, LWC_NAME(_compare_nodes));
 }
 

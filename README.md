@@ -139,26 +139,26 @@ Use a separate output variable of type `T` for lookups and removals. The example
 
 #### Dynamic storage
 
-Build with `-DLWC_ENABLE_ALLOCATOR=ON` and link `lwc::lwc`. Use the same headers and template arguments as the fixed-capacity types. Choose `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC`, `LWC_RINGBUFFER_DYNAMIC`, `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` or `LWC_HEAP_DYNAMIC` to let the collection own its array. Both forms can coexist in one source file with different type names. They share the same zero initializer, such as `LWC_QUEUE_TMPL_INITIALIZER`.
+Build with `-DLWC_ENABLE_ALLOCATOR=ON` and link `lwc::lwc`. The `_DYNAMIC` variants use the same headers, macro arguments and zero initializers as the original templates. Give each type a distinct name to use both forms in one file.
 
-```c
-#include <lwc/queue.h>
+Call `init(self, initial_capacity)` with a positive size.
 
-#define LWC_TEMPLATE LWC_QUEUE_DYNAMIC(int_queue, int)
-#include <lwc/template.h>
-```
-
-The [dynamic queue example](examples/src/dynamic.c) starts with two slots, grows to three and pops `10`, `20`, `30` in order. Insertion never grows the array automatically. A full ring buffer still supports `push_force`.
-
-| Call | Effect |
+| Template | When inserting into a full collection |
 |---|---|
-| `int_queue_init(&queue, 2)` | Allocates two slots and starts empty. Zero capacity, size overflow or allocation failure returns `false` and preserves the original state. |
-| `int_queue_resize(&queue, 3)` | Sets capacity to three while preserving count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, capacity below the count, overflow or allocation failure returns `false` without changes. |
-| `int_queue_clear(&queue)` | Removes all entries and keeps the array for reuse. |
-| `int_queue_fini(&queue)` | Releases the array and restores the zero initializer. Safe to repeat on a finalized or zero-initialized collection. |
+| `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push` doubles the array. |
+| `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | Inserting at either end or at a valid list index doubles the array. |
+| `LWC_HEAP_DYNAMIC` | `insert` doubles the node pointer array and preserves item addresses. |
+| `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
+| `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
+| `LWC_RINGBUFFER_DYNAMIC` | `push` returns `false` and `push_force` overwrites the oldest entry. Only this type provides `resize(self, capacity)`. |
 
-- **Ownership** — The caller owns the collection object, pointed-to objects and intrusive heap items. The heap allocates only its node pointer array. Keep the [allocator](#allocator-configuration) unchanged while any array is live. Avoid shallow copies and call `fini` after each successful `init` before reinitializing or discarding the collection.
-- **Resizing** — Changing capacity copies the occupied slots in O(n) time and invalidates slot addresses and iterators. The old and new arrays coexist during the copy. Dynamic types have the same object sizes as their fixed-capacity counterparts.
+- **Migration** — Remove explicit `resize` calls for queues, stacks, deques, array lists and heaps. Check the insertion result. Where available, `is_full` reports whether all current slots are occupied. A growing collection can still accept another entry.
+- **Failure** — Initialization and insertion return `false` on size overflow or allocation failure without changing the collection. Duplicate keys and invalid insertion indices fail before allocation.
+- **Growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
+- **Ring buffer** — Explicit resizing preserves count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, a size below the count, overflow or allocation failure returns `false` without changes.
+- **Ownership** — The caller retains the collection object, intrusive items and objects referenced by pointers. The object size is unchanged. Keep the [allocator](#allocator-configuration) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays and restores the zero initializer. Repeated calls are safe.
+
+Dynamic hash sets and maps use `initial_capacity` as the initial bucket count. Both expose `get_bucket_count`. A dynamic map's entry capacity equals its bucket count. Multiple keys can share a bucket.
 
 ### Memory requirements
 
@@ -297,7 +297,7 @@ The tree stores one root pointer. Each node stores its parent, first and last ch
 ### Hash set
 
 - **Embedded node** — `struct lwc_hashset_node`
-- **Buckets** — Caller-owned array of at least one `struct lwc_hashset_node*`. Keep its address and size fixed while in use.
+- **Buckets** — For `LWC_HASHSET`, supply an array of at least one `struct lwc_hashset_node*` and keep its address and size fixed. [`LWC_HASHSET_DYNAMIC`](#dynamic-storage) owns the buckets and rehashes automatically.
 - **Collisions** — Separate chaining allows multiple items per bucket.
 - **Keys** — Equal keys must have the same hash. Remove an item before changing its key, then reinsert it.
 - **Traversal** — `LWC_FOREACH` visits buckets in ascending index order, newest item first within each bucket.
@@ -323,6 +323,7 @@ struct item {
 | Call | Behavior |
 |---|---|
 | `item_set_init(&set, buckets, bucket_count)` | Returns `true` on success or `false` if `buckets` is `NULL` or `bucket_count` is zero. |
+| `item_set_get_bucket_count(&set)` | Returns the number of buckets. |
 | `item_set_insert(&set, &item)` | Returns `true` on insertion. For a duplicate key, returns `false` and keeps the original item. |
 | `item_set_find(&set, key)` | Returns the matching `struct item*` or `NULL`. |
 | `item_set_remove(&set, &item)` | Unlinks the specified item. |
@@ -418,7 +419,7 @@ struct item {
 #include <lwc/template.h>
 ```
 
-- **Storage** — Supply `item_map_bucket buckets[3]` and `item_map_entry entries[2]` for three buckets and room for two keys. Keep both arrays at stable addresses. The map uses the bucket chains in `lwc` and allocates no memory.
+- **Storage** — Supply `item_map_bucket buckets[3]` and `item_map_entry entries[2]` for three buckets and room for two keys. Keep both arrays at stable addresses. This fixed map allocates no memory. [`LWC_HASHMAP_DYNAMIC`](#dynamic-storage) owns and grows both arrays.
 - **Keys** — `LWC_KEY_UINT(key)` generates `entry->key`. The names `node` and `value` are reserved. Use [built-in keys](#built-in-keys), `LWC_KEY_HASHED` or `LWC_KEY_CUSTOM`. The map copies each key by value. For string keys, keep the original string alive and unchanged while stored.
 - **Values** — `insert` and `update` copy the supplied value. A pointer value may be `NULL`. The caller manages the pointed-to objects. Keep each object alive while any entry refers to it. Replacing a pointer never frees the previous object.
 - **Outputs** — Use a separate variable of the stored type, such as `int count` or `struct item* item`. Both `find` and `remove` return `true` even for a stored `0` or `NULL`. A missing key returns `false` and leaves the output unchanged.
@@ -427,6 +428,7 @@ struct item {
 | Call | Behavior |
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | Initializes an empty map. Returns `false` for a `NULL` array or zero size, leaving the map and arrays unchanged. |
+| `item_map_get_bucket_count(&map)` | Returns the number of buckets. |
 | `item_map_insert(&map, 42, &sensor)` | Copies the value and returns `true`. A duplicate key or a full map returns `false` and preserves existing entries. |
 | `item_map_update(&map, 42, &motor)` | Replaces only the value and returns `true`, even when full. A missing key returns `false` and leaves the map unchanged. |
 | `item_map_contains(&map, 42)` | Returns `true` if the key exists, without copying the value. |
@@ -889,26 +891,26 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 #### 동적 배열 관리
 
-`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결합니다. 고정 용량 타입과 같은 헤더와 템플릿 인자를 사용합니다. `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC`, `LWC_RINGBUFFER_DYNAMIC`, `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC`, `LWC_HEAP_DYNAMIC`을 선택하면 자료구조가 내부 배열을 관리합니다. 타입 이름을 다르게 지정하면 같은 소스 파일에서 두 방식을 함께 사용할 수 있습니다. 두 타입 모두 `LWC_QUEUE_TMPL_INITIALIZER`와 같은 기존 초기화 매크로를 사용할 수 있습니다.
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결합니다. `_DYNAMIC` 템플릿은 기존 템플릿과 동일한 헤더, 매크로 인자, 초기화 매크로를 사용합니다. 타입 이름을 다르게 지정하면 같은 소스 파일에서 두 방식을 함께 사용할 수 있습니다.
 
-```c
-#include <lwc/queue.h>
+`init(self, initial_capacity)`에 1 이상의 초기 크기를 전달합니다.
 
-#define LWC_TEMPLATE LWC_QUEUE_DYNAMIC(int_queue, int)
-#include <lwc/template.h>
-```
-
-[동적 큐 예제](examples/src/dynamic.c)는 두 칸으로 시작해 세 칸으로 늘린 뒤 `10`, `20`, `30`을 순서대로 꺼냅니다. 삽입할 때 용량이 자동으로 늘어나지 않습니다. 가득 찬 링 버퍼에서는 기존처럼 `push_force`로 가장 오래된 항목을 덮어쓸 수 있습니다.
-
-| 호출 | 동작 |
+| 템플릿 | 현재 공간이 가득 찬 상태에서 삽입할 때의 동작 |
 |---|---|
-| `int_queue_init(&queue, 2)` | 두 칸을 할당해 빈 큐를 만듭니다. 용량이 0이거나 크기 계산 중 오버플로가 발생하거나 할당에 실패하면 기존 상태를 유지하고 `false`를 반환합니다. |
-| `int_queue_resize(&queue, 3)` | 항목 수와 순서를 유지하며 용량을 세 칸으로 변경합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다. |
-| `int_queue_clear(&queue)` | 모든 항목을 제거하고 배열은 유지합니다. |
-| `int_queue_fini(&queue)` | 배열을 해제하고 선언 시 초기값으로 되돌립니다. 0으로 초기화한 상태나 이미 해제한 상태에서도 호출할 수 있습니다. |
+| `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push`가 배열 용량을 두 배로 늘립니다. |
+| `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | 양 끝 또는 배열 리스트의 유효한 위치에 삽입하면 용량이 두 배로 늘어납니다. |
+| `LWC_HEAP_DYNAMIC` | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
+| `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
+| `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
+| `LWC_RINGBUFFER_DYNAMIC` | `push`는 `false`를 반환하고 `push_force`는 가장 오래된 항목을 덮어씁니다. 이 타입만 `resize(self, capacity)`를 제공합니다. |
 
-- **소유권** — 자료구조 본체, 포인터가 가리키는 객체, 힙에 삽입한 항목은 호출자가 관리합니다. 힙은 노드 포인터 배열만 할당합니다. 배열을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. `init`이 성공하면 다시 초기화하거나 사용을 끝내기 전에 `fini`를 호출합니다.
-- **용량 변경** — 사용 중인 슬롯을 O(n) 시간에 복사합니다. 용량이 바뀌면 기존 슬롯 주소와 반복자는 무효화됩니다. 복사 중에는 두 배열이 모두 필요합니다. 동적 타입의 본체 크기는 대응하는 고정 용량 타입과 같습니다.
+- **기존 코드 변경** — 큐, 스택, 덱, 배열 리스트, 힙에서 명시적인 `resize` 호출을 제거하고 삽입 결과를 확인합니다. `is_full`을 제공하는 타입에서는 현재 할당된 슬롯을 모두 사용 중인지 알려 줍니다. 자동 확장 타입은 이때도 새 항목을 삽입할 수 있습니다.
+- **실패** — 초기화나 삽입 중 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지하고 `false`를 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
+- **확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
+- **링 버퍼** — 용량을 직접 변경할 때 항목 수와 순서를 유지합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다.
+- **소유권** — 자료구조 본체, 내장 노드가 있는 항목, 포인터가 가리키는 객체는 호출자가 관리합니다. 본체 크기는 기존과 같습니다. 배열을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열을 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
+
+동적 해시 집합과 맵은 `initial_capacity`를 초기 버킷 수로 사용합니다. 두 타입 모두 `get_bucket_count`로 현재 버킷 수를 확인합니다. 동적 맵의 엔트리 용량은 버킷 수와 같으며 여러 키가 같은 버킷에 연결될 수 있습니다.
 
 ### 메모리 요구 사항
 
@@ -1047,7 +1049,7 @@ struct device {
 ### 해시 집합
 
 - **노드 타입** — `struct lwc_hashset_node`
-- **버킷** — 호출자가 제공하는 `struct lwc_hashset_node*` 배열(버킷 1개 이상). 사용 중에는 배열의 주소와 크기를 유지합니다.
+- **버킷** — `LWC_HASHSET`에는 버킷이 1개 이상인 `struct lwc_hashset_node*` 배열을 제공하고 주소와 크기를 유지합니다. [`LWC_HASHSET_DYNAMIC`](#동적-배열-관리)은 버킷을 직접 관리하고 자동으로 재해싱합니다.
 - **충돌 처리** — 같은 버킷에 속한 항목을 연결 리스트로 관리하는 분리 연결법(separate chaining)
 - **키** — 같은 키는 같은 해시값을 가져야 합니다. 키를 변경하려면 항목을 먼저 제거하고 변경 후 다시 삽입합니다.
 - **순회** — `LWC_FOREACH`는 버킷 인덱스 오름차순으로 순회합니다. 같은 버킷에서는 최근에 삽입한 항목부터 방문합니다.
@@ -1073,6 +1075,7 @@ struct item {
 | 호출 | 동작 |
 |---|---|
 | `item_set_init(&set, buckets, bucket_count)` | 성공 시 `true`, 배열이 `NULL`이거나 버킷 수가 0이면 `false` 반환 |
+| `item_set_get_bucket_count(&set)` | 버킷 수 반환 |
 | `item_set_insert(&set, &item)` | 삽입 성공 시 `true` 반환. 키가 중복되면 기존 항목을 유지하고 `false` 반환 |
 | `item_set_find(&set, key)` | 일치하는 항목의 포인터(`struct item*`) 또는 `NULL` 반환 |
 | `item_set_remove(&set, &item)` | 지정한 항목의 연결 해제 |
@@ -1168,7 +1171,7 @@ struct item {
 #include <lwc/template.h>
 ```
 
-- **저장 공간** — `item_map_bucket buckets[3]`과 `item_map_entry entries[2]`를 준비하면 버킷 3개에 최대 2개의 키를 저장할 수 있습니다. 두 배열의 주소를 유지합니다. 맵은 `lwc`의 버킷 연결 방식을 사용하며 메모리를 동적으로 할당하지 않습니다.
+- **저장 공간** — `item_map_bucket buckets[3]`과 `item_map_entry entries[2]`를 준비하면 버킷 3개에 최대 2개의 키를 저장할 수 있습니다. 두 배열의 주소를 유지합니다. 이 고정 용량 맵은 메모리를 할당하지 않습니다. [`LWC_HASHMAP_DYNAMIC`](#동적-배열-관리)은 두 배열을 직접 관리하고 확장합니다.
 - **키** — `LWC_KEY_UINT(key)`는 `entry->key` 멤버를 생성합니다. `node`와 `value`는 예약된 멤버 이름입니다. [기본 키](#기본-키), `LWC_KEY_HASHED`, `LWC_KEY_CUSTOM`을 사용할 수 있습니다. 맵은 키를 값으로 복사합니다. 문자열 키는 포인터만 복사하므로 저장하는 동안 원본 문자열의 수명과 내용을 유지합니다.
 - **값** — `insert`와 `update`는 전달한 값을 복사합니다. 포인터 값으로 `NULL`도 저장할 수 있습니다. 호출자는 해당 객체를 가리키는 엔트리가 있는 동안 객체의 수명을 유지합니다. 포인터를 교체해도 기존 객체는 해제되지 않습니다.
 - **출력** — `int count`나 `struct item* item`처럼 저장 타입과 같은 출력 변수를 별도로 준비합니다. 저장된 값이 `0`이나 `NULL`이어도 `find`와 `remove`는 `true`를 반환합니다. 키가 없으면 `false`를 반환하고 출력값을 그대로 둡니다.
@@ -1177,6 +1180,7 @@ struct item {
 | 호출 | 동작 |
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | 빈 맵으로 초기화합니다. 배열이 `NULL`이거나 크기가 0이면 맵과 두 배열을 그대로 두고 `false`를 반환합니다. |
+| `item_map_get_bucket_count(&map)` | 버킷 수를 반환합니다. |
 | `item_map_insert(&map, 42, &sensor)` | 값을 복사하고 `true`를 반환합니다. 키가 중복되거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
 | `item_map_update(&map, 42, &motor)` | 맵이 가득 차 있어도 기존 키의 값만 교체하고 `true`를 반환합니다. 키가 없으면 맵을 그대로 두고 `false`를 반환합니다. |
 | `item_map_contains(&map, 42)` | 값을 복사하지 않고 키가 있는지 확인합니다. 키가 있으면 `true`를 반환합니다. |

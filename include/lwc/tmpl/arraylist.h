@@ -62,7 +62,7 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
  * @param[in,out] lwc_self List to update.
  * @param[in] lwc_index Zero-based insertion position. Use count to append.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the list is full or index exceeds count.
+ * @return true on success, false for an invalid index or insufficient storage.
  * @note Shifts subsequent entries one slot to the right. Failure preserves the list.
  */
 static inline bool LWC_NAME(_insert_at)(LWC_TYPE* lwc_self,
@@ -70,8 +70,13 @@ static inline bool LWC_NAME(_insert_at)(LWC_TYPE* lwc_self,
 	if(lwc_index > lwc_self->count)
 		return false;
 
+#if LWC_DYNAMIC
+	if(!LWC_NAME(_ensure_space)(lwc_self))
+		return false;
+#else
 	if(lwc_self->count == lwc_self->capacity)
 		return false;
+#endif
 
 	if(lwc_index < lwc_self->count) {
 		memmove(&lwc_self->items[lwc_index + 1], &lwc_self->items[lwc_index],
@@ -87,7 +92,7 @@ static inline bool LWC_NAME(_insert_at)(LWC_TYPE* lwc_self,
  * @brief Prepends an item to the list.
  * @param[in,out] lwc_self List to update.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the list is full.
+ * @return true on success, false if the list is full and cannot grow.
  * @note Failure leaves the list and its entries unchanged.
  */
 static inline bool LWC_NAME(_add_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {
@@ -98,7 +103,7 @@ static inline bool LWC_NAME(_add_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_it
  * @brief Appends an item to the list.
  * @param[in,out] lwc_self List to update.
  * @param[in] lwc_item Value to store.
- * @return true on success, false if the list is full.
+ * @return true on success, false if the list is full and cannot grow.
  * @note Failure leaves the list and its entries unchanged.
  */
 static inline bool LWC_NAME(_add_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_item) {

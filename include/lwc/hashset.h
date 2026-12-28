@@ -2,8 +2,8 @@
  * @file
  * @brief Intrusive hash set with separate chaining.
  *
- * @note The caller owns the bucket array and the items. Keep their addresses
- *       and the keys stable while in use. Use a separate node for each set
+ * @note The caller owns the items and supplies the bucket array for LWC_HASHSET.
+ *       Keep item addresses and keys stable while in use. Use a separate node for each set
  *       an item belongs to at the same time.
  * @note The base API manages buckets and links. The typed template generates
  *       operations that hash keys, find items and reject duplicate keys.
@@ -23,9 +23,9 @@ struct lwc_hashset_node {
 	struct lwc_hashset_node** prev_next; /**< Bucket head or previous node's next field pointing here. */
 };
 
-/** @brief An intrusive hash set backed by a fixed array of bucket heads. */
+/** @brief An intrusive hash set backed by an array of bucket heads. */
 struct lwc_hashset {
-	struct lwc_hashset_node** buckets; /**< Caller-provided bucket heads. */
+	struct lwc_hashset_node** buckets; /**< Array of bucket heads. */
 	size_t bucket_count; /**< Number of buckets. */
 	size_t count; /**< Number of linked nodes. */
 };
@@ -159,5 +159,22 @@ struct lwc_hashset_node* lwc_hashset_iter_next(struct lwc_hashset_iter* iter);
  */
 #define LWC_HASHSET(set_type, item_type, node_member, key) \
 	("lwc/tmpl/hashset.h", set_type, item_type, node_member, key, 0)
+
+#ifdef LWC_ENABLE_ALLOCATOR
+/**
+ * @brief Configures an intrusive hash set that grows its bucket array automatically.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param item_type Complete type of the items in the set.
+ * @param node_member Name of the embedded struct lwc_hashset_node.
+ * @param key Built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM matching the key member.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note init(self, bucket_count) allocates the buckets. Inserting a new key
+ *       doubles the bucket count before the load factor would exceed one.
+ *       Rehashing takes O(n) for constant-time hashes and preserves item addresses.
+ *       Removal and clear keep the buckets. Call fini(self) to release them.
+ */
+#define LWC_HASHSET_DYNAMIC(set_type, item_type, node_member, key) \
+	("lwc/tmpl/hashset.h", set_type, item_type, node_member, key, 1)
+#endif
 
 #endif /* LWC_HASHSET_H */
