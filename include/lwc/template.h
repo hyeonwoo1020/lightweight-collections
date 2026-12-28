@@ -8,6 +8,8 @@
  *       LWC_QUEUE(...), LWC_STACK(...), LWC_RINGBUFFER(...), LWC_DEQUE(...),
  *       LWC_ARRAYLIST(...) or LWC_MEMPOOL(...)
  *       and include this header once per collection type.
+ * @note With LWC_ENABLE_ALLOCATOR, the heap, queue, stack, ring buffer, deque
+ *       and array list also accept the corresponding macro with a _DYNAMIC suffix.
  *       Each inclusion undefines LWC_TEMPLATE and the temporary helpers.
  */
 

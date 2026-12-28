@@ -9,12 +9,12 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Dynamic storage](#dynamic-storage) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — Caller-owned items with embedded nodes, arrays of values or pointers, map entries or blocks for memory pools
+- **Storage** — Callers supply storage by default. [Dynamic templates](#dynamic-storage) can manage the array for you.
 - **Insertion and removal** — The default build needs no dynamic allocation. Array-backed collections copy each supplied value into a slot. The optional string pool allocates one copy per distinct string.
 - **License** — [MIT](LICENSE)
 
@@ -114,7 +114,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
-- **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
+- **Array-backed collections** — The fixed-capacity queues, stacks, ring buffers, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
 - **Before use** — `*_init` prepares the collection for use. Linked lists and trees already represent valid empty collections after zero initialization. Collections that require storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
@@ -123,7 +123,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 The queue, stack, ring buffer, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`.
 
-For an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
+For the fixed-capacity templates with an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
 
 | Queue template | Storage | Push | Lookup | Pop |
 |---|---|---|---|---|
@@ -137,9 +137,32 @@ Use a separate output variable of type `T` for lookups and removals. The example
 - **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct event**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
 - **Migration** — To keep storing pointers, change the item type from `T` to `T*`, including `void` to `void*`. Pass the output address as the last argument to element getters and check the returned `bool`. Change `item = event_queue_pop(&queue)` to `event_queue_pop(&queue, &item)` and check its result. For [ring buffers](#ring-buffer), rename three-argument `push` calls to `push_force` and invert any check for eviction. An overwrite now returns `false`.
 
+#### Dynamic storage
+
+Build with `-DLWC_ENABLE_ALLOCATOR=ON` and link `lwc::lwc`. Use the same headers and template arguments as the fixed-capacity types. Choose `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC`, `LWC_RINGBUFFER_DYNAMIC`, `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` or `LWC_HEAP_DYNAMIC` to let the collection own its array. Both forms can coexist in one source file with different type names. They share the same zero initializer, such as `LWC_QUEUE_TMPL_INITIALIZER`.
+
+```c
+#include <lwc/queue.h>
+
+#define LWC_TEMPLATE LWC_QUEUE_DYNAMIC(int_queue, int)
+#include <lwc/template.h>
+```
+
+The [dynamic queue example](examples/src/dynamic.c) starts with two slots, grows to three and pops `10`, `20`, `30` in order. Insertion never grows the array automatically. A full ring buffer still supports `push_force`.
+
+| Call | Effect |
+|---|---|
+| `int_queue_init(&queue, 2)` | Allocates two slots and starts empty. Zero capacity, size overflow or allocation failure returns `false` and preserves the original state. |
+| `int_queue_resize(&queue, 3)` | Sets capacity to three while preserving count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, capacity below the count, overflow or allocation failure returns `false` without changes. |
+| `int_queue_clear(&queue)` | Removes all entries and keeps the array for reuse. |
+| `int_queue_fini(&queue)` | Releases the array and restores the zero initializer. Safe to repeat on a finalized or zero-initialized collection. |
+
+- **Ownership** — The caller owns the collection object, pointed-to objects and intrusive heap items. The heap allocates only its node pointer array. Keep the [allocator](#allocator-configuration) unchanged while any array is live. Avoid shallow copies and call `fini` after each successful `init` before reinitializing or discarding the collection.
+- **Resizing** — Changing capacity copies the occupied slots in O(n) time and invalidates slot addresses and iterators. The old and new arrays coexist during the copy. Dynamic types have the same object sizes as their fixed-capacity counterparts.
+
 ### Memory requirements
 
-The table shows how much memory one collection needs with GCC's default x86 layouts. The first term is the size of the collection object. The other terms cover embedded nodes and caller-provided arrays or buffers. Use `sizeof` on your target to account for differences in pointer size, alignment and padding.
+The table shows how much memory one collection needs with GCC's default x86 layouts. The first term is the size of the collection object. The other terms cover embedded nodes, arrays and buffers. Allocator overhead is excluded. Use `sizeof` on your target to account for differences in pointer size, alignment and padding.
 
 - **N** — Number of items with an embedded node, including the root of a tree.
 - **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
@@ -691,7 +714,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | Build and register unit tests in standalone builds. |
 | `LWC_INSTALL` | `ON` standalone, `OFF` as a subdirectory | Install the library, headers, license and CMake package. |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
-| `LWC_ENABLE_ALLOCATOR` | `OFF` | Build the [allocator configuration API](include/lwc/allocator.h) and [string pool](#string-interning). |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | Enable the [allocator API](include/lwc/allocator.h), [dynamic templates](#dynamic-storage) and [string pool](#string-interning). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the default collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
@@ -700,9 +723,9 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 #### Allocator configuration
 
-With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. All string pools use the same library-wide allocator, initially `malloc` and `free`. Other collections do not use this setting.
+With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. Dynamic collections and string pools share the library-wide allocator, initially `malloc` and `free`. Custom allocators must provide suitable alignment for each stored type.
 
-Set a custom allocator before the first allocation. **Keep it unchanged while any allocation is outstanding.** Before switching, release all blocks and empty every string pool. The caller must enforce this rule and synchronize changes with all uses of the allocator.
+Set a custom allocator before the first allocation. **Keep it unchanged while any allocation is outstanding.** Before switching, call `fini` on every dynamic collection, empty all string pools and release any other blocks. The caller must enforce this rule and synchronize changes with all uses of the allocator.
 
 `lwc_set_allocator(&allocator)` copies both functions from a `struct lwc_allocator`. A NULL pointer or missing function returns `false` and preserves the current pair. `lwc_get_allocator()` returns a copy of the current pair.
 
@@ -736,12 +759,12 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [동적 배열 관리](#동적-배열-관리) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 호출자가 관리하는 노드 내장 항목, 값 또는 포인터 배열, 맵 엔트리 또는 메모리 풀용 블록 사용
+- **저장 방식** — 기본적으로 호출자가 저장 공간을 준비합니다. [동적 템플릿](#동적-배열-관리)을 선택하면 자료구조가 내부 배열을 관리합니다.
 - **삽입 및 삭제** — 기본 빌드에서는 동적 메모리를 할당하지 않습니다. 배열형 자료구조는 전달받은 값을 슬롯에 복사합니다. 선택 기능인 문자열 풀은 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
 - **라이선스** — [MIT](LICENSE)
 
@@ -841,7 +864,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
+- **배열형 자료구조** — 고정 용량 큐, 스택, 링 버퍼, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 - **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
 - **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트와 트리는 선언 시 초기값만으로도 유효한 빈 상태입니다. 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
@@ -850,7 +873,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 다섯 배열형 자료구조의 예제 파일은 각각 정수형을 사용하는 `examples_int()`와 구조체 포인터를 사용하는 `examples_struct_pointer()`를 차례로 실행합니다.
 
-대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
+고정 용량 템플릿에 대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
 
 | 큐 템플릿 | 저장 공간 | 삽입 | 조회 | 삭제 |
 |---|---|---|---|---|
@@ -864,9 +887,32 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **순회** — `LWC_FOREACH`는 `int*`나 `struct event**`와 같은 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 자료구조를 변경하면 해당 슬롯이 비거나 다른 값이 들어갈 수 있습니다.
 - **기존 코드 변경** — 포인터를 계속 저장하려면 원소 타입을 `T`에서 `T*`로 바꿉니다. `void`는 `void*`로 바꿉니다. 원소 조회 함수에는 출력 변수의 주소를 마지막 인자로 전달하고 반환값으로 성공 여부를 확인합니다. `item = event_queue_pop(&queue)`는 `event_queue_pop(&queue, &item)`으로 바꾸고 반환값으로 성공 여부를 확인합니다. [링 버퍼](#링-버퍼)에서는 인자 세 개를 받던 `push`를 `push_force`로 바꾸고 덮어쓰기 여부를 확인하는 조건을 반대로 바꿉니다. 이제 덮어쓰면 `false`를 반환합니다.
 
+#### 동적 배열 관리
+
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결합니다. 고정 용량 타입과 같은 헤더와 템플릿 인자를 사용합니다. `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC`, `LWC_RINGBUFFER_DYNAMIC`, `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC`, `LWC_HEAP_DYNAMIC`을 선택하면 자료구조가 내부 배열을 관리합니다. 타입 이름을 다르게 지정하면 같은 소스 파일에서 두 방식을 함께 사용할 수 있습니다. 두 타입 모두 `LWC_QUEUE_TMPL_INITIALIZER`와 같은 기존 초기화 매크로를 사용할 수 있습니다.
+
+```c
+#include <lwc/queue.h>
+
+#define LWC_TEMPLATE LWC_QUEUE_DYNAMIC(int_queue, int)
+#include <lwc/template.h>
+```
+
+[동적 큐 예제](examples/src/dynamic.c)는 두 칸으로 시작해 세 칸으로 늘린 뒤 `10`, `20`, `30`을 순서대로 꺼냅니다. 삽입할 때 용량이 자동으로 늘어나지 않습니다. 가득 찬 링 버퍼에서는 기존처럼 `push_force`로 가장 오래된 항목을 덮어쓸 수 있습니다.
+
+| 호출 | 동작 |
+|---|---|
+| `int_queue_init(&queue, 2)` | 두 칸을 할당해 빈 큐를 만듭니다. 용량이 0이거나 크기 계산 중 오버플로가 발생하거나 할당에 실패하면 기존 상태를 유지하고 `false`를 반환합니다. |
+| `int_queue_resize(&queue, 3)` | 항목 수와 순서를 유지하며 용량을 세 칸으로 변경합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다. |
+| `int_queue_clear(&queue)` | 모든 항목을 제거하고 배열은 유지합니다. |
+| `int_queue_fini(&queue)` | 배열을 해제하고 선언 시 초기값으로 되돌립니다. 0으로 초기화한 상태나 이미 해제한 상태에서도 호출할 수 있습니다. |
+
+- **소유권** — 자료구조 본체, 포인터가 가리키는 객체, 힙에 삽입한 항목은 호출자가 관리합니다. 힙은 노드 포인터 배열만 할당합니다. 배열을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. `init`이 성공하면 다시 초기화하거나 사용을 끝내기 전에 `fini`를 호출합니다.
+- **용량 변경** — 사용 중인 슬롯을 O(n) 시간에 복사합니다. 용량이 바뀌면 기존 슬롯 주소와 반복자는 무효화됩니다. 복사 중에는 두 배열이 모두 필요합니다. 동적 타입의 본체 크기는 대응하는 고정 용량 타입과 같습니다.
+
 ### 메모리 요구 사항
 
-아래 표는 GCC의 x86 기본 설정에서 자료구조 하나를 유지하는 데 필요한 메모리 크기를 나타냅니다. 첫 항은 자료구조 본체의 크기이고, 나머지 항은 내장 노드와 호출자가 준비하는 배열 또는 버퍼의 크기입니다. 포인터 크기, 정렬, 패딩은 환경에 따라 달라질 수 있으므로 대상 환경에서 `sizeof`로 확인합니다.
+아래 표는 GCC의 x86 기본 설정에서 자료구조 하나를 유지하는 데 필요한 메모리 크기를 나타냅니다. 첫 항은 자료구조 본체의 크기이고, 나머지 항은 내장 노드와 배열 또는 버퍼의 크기입니다. 할당자 자체의 관리 비용은 제외합니다. 포인터 크기, 정렬, 패딩은 환경에 따라 달라질 수 있으므로 대상 환경에서 `sizeof`로 확인합니다.
 
 - **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
 - **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
@@ -1418,7 +1464,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
 | `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
-| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h)와 [문자열 풀](#문자열-인터닝) 빌드 |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h), [동적 템플릿](#동적-배열-관리), [문자열 풀](#문자열-인터닝) 활성화 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
@@ -1427,9 +1473,9 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 #### 할당자 설정
 
-`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 모든 문자열 풀은 전역 할당자를 공유하며 기본 함수 쌍은 `malloc`과 `free`입니다. 다른 자료구조는 이 설정을 사용하지 않습니다.
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 동적 자료구조와 문자열 풀은 전역 할당자를 공유하며 기본 함수 쌍은 `malloc`과 `free`입니다. 사용자 정의 할당자는 각 저장 타입에 필요한 정렬을 보장해야 합니다.
 
-사용자 정의 할당자는 최초 할당 전에 설정합니다. **할당된 메모리가 남아 있는 동안에는 할당자를 변경하지 않습니다.** 변경하려면 모든 문자열 풀을 비우고 이 할당자로 할당한 나머지 메모리도 모두 해제합니다. 이 규약은 호출자가 지켜야 하며 여러 스레드에서 할당자 사용과 변경이 겹치지 않도록 동기화합니다.
+사용자 정의 할당자는 최초 할당 전에 설정합니다. **할당된 메모리가 남아 있는 동안에는 할당자를 변경하지 않습니다.** 변경하려면 모든 동적 자료구조에 `fini`를 호출하고 모든 문자열 풀을 비운 뒤 이 할당자로 할당한 나머지 메모리도 모두 해제합니다. 이 규약은 호출자가 지켜야 하며 여러 스레드에서 할당자 사용과 변경이 겹치지 않도록 동기화합니다.
 
 `lwc_set_allocator(&allocator)`는 `struct lwc_allocator`의 두 함수 포인터를 복사합니다. 인자나 함수 포인터 중 하나라도 `NULL`이면 기존 설정을 유지하고 `false`를 반환합니다. `lwc_get_allocator()`는 현재 함수 쌍의 복사본을 반환합니다.
 

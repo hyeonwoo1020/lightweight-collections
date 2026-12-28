@@ -20,7 +20,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(LWC_ENABLE_WERROR "Treat compiler warnings as errors" OFF)
 option(LWC_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(LWC_ENABLE_ALLOCATOR "Build the allocator configuration API and string pool" OFF)
+option(LWC_ENABLE_ALLOCATOR "Enable the allocator API, dynamic collections and string pool" OFF)
 
 function(lwc_enable_warnings target)
     if(MSVC OR CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")

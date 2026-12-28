@@ -8,7 +8,7 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-/** @brief A LIFO stack backed by a caller-owned array. */
+/** @brief A LIFO stack backed by an array. */
 typedef struct LWC_TYPE {
 	LWC_ITEM_TYPE* items; /**< Entries from bottom to top in the first count slots. */
 	size_t capacity; /**< Number of slots in the array. */
@@ -21,6 +21,9 @@ typedef struct LWC_NAME(_iter) {
 	size_t next; /**< Number of entries left to visit. */
 } LWC_NAME(_iter);
 
+#if LWC_OPTIONS
+#include "../internal/dynamic.h"
+#else
 /**
  * @brief Initializes an empty stack.
  * @param[out] lwc_self Stack to initialize.
@@ -41,6 +44,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_items,
 	lwc_self->count = 0;
 	return true;
 }
+#endif
 
 /**
  * @brief Empties the stack.

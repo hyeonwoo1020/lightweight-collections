@@ -9,7 +9,7 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-/** @brief A double-ended queue backed by a caller-owned circular array. */
+/** @brief A double-ended queue backed by a circular array. */
 typedef struct LWC_TYPE {
 	LWC_ITEM_TYPE* items; /**< Array of entries. */
 	size_t capacity; /**< Number of slots in the array. */
@@ -27,6 +27,11 @@ static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset
 	return lwc_circular_slot(lwc_self->head, lwc_self->capacity, lwc_offset);
 }
 
+#if LWC_OPTIONS
+#define LWC_TMPL_CIRCULAR
+#include "../internal/dynamic.h"
+#undef LWC_TMPL_CIRCULAR
+#else
 /**
  * @brief Initializes an empty deque.
  * @param[out] lwc_self Deque to initialize.
@@ -48,6 +53,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_items,
 	lwc_self->head = 0;
 	return true;
 }
+#endif
 
 /**
  * @brief Empties the deque.

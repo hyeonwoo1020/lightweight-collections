@@ -1,9 +1,9 @@
 /**
  * @file
- * @brief Intrusive binary heap with a fixed capacity.
+ * @brief Intrusive binary heap with fixed or explicitly resizable storage.
  *
- * @note The caller owns the node pointer array and the items. Keep their
- *       addresses stable while in use. Use a separate node for each heap
+ * @note The caller owns the items and supplies the pointer array for LWC_HEAP.
+ *       Keep their addresses stable while in use. Use a separate node for each heap
  *       an item belongs to at the same time.
  * @note The first node in comparison order is at the top. Equal priorities
  *       are allowed and may be returned in any order. Use the same ordering
@@ -27,7 +27,7 @@ struct lwc_heap_node {
 	size_t index; /**< Zero-based array index while linked. */
 };
 
-/** @brief An intrusive binary heap backed by a caller-owned array. */
+/** @brief An intrusive binary heap backed by an array of node pointers. */
 struct lwc_heap {
 	struct lwc_heap_node** nodes; /**< Array of node pointers in heap order. */
 	size_t capacity; /**< Maximum number of nodes. */
@@ -211,5 +211,21 @@ struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
  */
 #define LWC_HEAP(heap_type, item_type, node_member, key) \
 	("lwc/tmpl/heap.h", heap_type, item_type, node_member, key)
+
+#ifdef LWC_ENABLE_ALLOCATOR
+/**
+ * @brief Configures a binary heap that owns its node pointer array.
+ * @param heap_type Name of the heap type and prefix for its functions.
+ * @param item_type Complete type of the items in the heap.
+ * @param node_member Name of the embedded struct lwc_heap_node.
+ * @param key Built-in key, LWC_KEY_ORDERED or LWC_KEY_CUSTOM matching the key member.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Use init(self, capacity) to allocate the array, resize(self, capacity)
+ *       to change its capacity explicitly and fini(self) to release it.
+ *       Insertion never grows the array. The caller owns the items.
+ */
+#define LWC_HEAP_DYNAMIC(heap_type, item_type, node_member, key) \
+	("lwc/tmpl/heap_dynamic.h", heap_type, item_type, node_member, key)
+#endif
 
 #endif /* LWC_HEAP_H */

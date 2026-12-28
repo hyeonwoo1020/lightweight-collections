@@ -10,7 +10,7 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-/** @brief An array list backed by a caller-owned array. */
+/** @brief A list of entries stored in consecutive slots. */
 typedef struct LWC_TYPE {
 	LWC_ITEM_TYPE* items; /**< Array of entries. */
 	size_t capacity; /**< Number of slots in the array. */
@@ -23,6 +23,9 @@ typedef struct LWC_NAME(_iter) {
 	size_t next; /**< Index of the next entry. */
 } LWC_NAME(_iter);
 
+#if LWC_OPTIONS
+#include "../internal/dynamic.h"
+#else
 /**
  * @brief Initializes an empty list.
  * @param[out] lwc_self List to initialize.
@@ -43,6 +46,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_items,
 	lwc_self->count = 0;
 	return true;
 }
+#endif
 
 /**
  * @brief Empties the list.

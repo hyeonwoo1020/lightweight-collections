@@ -26,7 +26,8 @@ extern "C" {
  * @param[in] allocator Function pair to copy.
  * @return true on success, false if the pointer or either function is NULL.
  * @pre Set a custom allocator before the first allocation. Before changing
- *      it, release every outstanding allocation, including strings in all pools.
+ *      it, call fini on all dynamic collections and release every outstanding
+ *      allocation, including strings in all pools.
  * @note The caller must enforce this precondition and synchronize changes
  *       with all uses of the allocator. Failure leaves the current pair unchanged.
  */
