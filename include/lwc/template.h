@@ -20,16 +20,18 @@
 
 /* Expand the collection definition before selecting one of its fields. */
 #define LWC_TMPL_APPLY(selector, args) selector args
-#define LWC_TMPL_HEADER(header, type, item, node, options) header
-#define LWC_TMPL_TYPE(header, type, item, node, options) type
-#define LWC_TMPL_ITEM(header, type, item, node, options) item
-#define LWC_TMPL_NODE(header, type, item, node, options) node
-#define LWC_TMPL_OPTIONS(header, type, item, node, options) options
+#define LWC_TMPL_HEADER(header, type, item, node, options, dynamic) header
+#define LWC_TMPL_TYPE(header, type, item, node, options, dynamic) type
+#define LWC_TMPL_ITEM(header, type, item, node, options, dynamic) item
+#define LWC_TMPL_NODE(header, type, item, node, options, dynamic) node
+#define LWC_TMPL_OPTIONS(header, type, item, node, options, dynamic) options
+#define LWC_TMPL_DYNAMIC(header, type, item, node, options, dynamic) dynamic
 
 #define LWC_TYPE LWC_TMPL_APPLY(LWC_TMPL_TYPE, LWC_TEMPLATE)
 #define LWC_ITEM_TYPE LWC_TMPL_APPLY(LWC_TMPL_ITEM, LWC_TEMPLATE)
 #define LWC_NODE_MEMBER LWC_TMPL_APPLY(LWC_TMPL_NODE, LWC_TEMPLATE)
 #define LWC_OPTIONS LWC_TMPL_APPLY(LWC_TMPL_OPTIONS, LWC_TEMPLATE)
+#define LWC_DYNAMIC LWC_TMPL_APPLY(LWC_TMPL_DYNAMIC, LWC_TEMPLATE)
 
 /* Accept a non-NULL char* or const char* to preserve the node's const qualification. */
 #define LWC_TMPL_ITEM_ADDRESS(node_bytes) ((node_bytes) - offsetof(LWC_ITEM_TYPE, LWC_NODE_MEMBER))
@@ -44,10 +46,12 @@
 #undef LWC_TMPL_CONCAT
 #undef LWC_TMPL_CONCAT_IMPL
 #undef LWC_TMPL_ITEM_ADDRESS
+#undef LWC_DYNAMIC
 #undef LWC_OPTIONS
 #undef LWC_NODE_MEMBER
 #undef LWC_ITEM_TYPE
 #undef LWC_TYPE
+#undef LWC_TMPL_DYNAMIC
 #undef LWC_TMPL_OPTIONS
 #undef LWC_TMPL_NODE
 #undef LWC_TMPL_ITEM

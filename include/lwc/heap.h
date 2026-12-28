@@ -210,7 +210,7 @@ struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
  *       during traversal.
  */
 #define LWC_HEAP(heap_type, item_type, node_member, key) \
-	("lwc/tmpl/heap.h", heap_type, item_type, node_member, key)
+	("lwc/tmpl/heap.h", heap_type, item_type, node_member, key, 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -225,7 +225,7 @@ struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
  *       Insertion never grows the array. The caller owns the items.
  */
 #define LWC_HEAP_DYNAMIC(heap_type, item_type, node_member, key) \
-	("lwc/tmpl/heap_dynamic.h", heap_type, item_type, node_member, key)
+	("lwc/tmpl/heap.h", heap_type, item_type, node_member, key, 1)
 #endif
 
 #endif /* LWC_HEAP_H */

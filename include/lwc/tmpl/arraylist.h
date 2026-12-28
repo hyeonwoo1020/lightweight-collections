@@ -23,7 +23,7 @@ typedef struct LWC_NAME(_iter) {
 	size_t next; /**< Index of the next entry. */
 } LWC_NAME(_iter);
 
-#if LWC_OPTIONS
+#if LWC_DYNAMIC
 #include "../internal/dynamic.h"
 #else
 /**

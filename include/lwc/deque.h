@@ -42,7 +42,7 @@
  *       LWC_FOREACH visits entries from front to back.
  */
 #define LWC_DEQUE(deque_type, item_type) \
-	("lwc/tmpl/deque.h", deque_type, item_type, (), (0))
+	("lwc/tmpl/deque.h", deque_type, item_type, (), (), 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -55,7 +55,7 @@
  *       Insertion never grows the array. The caller owns any pointed-to objects.
  */
 #define LWC_DEQUE_DYNAMIC(deque_type, item_type) \
-	("lwc/tmpl/deque.h", deque_type, item_type, (), (1))
+	("lwc/tmpl/deque.h", deque_type, item_type, (), (), 1)
 #endif
 
 #endif /* LWC_DEQUE_H */

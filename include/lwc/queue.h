@@ -42,7 +42,7 @@
  *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_QUEUE(queue_type, item_type) \
-	("lwc/tmpl/queue.h", queue_type, item_type, (), (0))
+	("lwc/tmpl/queue.h", queue_type, item_type, (), (), 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -55,7 +55,7 @@
  *       Insertion never grows the array. The caller owns any pointed-to objects.
  */
 #define LWC_QUEUE_DYNAMIC(queue_type, item_type) \
-	("lwc/tmpl/queue.h", queue_type, item_type, (), (1))
+	("lwc/tmpl/queue.h", queue_type, item_type, (), (), 1)
 #endif
 
 #endif /* LWC_QUEUE_H */

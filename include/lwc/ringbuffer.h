@@ -45,7 +45,7 @@
  *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_RINGBUFFER(buffer_type, item_type) \
-	("lwc/tmpl/ringbuffer.h", buffer_type, item_type, (), (0))
+	("lwc/tmpl/ringbuffer.h", buffer_type, item_type, (), (), 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -58,7 +58,7 @@
  *       Insertion never grows the array. The caller owns any pointed-to objects.
  */
 #define LWC_RINGBUFFER_DYNAMIC(buffer_type, item_type) \
-	("lwc/tmpl/ringbuffer.h", buffer_type, item_type, (), (1))
+	("lwc/tmpl/ringbuffer.h", buffer_type, item_type, (), (), 1)
 #endif
 
 #endif /* LWC_RINGBUFFER_H */

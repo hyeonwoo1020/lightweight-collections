@@ -158,6 +158,6 @@ struct lwc_hashset_node* lwc_hashset_iter_next(struct lwc_hashset_iter* iter);
  *       hashes and bounded load, or O(n) in the worst case.
  */
 #define LWC_HASHSET(set_type, item_type, node_member, key) \
-	("lwc/tmpl/hashset.h", set_type, item_type, node_member, key)
+	("lwc/tmpl/hashset.h", set_type, item_type, node_member, key, 0)
 
 #endif /* LWC_HASHSET_H */

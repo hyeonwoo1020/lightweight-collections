@@ -179,6 +179,6 @@ struct lwc_rbtree_node* lwc_rbtree_iter_next(struct lwc_rbtree_iter* iter);
  *       comparisons. A full traversal with LWC_FOREACH takes O(n) time.
  */
 #define LWC_RBTREE(tree_type, item_type, node_member, key) \
-	("lwc/tmpl/rbtree.h", tree_type, item_type, node_member, key)
+	("lwc/tmpl/rbtree.h", tree_type, item_type, node_member, key, 0)
 
 #endif /* LWC_RBTREE_H */

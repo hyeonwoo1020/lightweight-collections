@@ -25,6 +25,11 @@ struct job {
 #define LWC_TEMPLATE LWC_HEAP_DYNAMIC(job_heap, struct job, node, LWC_KEY_INT_DESC(priority))
 #include <lwc/template.h>
 
+/* Generating a dynamic heap must leave no storage selectors for the next type. */
+#if defined(LWC_DYNAMIC) || defined(LWC_TMPL_DYNAMIC) || defined(LWC_TMPL_HEAP)
+#error "Storage helpers leaked from the dynamic heap template"
+#endif
+
 #define LWC_TEMPLATE LWC_HEAP(fixed_heap, struct job, node, LWC_KEY_INT(priority))
 #include <lwc/template.h>
 

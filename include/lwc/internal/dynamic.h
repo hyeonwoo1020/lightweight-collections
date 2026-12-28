@@ -11,7 +11,7 @@
 #include <string.h>
 
 /* The intrusive heap owns only its array of node pointers. */
-#ifdef LWC_TMPL_DYNAMIC_HEAP
+#ifdef LWC_TMPL_HEAP
 #define LWC_TMPL_SLOT_TYPE struct lwc_heap_node*
 #define LWC_TMPL_ARRAY heap.nodes
 #define LWC_TMPL_CAPACITY heap.capacity

@@ -44,7 +44,7 @@
  *       LWC_FOREACH visits entries in index order.
  */
 #define LWC_ARRAYLIST(list_type, item_type) \
-	("lwc/tmpl/arraylist.h", list_type, item_type, (), (0))
+	("lwc/tmpl/arraylist.h", list_type, item_type, (), (), 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -57,7 +57,7 @@
  *       Insertion never grows the array. The caller owns any pointed-to objects.
  */
 #define LWC_ARRAYLIST_DYNAMIC(list_type, item_type) \
-	("lwc/tmpl/arraylist.h", list_type, item_type, (), (1))
+	("lwc/tmpl/arraylist.h", list_type, item_type, (), (), 1)
 #endif
 
 #endif /* LWC_ARRAYLIST_H */

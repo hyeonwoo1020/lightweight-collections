@@ -32,8 +32,10 @@ static inline int LWC_NAME(_compare_nodes)(const struct lwc_heap_node* lwc_a,
 	return LWC_COMPARE_FN(*lwc_key_a, *lwc_key_b);
 }
 
-#ifdef LWC_TMPL_DYNAMIC_HEAP
+#if LWC_DYNAMIC
+#define LWC_TMPL_HEAP
 #include "../internal/dynamic.h"
+#undef LWC_TMPL_HEAP
 #else
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self,
 		struct lwc_heap_node** lwc_nodes, size_t lwc_capacity) {

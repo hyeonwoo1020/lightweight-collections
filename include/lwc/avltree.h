@@ -181,6 +181,6 @@ struct lwc_avltree_node* lwc_avltree_iter_next(struct lwc_avltree_iter* iter);
  *       comparisons. A full traversal with LWC_FOREACH takes O(n) time.
  */
 #define LWC_AVLTREE(tree_type, item_type, node_member, key) \
-	("lwc/tmpl/avltree.h", tree_type, item_type, node_member, key)
+	("lwc/tmpl/avltree.h", tree_type, item_type, node_member, key, 0)
 
 #endif /* LWC_AVLTREE_H */

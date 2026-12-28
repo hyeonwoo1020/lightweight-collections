@@ -41,6 +41,6 @@
  *       item_map_init. LWC_FOREACH yields const entries.
  */
 #define LWC_HASHMAP(map_type, value_type, key) \
-	("lwc/tmpl/hashmap.h", map_type, value_type, (), key)
+	("lwc/tmpl/hashmap.h", map_type, value_type, (), key, 0)
 
 #endif /* LWC_HASHMAP_H */

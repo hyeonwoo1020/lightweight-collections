@@ -27,7 +27,7 @@ static inline size_t LWC_NAME(_slot)(const LWC_TYPE* lwc_self, size_t lwc_offset
 	return lwc_circular_slot(lwc_self->head, lwc_self->capacity, lwc_offset);
 }
 
-#if LWC_OPTIONS
+#if LWC_DYNAMIC
 #define LWC_TMPL_CIRCULAR
 #include "../internal/dynamic.h"
 #undef LWC_TMPL_CIRCULAR

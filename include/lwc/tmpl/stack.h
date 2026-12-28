@@ -21,7 +21,7 @@ typedef struct LWC_NAME(_iter) {
 	size_t next; /**< Number of entries left to visit. */
 } LWC_NAME(_iter);
 
-#if LWC_OPTIONS
+#if LWC_DYNAMIC
 #include "../internal/dynamic.h"
 #else
 /**

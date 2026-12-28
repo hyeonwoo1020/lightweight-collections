@@ -270,6 +270,6 @@ struct lwc_tree_node* lwc_tree_iter_next(struct lwc_tree_iter* iter);
  *       and device_tree_iter_next to detach items from the leaves up.
  */
 #define LWC_TREE(tree_type, item_type, node_member) \
-	("lwc/tmpl/tree.h", tree_type, item_type, node_member, ())
+	("lwc/tmpl/tree.h", tree_type, item_type, node_member, (), 0)
 
 #endif /* LWC_TREE_H */

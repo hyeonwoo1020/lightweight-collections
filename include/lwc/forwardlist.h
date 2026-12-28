@@ -194,6 +194,6 @@ struct lwc_forwardlist_node* lwc_forwardlist_iter_next(struct lwc_forwardlist_it
  *       You may remove the current item while its successor stays linked and alive.
  */
 #define LWC_FORWARDLIST(list_type, item_type, node_member) \
-	("lwc/tmpl/forwardlist.h", list_type, item_type, node_member, ())
+	("lwc/tmpl/forwardlist.h", list_type, item_type, node_member, (), 0)
 
 #endif /* LWC_FORWARDLIST_H */

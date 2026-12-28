@@ -104,6 +104,6 @@ bool lwc_mempool_is_full(const struct lwc_mempool* self);
  *       passes sizeof(event_pool_block) to lwc_mempool_init().
  */
 #define LWC_MEMPOOL(pool_type, item_type) \
-	("lwc/tmpl/mempool.h", pool_type, item_type, (), ())
+	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 0)
 
 #endif /* LWC_MEMPOOL_H */

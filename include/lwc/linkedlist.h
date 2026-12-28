@@ -215,6 +215,6 @@ struct lwc_linkedlist_node* lwc_linkedlist_iter_next(struct lwc_linkedlist_iter*
  *       item. Clearing the list invalidates its iterators and leaves nodes intact.
  */
 #define LWC_LINKEDLIST(list_type, item_type, node_member) \
-	("lwc/tmpl/linkedlist.h", list_type, item_type, node_member, ())
+	("lwc/tmpl/linkedlist.h", list_type, item_type, node_member, (), 0)
 
 #endif /* LWC_LINKEDLIST_H */
