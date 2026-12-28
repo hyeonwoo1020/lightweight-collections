@@ -6,6 +6,7 @@
 #include <lwc/avltree.h>
 #include <lwc/deque.h>
 #include <lwc/forwardlist.h>
+#include <lwc/hashmap.h>
 #include <lwc/hashset.h>
 #include <lwc/heap.h>
 #include <lwc/linkedlist.h>
@@ -41,6 +42,9 @@ struct item {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_HASHSET(item_set, struct item, hash, LWC_KEY_INT(key))
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_INT(key))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RBTREE(item_rbtree, struct item, rb, LWC_KEY_INT(key))
@@ -116,6 +120,18 @@ static void test_hashset_initializer(void) {
 	assert(typed.set.buckets == NULL);
 	assert(typed.set.bucket_count == 0);
 	assert(typed.set.count == 0);
+}
+
+/* The map has no buckets, entry storage or reusable slots. */
+static void test_hashmap_initializer(void) {
+	static item_map map = LWC_HASHMAP_TMPL_INITIALIZER;
+
+	assert(map.set.buckets == NULL);
+	assert(map.set.bucket_count == 0);
+	assert(map.set.count == 0);
+	assert(map.entries == NULL);
+	assert(map.capacity == 0);
+	assert(map.free_head == NULL);
 }
 
 /* Both red-black trees have a null root and zero nodes. */
@@ -215,6 +231,7 @@ int main(void) {
 	test_forwardlist_initializer();
 	test_tree_initializer();
 	test_hashset_initializer();
+	test_hashmap_initializer();
 	test_rbtree_initializer();
 	test_avltree_initializer();
 	test_heap_initializer();

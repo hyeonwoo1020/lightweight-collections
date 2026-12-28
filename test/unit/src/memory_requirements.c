@@ -9,6 +9,7 @@
 #include <lwc/avltree.h>
 #include <lwc/deque.h>
 #include <lwc/forwardlist.h>
+#include <lwc/hashmap.h>
 #include <lwc/hashset.h>
 #include <lwc/heap.h>
 #include <lwc/linkedlist.h>
@@ -55,6 +56,9 @@ struct record {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_HASHSET(record_set, struct record, hash, LWC_KEY_INT(key))
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RBTREE(record_rbtree, struct record, rb, LWC_KEY_INT(key))
@@ -122,6 +126,13 @@ static void test_hashset_object_node_and_bucket_sizes(void) {
 	assert(sizeof(record_set) == sizeof(struct lwc_hashset));
 	assert(sizeof(struct lwc_hashset_node) == (is_32_bit ? 8u : 16u));
 	assert(sizeof(set.buckets[0]) == (is_32_bit ? 4u : 8u));
+}
+
+/* Each unsigned key shares an entry with two links and a value pointer. */
+static void test_hashmap_object_entry_and_bucket_sizes(void) {
+	assert(sizeof(item_map) == (is_32_bit ? 24u : 48u));
+	assert(sizeof(item_map_entry) == (is_32_bit ? 16u : 32u));
+	assert(sizeof(item_map_bucket) == (is_32_bit ? 4u : 8u));
 }
 
 /* The red-black node size includes the color and trailing padding. */
@@ -245,6 +256,7 @@ int main(void) {
 	test_forwardlist_object_and_node_sizes();
 	test_tree_object_and_node_sizes();
 	test_hashset_object_node_and_bucket_sizes();
+	test_hashmap_object_entry_and_bucket_sizes();
 	test_rbtree_object_and_node_sizes();
 	test_avltree_object_and_node_sizes();
 	test_heap_object_node_and_slot_sizes();

@@ -13,6 +13,9 @@ sequence with the same C library.
 - The hash set test distributes 32 keys across five buckets. It checks
   lookups, collision chains and traversal order after insertions, duplicate
   attempts, removals and clears.
+- The hash map test maps 19 keys to four shared values in seven entry slots
+  and three buckets. It checks lookup, traversal, capacity and slot reuse
+  against an array indexed by key.
 - The red-black tree test predicts the exact shape and colors after each
   insertion. It checks parent links, root color, red children, black height,
   traversal and all five searches after every update.
@@ -47,6 +50,6 @@ independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_hashset_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_hashset_test randomized_hashmap_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_mempool_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

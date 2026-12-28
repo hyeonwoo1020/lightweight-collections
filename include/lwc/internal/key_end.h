@@ -1,5 +1,5 @@
 /* Intentionally unguarded. Clear the helpers after each keyed template. */
-#ifdef LWC_TMPL_HASHSET
+#if defined(LWC_TMPL_HASHSET) || defined(LWC_TMPL_HASHMAP)
 #undef LWC_MATCH_VALUE
 #undef LWC_MATCH_FN
 #undef LWC_HASH_FN

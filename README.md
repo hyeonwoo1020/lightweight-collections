@@ -9,12 +9,12 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — Caller-owned items with embedded nodes, arrays of item pointers or blocks for memory pools
+- **Storage** — Caller-owned items with embedded nodes, arrays of item pointers, map entries or blocks for memory pools
 - **Insertion and removal** — The default build needs no dynamic allocation or item copies. The optional string pool allocates one copy per distinct string.
 - **License** — [MIT](LICENSE)
 
@@ -24,6 +24,7 @@
 | [Intrusive singly linked list](#singly-linked-list) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [Job queue](examples/src/forwardlist.c) |
 | [Intrusive N-ary tree](#n-ary-tree) | [`<lwc/tree.h>`](include/lwc/tree.h) | [Device hierarchy](examples/src/tree.c) |
 | [Intrusive hash set](#hash-set) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [Collisions and 12-byte keys](examples/src/hashset.c) |
+| [Hash map](#hash-map) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [Two keys for one object](examples/src/hashmap.c) |
 | [Intrusive red-black tree](#red-black-tree) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [Range search and removal](examples/src/rbtree.c) |
 | [Intrusive AVL tree](#avl-tree) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [Score thresholds](examples/src/avltree.c) |
 | [Intrusive binary heap](#binary-heap) | [`<lwc/heap.h>`](include/lwc/heap.h) | [Timer deadlines](examples/src/heap.c) |
@@ -99,6 +100,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_FORWARDLIST` | List type, item type, node member |
 | `LWC_TREE` | Tree type, item type, node member |
 | `LWC_HASHSET` | Set type, item type, node member, key definition |
+| `LWC_HASHMAP` | Map type, value type, key definition |
 | `LWC_RBTREE` | Tree type, item type, node member, key definition |
 | `LWC_AVLTREE` | Tree type, item type, node member, key definition |
 | `LWC_HEAP` | Heap type, item type, node member, key definition |
@@ -123,7 +125,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 
 - **N** — Number of items with an embedded node, including the root of a tree.
 - **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
-- **B** — Number of buckets in the hash set or string pool.
+- **B** — Number of buckets in the hash set, hash map or string pool.
 - **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
 - **T** — Total bytes in the `N` distinct interned strings, including one terminator per string. Allocator overhead is excluded.
 
@@ -133,6 +135,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Singly linked list | `12 + 4 × N` | `24 + 8 × N` |
 | N-ary tree | `4 + 20 × N` | `8 + 40 × N` |
 | Hash set | `12 + 8 × N + 4 × B` | `24 + 16 × N + 8 × B` |
+| Hash map with unsigned int keys | `24 + 16 × C + 4 × B` | `48 + 32 × C + 8 × B` |
 | Red-black tree | `8 + 16 × N` | `16 + 32 × N` |
 | AVL tree | `8 + 16 × N` | `16 + 32 × N` |
 | Binary heap | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
@@ -147,6 +150,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 To include the items themselves, count each object once. Allow extra space for any active iterators.
 
 - **Intrusive collections** — Replace the term containing `N` with `N × sizeof(your_item_type)` to include the node, payload and padding. Keep the bucket array term for hash sets and the node pointer array term for heaps.
+- **Hash maps** — For other key types, use `C × sizeof(item_map_entry)` for the entry array. Add each distinct value object and any storage referenced by pointer keys.
 - **Queues, stacks, ring buffers, deques and array lists** — Add the sizes of the distinct objects referenced by the pointer array.
 - **Memory pools** — The blocks already include space for the items.
 
@@ -289,8 +293,8 @@ struct item {
 
 #### Built-in keys
 
-- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashset.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>` and `<lwc/heap.h>`
-- **Argument** — Name of the key member
+- **Header** — [`<lwc/key.h>`](include/lwc/key.h), included by `<lwc/hashset.h>`, `<lwc/hashmap.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>` and `<lwc/heap.h>`
+- **Argument** — Name of the key member in the item or generated map entry
 
 | Member type | Key macro |
 |---|---|
@@ -303,7 +307,7 @@ struct item {
 | `int64_t`, `uint64_t` | `LWC_KEY_INT64`, `LWC_KEY_UINT64` |
 | `const char*` | `LWC_KEY_STR` |
 
-- **Order** — In trees and heaps, every built-in key defaults to ascending order (`_ASC`). For example, `LWC_KEY_UINT(key)` and `LWC_KEY_UINT_ASC(key)` are equivalent. Use `_DESC` for descending order, as in `LWC_KEY_UINT_DESC(key)` or `LWC_KEY_STR_DESC(name)`. The suffix has no effect on hash set behavior.
+- **Order** — In trees and heaps, every built-in key defaults to ascending order (`_ASC`). For example, `LWC_KEY_UINT(key)` and `LWC_KEY_UINT_ASC(key)` are equivalent. Use `_DESC` for descending order, as in `LWC_KEY_UINT_DESC(key)` or `LWC_KEY_STR_DESC(name)`. The suffix has no effect on hash sets or hash maps.
 - **Integers** — Cast to `size_t` for hashing and compare using the original type.
 - **Fixed-width integers** — Available when `<stdint.h>` defines the corresponding type.
 - **Strings** — Case-sensitive comparison by content. Keep the null-terminated string valid and unchanged while the item is linked.
@@ -312,8 +316,8 @@ struct item {
 
 | Key definition | Collections | Equality test |
 |---|---|---|
-| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash set, red-black tree, AVL tree and binary heap | `compare_fn(a, b) == 0` |
-| `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | Hash set | `equal_fn(a, b)` returns `true` |
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | Hash set, hash map, red-black tree, AVL tree and binary heap | `compare_fn(a, b) == 0` |
+| `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | Hash set and hash map | `equal_fn(a, b)` returns `true` |
 | `LWC_KEY_ORDERED(type, member, compare_fn)` | Red-black tree, AVL tree and binary heap | `compare_fn(a, b) == 0` |
 
 Declare the functions before including `<lwc/template.h>`. All take keys by value.
@@ -353,6 +357,36 @@ The [shared key test](test/unit/src/tmpl/custom_key.c) uses one key definition a
 - **Notation** — `n` items and `b` buckets
 - **Key operations** — O(1) hashing and comparison
 - **Average lookup and insertion** — Well-distributed hashes and a bounded load factor
+
+### Hash map
+
+Pass the key and value pointer separately. The map stores both in a generated entry, so the value object needs no key or link. In the [example](examples/src/hashmap.c), keys `42` and `45` point to the same sensor. Removing `42` frees one slot and leaves `45` available for lookup.
+
+```c
+#include <lwc/hashmap.h>
+
+struct item {
+	const char* name;
+};
+
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+#include <lwc/template.h>
+```
+
+- **Storage** — Supply `item_map_bucket buckets[3]` and `item_map_entry entries[2]` for three buckets and room for two keys. Keep both arrays at stable addresses. The map uses the bucket chains in `lwc` and allocates no memory.
+- **Keys** — `LWC_KEY_UINT(key)` generates `entry->key`. The names `node` and `value` are reserved. Use [built-in keys](#built-in-keys), `LWC_KEY_HASHED` or `LWC_KEY_CUSTOM`. The map copies each key by value. For string keys, keep the original string alive and unchanged while stored.
+- **Values** — Keep each object alive until its last mapping is removed. Removing or clearing entries never frees the objects.
+
+| Call | Behavior |
+|---|---|
+| `item_map_init(&map, buckets, 3, entries, 2)` | Initializes an empty map. Returns `false` for a `NULL` array or zero size, leaving the map and arrays unchanged. |
+| `item_map_insert(&map, 42, &sensor)` | Returns `true` on insertion. A duplicate key, a `NULL` value or a full map returns `false` and preserves existing entries. |
+| `item_map_find(&map, 42)` | Returns the stored `struct item*` or `NULL` if absent. |
+| `item_map_remove(&map, 42)` | Returns the removed pointer or `NULL` if absent. The slot is immediately reusable. |
+| `item_map_clear(&map)` | Empties the map and restores all slots. |
+| `LWC_FOREACH(item_map, &map, entry)` | Yields a `const item_map_entry*` in ascending bucket order, newest first within each bucket. You may remove the current entry by key before advancing. |
+
+With constant-time key operations and a bounded load factor, insertion, lookup and removal take O(1) on average for well-distributed hashes and O(n) in the worst case. Initialization and clearing take O(b) for b buckets. Traversing n entries takes O(b + n).
 
 ### Red-black tree
 
@@ -670,12 +704,12 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 호출자가 관리하는 노드 내장 항목, 항목 포인터 배열 또는 메모리 풀용 블록 사용
+- **저장 방식** — 호출자가 관리하는 노드 내장 항목, 항목 포인터 배열, 맵 엔트리 또는 메모리 풀용 블록 사용
 - **삽입 및 삭제** — 기본 빌드에서는 동적 메모리 할당과 항목 복사가 없습니다. 선택 기능인 문자열 풀은 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
 - **라이선스** — [MIT](LICENSE)
 
@@ -685,6 +719,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [침투형 단일 연결 리스트](#단일-연결-리스트) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [작업 큐](examples/src/forwardlist.c) |
 | [침투형 일반 트리](#일반-트리) | [`<lwc/tree.h>`](include/lwc/tree.h) | [장치 계층](examples/src/tree.c) |
 | [침투형 해시 집합](#해시-집합) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [해시 충돌과 12바이트 키](examples/src/hashset.c) |
+| [해시 맵](#해시-맵) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [한 객체에 두 키 연결](examples/src/hashmap.c) |
 | [침투형 레드 블랙 트리](#레드-블랙-트리) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [범위 검색과 삭제](examples/src/rbtree.c) |
 | [침투형 AVL 트리](#avl-트리) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [점수별 등급 조회](examples/src/avltree.c) |
 | [침투형 이진 힙](#이진-힙) | [`<lwc/heap.h>`](include/lwc/heap.h) | [타이머 예약 관리](examples/src/heap.c) |
@@ -760,6 +795,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_FORWARDLIST` | 리스트 타입, 항목 타입, 노드 멤버 |
 | `LWC_TREE` | 트리 타입, 항목 타입, 노드 멤버 |
 | `LWC_HASHSET` | 집합 타입, 항목 타입, 노드 멤버, 키 정의 |
+| `LWC_HASHMAP` | 맵 타입, 값 타입, 키 정의 |
 | `LWC_RBTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_AVLTREE` | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
 | `LWC_HEAP` | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
@@ -784,7 +820,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 - **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
 - **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
-- **B** — 해시 집합 또는 문자열 풀의 버킷 수입니다.
+- **B** — 해시 집합, 해시 맵 또는 문자열 풀의 버킷 수입니다.
 - **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
 - **T** — 풀에 저장된 서로 다른 문자열 `N`개의 전체 바이트 수입니다. 문자열마다 종료 문자 하나를 포함하며 할당자 자체의 관리 비용은 제외합니다.
 
@@ -794,6 +830,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 단일 연결 리스트 | `12 + 4 × N` | `24 + 8 × N` |
 | 일반 트리 | `4 + 20 × N` | `8 + 40 × N` |
 | 해시 집합 | `12 + 8 × N + 4 × B` | `24 + 16 × N + 8 × B` |
+| 해시 맵 (`unsigned int` 키) | `24 + 16 × C + 4 × B` | `48 + 32 × C + 8 × B` |
 | 레드 블랙 트리 | `8 + 16 × N` | `16 + 32 × N` |
 | AVL 트리 | `8 + 16 × N` | `16 + 32 × N` |
 | 이진 힙 | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
@@ -808,6 +845,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
 
 - **노드 내장형 자료구조** — `N`이 들어간 항을 `N × sizeof(항목 타입)`으로 바꾸면 노드, 항목 데이터, 패딩이 모두 포함됩니다. 해시 집합의 버킷 배열과 이진 힙의 노드 포인터 배열은 계산식에 그대로 둡니다.
+- **해시 맵** — 다른 타입의 키를 사용하면 엔트리 배열의 크기를 `C × sizeof(item_map_entry)`로 계산합니다. 값 객체의 크기와 포인터 키가 가리키는 저장 공간도 각각 한 번씩 더합니다.
 - **큐, 스택, 링 버퍼, 덱, 배열 리스트** — 포인터 배열이 가리키는 각 객체의 크기를 더합니다.
 - **메모리 풀** — 블록 크기에 항목을 저장할 공간이 이미 포함됩니다.
 
@@ -950,8 +988,8 @@ struct item {
 
 #### 기본 키
 
-- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashset.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>`, `<lwc/heap.h>`에 포함)
-- **인자** — 키로 사용할 멤버 이름
+- **헤더** — [`<lwc/key.h>`](include/lwc/key.h) (`<lwc/hashset.h>`, `<lwc/hashmap.h>`, `<lwc/rbtree.h>`, `<lwc/avltree.h>`, `<lwc/heap.h>`에 포함)
+- **인자** — 항목 또는 생성된 맵 엔트리에서 키로 사용할 멤버 이름
 
 | 멤버 타입 | 키 매크로 |
 |---|---|
@@ -964,7 +1002,7 @@ struct item {
 | `int64_t`, `uint64_t` | `LWC_KEY_INT64`, `LWC_KEY_UINT64` |
 | `const char*` | `LWC_KEY_STR` |
 
-- **정렬 순서** — 트리와 힙에서 모든 기본 키의 기본 순서는 오름차순(`_ASC`)입니다. 예를 들어 `LWC_KEY_UINT(key)`와 `LWC_KEY_UINT_ASC(key)`는 같은 뜻입니다. 내림차순은 `LWC_KEY_UINT_DESC(key)`, `LWC_KEY_STR_DESC(name)`처럼 `_DESC`를 붙여 지정합니다. 접미사는 해시 집합의 동작에 영향을 주지 않습니다.
+- **정렬 순서** — 트리와 힙에서 모든 기본 키의 기본 순서는 오름차순(`_ASC`)입니다. 예를 들어 `LWC_KEY_UINT(key)`와 `LWC_KEY_UINT_ASC(key)`는 같은 뜻입니다. 내림차순은 `LWC_KEY_UINT_DESC(key)`, `LWC_KEY_STR_DESC(name)`처럼 `_DESC`를 붙여 지정합니다. 접미사는 해시 집합과 해시 맵의 동작에 영향을 주지 않습니다.
 - **정수** — 해시 계산에는 `size_t`로 변환한 값을 사용하고 비교에는 원래 타입을 사용합니다.
 - **고정폭 정수** — `<stdint.h>`에서 해당 타입을 제공할 때 사용할 수 있습니다.
 - **문자열** — 대소문자를 구분해 내용을 비교합니다. 항목이 연결된 동안 널 종료 문자열의 메모리와 내용을 유지합니다.
@@ -973,8 +1011,8 @@ struct item {
 
 | 키 정의 | 지원 자료구조 | 같은 키로 판단하는 조건 |
 |---|---|---|
-| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 집합, 레드 블랙 트리, AVL 트리, 이진 힙 | `compare_fn(a, b) == 0` |
-| `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | 해시 집합 | `equal_fn(a, b)`가 `true` 반환 |
+| `LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn)` | 해시 집합, 해시 맵, 레드 블랙 트리, AVL 트리, 이진 힙 | `compare_fn(a, b) == 0` |
+| `LWC_KEY_HASHED(type, member, hash_fn, equal_fn)` | 해시 집합, 해시 맵 | `equal_fn(a, b)`가 `true` 반환 |
 | `LWC_KEY_ORDERED(type, member, compare_fn)` | 레드 블랙 트리, AVL 트리, 이진 힙 | `compare_fn(a, b) == 0` |
 
 각 함수는 키를 값으로 받으며 `<lwc/template.h>`를 포함하기 전에 선언합니다.
@@ -1014,6 +1052,36 @@ struct item {
 - **기호** — `n`은 항목 수, `b`는 버킷 수
 - **키 연산 비용** — 해시 계산과 비교는 각각 O(1)로 가정합니다.
 - **평균 시간의 전제** — 해시값이 고르게 분포하고 버킷당 평균 항목 수가 일정한 경우
+
+### 해시 맵
+
+키와 값 포인터를 별도 인자로 전달합니다. 맵이 생성한 엔트리에 둘을 함께 저장하므로 값 객체에 키나 노드를 넣을 필요가 없습니다. [예제](examples/src/hashmap.c)에서는 키 `42`와 `45`가 같은 센서를 가리킵니다. `42`를 삭제하면 엔트리 한 칸이 비고, `45`로는 여전히 센서를 찾을 수 있습니다.
+
+```c
+#include <lwc/hashmap.h>
+
+struct item {
+	const char* name;
+};
+
+#define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item, LWC_KEY_UINT(key))
+#include <lwc/template.h>
+```
+
+- **저장 공간** — `item_map_bucket buckets[3]`과 `item_map_entry entries[2]`를 준비하면 버킷 3개에 최대 2개의 키를 저장할 수 있습니다. 두 배열의 주소를 유지합니다. 맵은 `lwc`의 버킷 연결 방식을 사용하며 메모리를 동적으로 할당하지 않습니다.
+- **키** — `LWC_KEY_UINT(key)`는 `entry->key` 멤버를 생성합니다. `node`와 `value`는 예약된 멤버 이름입니다. [기본 키](#기본-키), `LWC_KEY_HASHED`, `LWC_KEY_CUSTOM`을 사용할 수 있습니다. 맵은 키를 값으로 복사합니다. 문자열 키는 포인터만 복사하므로 저장하는 동안 원본 문자열의 수명과 내용을 유지합니다.
+- **값** — 해당 객체를 가리키는 마지막 키를 삭제할 때까지 객체의 수명을 유지합니다. 맵에서 항목을 삭제하거나 맵을 비워도 값 객체는 해제되지 않습니다.
+
+| 호출 | 동작 |
+|---|---|
+| `item_map_init(&map, buckets, 3, entries, 2)` | 빈 맵으로 초기화합니다. 배열이 `NULL`이거나 크기가 0이면 맵과 두 배열을 그대로 두고 `false`를 반환합니다. |
+| `item_map_insert(&map, 42, &sensor)` | 삽입하면 `true`를 반환합니다. 키가 중복되거나 값이 `NULL`이거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
+| `item_map_find(&map, 42)` | 저장된 `struct item*`를 반환합니다. 키가 없으면 `NULL`을 반환합니다. |
+| `item_map_remove(&map, 42)` | 삭제한 값의 포인터를 반환합니다. 키가 없으면 `NULL`을 반환합니다. 빈자리는 즉시 재사용할 수 있습니다. |
+| `item_map_clear(&map)` | 맵을 비우고 모든 엔트리 슬롯을 다시 사용할 수 있게 합니다. |
+| `LWC_FOREACH(item_map, &map, entry)` | 버킷을 인덱스 오름차순으로 방문하고 각 버킷에서는 최근에 삽입한 순서로 `const item_map_entry*`를 반환합니다. 다음으로 넘어가기 전에 현재 엔트리를 키로 삭제할 수 있습니다. |
+
+키 연산이 O(1)이고 해시값이 고르게 분포하며 버킷당 평균 항목 수가 일정하면 삽입, 조회, 삭제는 평균 O(1)입니다. 최악의 경우 O(n)입니다. 버킷이 b개이고 항목이 n개일 때 초기화와 비우기는 O(b), 전체 순회는 O(b + n)입니다.
 
 ### 레드 블랙 트리
 

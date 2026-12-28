@@ -48,7 +48,7 @@ build flags. Disable sanitizers and coverage when measuring performance.
 |---|---|
 | Linked list and forward list | Append, traverse from head to tail, remove from the head. Link the same array of nodes in address order (`sequential`) and in a fixed permutation (`shuffled`). |
 | N-ary tree | Append children to a single root, visit them in preorder, detach them in insertion order. |
-| Hash set, red-black tree and AVL tree | In the `default` scenario, insert shuffled even keys, look up each stored key, look up each adjacent odd key and remove known nodes. The hash set uses `n / 2 + 1` buckets. |
+| Hash set, hash map, red-black tree and AVL tree | In the `default` scenario, insert shuffled even keys, look up each stored key and look up each adjacent odd key. Remove by key in the map and by known node in the other collections. The set and map use `n / 2 + 1` buckets. |
 | Binary heap | Insert shuffled priorities, pop in ascending order. |
 | Queue and stack | Push to capacity, then pop in FIFO or LIFO order. |
 | Ring buffer | Fill, overwrite every slot, then pop the replacements. |
@@ -56,9 +56,10 @@ build flags. Disable sanitizers and coverage when measuring performance.
 | Array list | Append, read shuffled indices, repeatedly swap-remove at index zero. |
 | Memory pool and C allocator | Allocate all blocks, then free them in reverse order. Each `malloc` requests `sizeof(int_pool_block)` bytes. Pool initialization is excluded. |
 
-### Hash set load and collisions
+### Hash set and hash map load and collisions
 
-Load is the number of items divided by the number of buckets. The additional
+Load is the number of items divided by the number of buckets. The map has
+one entry slot per item in every scenario. The additional
 scenarios use the integer key modulo the bucket count. All missing keys
 probe occupied buckets so that a miss traverses the entire chain.
 
