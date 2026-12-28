@@ -16,6 +16,12 @@
 #include <stddef.h>
 
 /**
+ * @brief Zero-initializes a stack.
+ * @note Call the generated init function to supply storage before use.
+ */
+#define LWC_STACK_TMPL_INITIALIZER { NULL, 0, 0 }
+
+/**
  * @brief Configures a typed LIFO stack for lwc/template.h.
  * @param stack_type Name of the stack type and prefix for its functions.
  * @param item_type Type of the items in the stack. Use @c void for generic object pointers.

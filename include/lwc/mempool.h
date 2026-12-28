@@ -19,6 +19,18 @@ struct lwc_mempool {
 	void* head; /**< First free block or NULL when all blocks are in use. */
 };
 
+/**
+ * @brief Zero-initializes a struct lwc_mempool.
+ * @note Call lwc_mempool_init() to link the blocks before use.
+ */
+#define LWC_MEMPOOL_INITIALIZER { NULL }
+
+/**
+ * @brief Zero-initializes a typed memory pool.
+ * @note Call the generated init function to link the blocks before use.
+ */
+#define LWC_MEMPOOL_TMPL_INITIALIZER { LWC_MEMPOOL_INITIALIZER }
+
 #ifdef __cplusplus
 extern "C" {
 #endif

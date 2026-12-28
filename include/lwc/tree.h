@@ -31,6 +31,12 @@ struct lwc_tree {
 	struct lwc_tree_node* root; /**< Root node, or NULL if empty. */
 };
 
+/** @brief Zero-initializes a struct lwc_tree. */
+#define LWC_TREE_INITIALIZER { NULL }
+
+/** @brief Zero-initializes a typed N-ary tree. */
+#define LWC_TREE_TMPL_INITIALIZER { LWC_TREE_INITIALIZER }
+
 /** @brief Depth-first traversal order, visiting children from first to last. */
 enum lwc_tree_order {
 	LWC_TREE_PREORDER, /**< Visit parents before their children. */

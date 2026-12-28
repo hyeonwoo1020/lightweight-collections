@@ -32,6 +32,12 @@ struct lwc_avltree {
 	size_t count; /**< Number of linked nodes. */
 };
 
+/** @brief Zero-initializes a struct lwc_avltree. */
+#define LWC_AVLTREE_INITIALIZER { NULL, 0 }
+
+/** @brief Zero-initializes a typed AVL tree. */
+#define LWC_AVLTREE_TMPL_INITIALIZER { LWC_AVLTREE_INITIALIZER }
+
 /** @brief Forward iterator in key order. */
 struct lwc_avltree_iter {
 	struct lwc_avltree_node* next; /**< Next node to visit, or NULL when exhausted. */

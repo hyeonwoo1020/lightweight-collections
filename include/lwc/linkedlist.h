@@ -32,6 +32,12 @@ struct lwc_linkedlist {
 	size_t count; /**< Number of nodes in the list. */
 };
 
+/** @brief Zero-initializes a struct lwc_linkedlist. */
+#define LWC_LINKEDLIST_INITIALIZER { NULL, NULL, 0 }
+
+/** @brief Zero-initializes a typed doubly linked list. */
+#define LWC_LINKEDLIST_TMPL_INITIALIZER { LWC_LINKEDLIST_INITIALIZER }
+
 /** @brief Forward iterator for a doubly linked list. */
 struct lwc_linkedlist_iter {
 	struct lwc_linkedlist_node* next; /**< Next node to visit, or NULL when exhausted. */

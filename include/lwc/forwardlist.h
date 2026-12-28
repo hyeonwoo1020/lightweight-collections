@@ -30,6 +30,12 @@ struct lwc_forwardlist {
 	size_t count; /**< Number of nodes in the list. */
 };
 
+/** @brief Zero-initializes a struct lwc_forwardlist. */
+#define LWC_FORWARDLIST_INITIALIZER { NULL, NULL, 0 }
+
+/** @brief Zero-initializes a typed singly linked list. */
+#define LWC_FORWARDLIST_TMPL_INITIALIZER { LWC_FORWARDLIST_INITIALIZER }
+
 /** @brief Forward iterator for a singly linked list. */
 struct lwc_forwardlist_iter {
 	struct lwc_forwardlist_node* next; /**< Next node to visit, or NULL when exhausted. */

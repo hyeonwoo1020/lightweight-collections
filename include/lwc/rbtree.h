@@ -30,6 +30,12 @@ struct lwc_rbtree {
 	size_t count; /**< Number of linked nodes. */
 };
 
+/** @brief Zero-initializes a struct lwc_rbtree. */
+#define LWC_RBTREE_INITIALIZER { NULL, 0 }
+
+/** @brief Zero-initializes a typed red-black tree. */
+#define LWC_RBTREE_TMPL_INITIALIZER { LWC_RBTREE_INITIALIZER }
+
 /** @brief Forward iterator in key order. */
 struct lwc_rbtree_iter {
 	struct lwc_rbtree_node* next; /**< Next node to visit, or NULL when exhausted. */

@@ -17,6 +17,12 @@
 #include <stddef.h>
 
 /**
+ * @brief Zero-initializes a ring buffer.
+ * @note Call the generated init function to supply storage before use.
+ */
+#define LWC_RINGBUFFER_TMPL_INITIALIZER { NULL, 0, 0, 0 }
+
+/**
  * @brief Configures a typed ring buffer for lwc/template.h.
  * @param buffer_type Name of the buffer type and prefix for its functions.
  * @param item_type Type of the items in the buffer. Use @c void for generic object pointers.

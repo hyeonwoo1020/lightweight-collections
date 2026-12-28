@@ -113,6 +113,8 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **Typed API** — The collection type supplies the function prefix. In the quick start, `item_list_*` functions work with `struct item*`.
 - **Array-backed collections** — Queues, stacks, ring buffers, deques and array lists use only the generated API. They require no link to `lwc`. For an item type `T`, supply a `T* items[N]` array. To store pointers to different object types, use `LWC_QUEUE(pointer_queue, void)` with `void* items[N]`.
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
+- **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
+- **Before use** — `*_init` prepares the collection for use. Linked lists and trees already represent valid empty collections after zero initialization. Collections that require storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
 
 ### Memory requirements
 
@@ -749,6 +751,8 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. 예제의 `item_list_*` 함수는 `struct item*`를 다룹니다.
 - **배열형 자료구조** — 큐, 스택, 링 버퍼, 덱, 배열 리스트는 템플릿으로 생성한 API만 사용하며 `lwc`를 링크할 필요가 없습니다. 항목 타입이 `T`이면 `T* items[N]` 배열을 준비합니다. 여러 타입의 객체 포인터를 한 큐에 저장하려면 `LWC_QUEUE(pointer_queue, void)`로 선언하고 `void* items[N]`을 사용합니다.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashtable_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
+- **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
+- **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트와 트리는 선언 시 초기값만으로도 유효한 빈 상태입니다. 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
 
 ### 메모리 요구 사항
 

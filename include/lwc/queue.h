@@ -16,6 +16,12 @@
 #include <stddef.h>
 
 /**
+ * @brief Zero-initializes a queue.
+ * @note Call the generated init function to supply storage before use.
+ */
+#define LWC_QUEUE_TMPL_INITIALIZER { NULL, 0, 0, 0 }
+
+/**
  * @brief Configures a typed FIFO queue for lwc/template.h.
  * @param queue_type Name of the queue type and prefix for its functions.
  * @param item_type Type of the items in the queue. Use @c void for generic object pointers.

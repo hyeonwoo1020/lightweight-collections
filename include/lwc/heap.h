@@ -34,6 +34,18 @@ struct lwc_heap {
 	size_t count; /**< Number of occupied slots starting at index zero. */
 };
 
+/**
+ * @brief Zero-initializes a struct lwc_heap.
+ * @note Call lwc_heap_init() to supply the node array before use.
+ */
+#define LWC_HEAP_INITIALIZER { NULL, 0, 0 }
+
+/**
+ * @brief Zero-initializes a typed heap.
+ * @note Call the generated init function to supply the node array before use.
+ */
+#define LWC_HEAP_TMPL_INITIALIZER { LWC_HEAP_INITIALIZER }
+
 /** @brief Forward iterator over the occupied slots of a heap. */
 struct lwc_heap_iter {
 	const struct lwc_heap* heap; /**< Heap being traversed. */

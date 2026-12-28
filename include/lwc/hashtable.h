@@ -30,6 +30,18 @@ struct lwc_hashtable {
 	size_t count; /**< Number of linked nodes. */
 };
 
+/**
+ * @brief Zero-initializes a struct lwc_hashtable.
+ * @note Call lwc_hashtable_init() to set up the buckets before use.
+ */
+#define LWC_HASHTABLE_INITIALIZER { NULL, 0, 0 }
+
+/**
+ * @brief Zero-initializes a typed hash table.
+ * @note Call the generated init function to set up the buckets before use.
+ */
+#define LWC_HASHTABLE_TMPL_INITIALIZER { LWC_HASHTABLE_INITIALIZER }
+
 /** @brief Forward iterator over the buckets of a hash table. */
 struct lwc_hashtable_iter {
 	const struct lwc_hashtable* table; /**< Table being traversed. */

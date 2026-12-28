@@ -16,6 +16,12 @@
 #include <stddef.h>
 
 /**
+ * @brief Zero-initializes a deque.
+ * @note Call the generated init function to supply storage before use.
+ */
+#define LWC_DEQUE_TMPL_INITIALIZER { NULL, 0, 0, 0 }
+
+/**
  * @brief Configures a typed double-ended queue for lwc/template.h.
  * @param deque_type Name of the deque type and prefix for its functions.
  * @param item_type Type of the items in the deque. Use @c void for generic object pointers.
