@@ -9,13 +9,13 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash table](#hash-table) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
 - **Storage** — Caller-owned items with embedded nodes, arrays of item pointers or blocks for memory pools
-- **Insertion and removal** — No dynamic allocation or item copies
+- **Insertion and removal** — The default build needs no dynamic allocation or item copies. The optional string pool allocates one copy per distinct string.
 - **License** — [MIT](LICENSE)
 
 | Collection | Public header | Examples |
@@ -33,6 +33,7 @@
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
 | [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
+| [String interning](#string-interning) | [`<lwc/stringpool.h>`](include/lwc/stringpool.h) | [Shared topic names](examples/src/stringpool.c) |
 
 ### Quick start
 
@@ -124,6 +125,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 - **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
 - **B** — Number of hash table buckets.
 - **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
+- **T** — Total bytes in the `N` distinct interned strings, including one terminator per string. Allocator overhead is excluded.
 
 | Collection | 32-bit x86 (bytes) | x86-64 (bytes) |
 |---|---|---|
@@ -140,6 +142,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Deque | `16 + 4 × C` | `32 + 8 × C` |
 | Array list | `12 + 4 × C` | `24 + 8 × C` |
 | Memory pool | `4 + C × S` | `8 + C × S` |
+| String pool | `8 + 28 × N + T` | `16 + 48 × N + T` |
 
 To include the items themselves, count each object once. Allow extra space for any active iterators.
 
@@ -591,6 +594,17 @@ int main(void) {
 
 **[Block reuse example](examples/src/mempool.c)** — Allocate both blocks for `sample` and `log`. A third allocation returns `NULL`. Return the `sample` block and check that `send` gets the same address. Returning `log` and `send` makes both blocks available again.
 
+### String interning
+
+Build with `-DLWC_ENABLE_ALLOCATOR=ON`, include [`<lwc/stringpool.h>`](include/lwc/stringpool.h) and link `lwc::lwc`. A pool stores one immutable copy of each distinct C string. Two callers can compare live pointers from the same pool for equality.
+
+In the [shared topic example](examples/src/stringpool.c), a writer and a reader both intern `"temperature"`. They get the same pointer. Releasing the writer's reference leaves the reader's string valid. Releasing the reader's reference frees the copy.
+
+- **Initialization** — Use `struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;` at declaration or call `lwc_stringpool_init(&pool)`. An empty pool needs no bucket array or dynamic allocation.
+- **Lookup** — The AVL tree visits O(log N) nodes for N distinct strings. Each key stores the byte length in its upper 32 bits and the djb2 hash in its lower 32 bits. When both match, the pool compares the bytes to distinguish colliding strings.
+- **Sharing** — `lwc_stringpool_intern` accepts empty strings and distinguishes case. A NULL input, a length above `UINT32_MAX` bytes before the terminator, allocation failure or overflow returns `NULL` without changing the pool. `lwc_stringpool_get_count` counts distinct strings.
+- **Lifetime** — For each successful call, pass the returned pointer to `lwc_stringpool_release` on the same pool. This takes O(1) time while other references remain. The last release removes the entry in O(log N) time. `lwc_stringpool_clear` invalidates all references in O(N) time and leaves the pool ready for reuse.
+
 ### Build and test
 
 - **Build tool** — CMake 3.20 or later
@@ -611,18 +625,20 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | Build and register unit tests in standalone builds. |
 | `LWC_INSTALL` | `ON` standalone, `OFF` as a subdirectory | Install the library, headers, license and CMake package. |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
-| `LWC_ENABLE_ALLOCATOR` | `OFF` | Build the [allocator configuration API](include/lwc/allocator.h). |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | Build the [allocator configuration API](include/lwc/allocator.h) and [string pool](#string-interning). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for all collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
-| `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for all collections](test/benchmark/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the default collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
+| `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for the default collections](test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
 
 #### Allocator configuration
 
-With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. The default pair is `malloc` and `free`. Existing collections do not use this setting.
+With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. All string pools use the same library-wide allocator, initially `malloc` and `free`. Other collections do not use this setting.
 
-`lwc_set_allocator(&allocator)` copies both functions from a `struct lwc_allocator`. A NULL pointer or missing function returns `false` and preserves the current pair. Save the value returned by `lwc_get_allocator()` and use its `allocate` and `deallocate` functions together. A later change leaves saved copies intact. Synchronize changes with concurrent readers and writers.
+Set a custom allocator before the first allocation. **Keep it unchanged while any allocation is outstanding.** Before switching, release all blocks and empty every string pool. The caller must enforce this rule and synchronize changes with all uses of the allocator.
+
+`lwc_set_allocator(&allocator)` copies both functions from a `struct lwc_allocator`. A NULL pointer or missing function returns `false` and preserves the current pair. `lwc_get_allocator()` returns a copy of the current pair.
 
 #### Using lwc in another CMake project
 
@@ -654,13 +670,13 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 테이블](#해시-테이블) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
 - **저장 방식** — 호출자가 관리하는 노드 내장 항목, 항목 포인터 배열 또는 메모리 풀용 블록 사용
-- **삽입 및 삭제** — 동적 메모리 할당과 항목 복사 없음
+- **삽입 및 삭제** — 기본 빌드에서는 동적 메모리 할당과 항목 복사가 없습니다. 선택 기능인 문자열 풀은 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
 - **라이선스** — [MIT](LICENSE)
 
 | 자료구조 | 공개 헤더 | 예제 |
@@ -678,6 +694,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
 | [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
+| [문자열 인터닝](#문자열-인터닝) | [`<lwc/stringpool.h>`](include/lwc/stringpool.h) | [토픽 이름 공유](examples/src/stringpool.c) |
 
 ### 빠른 시작
 
@@ -769,6 +786,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
 - **B** — 해시 테이블의 버킷 수입니다.
 - **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
+- **T** — 풀에 저장된 서로 다른 문자열 `N`개의 전체 바이트 수입니다. 문자열마다 종료 문자 하나를 포함하며 할당자 자체의 관리 비용은 제외합니다.
 
 | 자료구조 | 32비트 x86 (바이트) | x86-64 (바이트) |
 |---|---|---|
@@ -785,6 +803,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 덱 | `16 + 4 × C` | `32 + 8 × C` |
 | 배열 리스트 | `12 + 4 × C` | `24 + 8 × C` |
 | 메모리 풀 | `4 + C × S` | `8 + C × S` |
+| 문자열 풀 | `8 + 28 × N + T` | `16 + 48 × N + T` |
 
 항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
 
@@ -1236,6 +1255,17 @@ int main(void) {
 
 **[블록 재사용 예제](examples/src/mempool.c)** — `sample`과 `log`에 두 블록을 모두 할당하면 세 번째 할당은 `NULL`을 반환합니다. `sample`의 블록을 반환한 뒤 `send`에 같은 주소가 할당되는지 확인합니다. `log`와 `send`의 블록을 반환하면 두 블록을 다시 사용할 수 있습니다.
 
+### 문자열 인터닝
+
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 [`<lwc/stringpool.h>`](include/lwc/stringpool.h)를 포함한 뒤 `lwc::lwc`를 연결합니다. 문자열 풀은 내용이 같은 C 문자열의 복사본을 하나만 보관합니다. 같은 풀에서 얻은 유효한 포인터끼리는 주소를 비교해 문자열이 같은지 확인할 수 있습니다.
+
+[토픽 이름 공유 예제](examples/src/stringpool.c)에서 송신자와 수신자가 각각 `"temperature"`를 등록하면 같은 포인터를 받습니다. 송신자가 참조를 반환해도 수신자는 문자열을 계속 읽을 수 있습니다. 수신자까지 참조를 반환하면 풀이 복사본을 해제합니다.
+
+- **초기화** — `struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;`로 선언하거나 `lwc_stringpool_init(&pool)`을 호출합니다. 빈 풀에는 버킷 배열이나 동적 메모리 할당이 필요 없습니다.
+- **조회** — 서로 다른 문자열이 N개일 때 AVL 트리에서 O(log N)개의 노드를 방문합니다. 키의 상위 32비트에는 문자열의 바이트 길이, 하위 32비트에는 djb2 해시값을 저장합니다. 두 값이 모두 같으면 원본 바이트를 비교해 해시 충돌을 구분합니다.
+- **공유** — `lwc_stringpool_intern`은 빈 문자열을 허용하고 대소문자를 구분합니다. 입력이 `NULL`이거나 종료 문자를 제외한 길이가 `UINT32_MAX`바이트를 초과할 때, 또는 할당 실패나 오버플로가 발생할 때는 풀을 변경하지 않고 `NULL`을 반환합니다. `lwc_stringpool_get_count`는 서로 다른 문자열 수를 반환합니다.
+- **수명** — 등록에 성공할 때마다 반환받은 포인터를 같은 풀의 `lwc_stringpool_release`에 한 번씩 전달합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환해 항목을 삭제하면 O(log N)이 걸립니다. `lwc_stringpool_clear`는 O(N)에 모든 참조를 무효화하며 풀은 바로 재사용할 수 있습니다.
+
 ### 빌드 및 테스트
 
 - **빌드 도구** — CMake 3.20 이상
@@ -1256,18 +1286,20 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
 | `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
-| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h) 빌드 |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h)와 [문자열 풀](#문자열-인터닝) 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
-| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
-| `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 벤치마크](test/benchmark/README.md) 추가 |
+| `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
+| `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 벤치마크](test/benchmark/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |
 
 #### 할당자 설정
 
-`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 기본 함수 쌍은 `malloc`과 `free`입니다. 기존 자료구조는 이 설정을 사용하지 않습니다.
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 모든 문자열 풀은 전역 할당자를 공유하며 기본 함수 쌍은 `malloc`과 `free`입니다. 다른 자료구조는 이 설정을 사용하지 않습니다.
 
-`lwc_set_allocator(&allocator)`는 `struct lwc_allocator`의 두 함수 포인터를 복사합니다. 인자나 함수 포인터 중 하나라도 `NULL`이면 기존 설정을 유지하고 `false`를 반환합니다. `lwc_get_allocator()`가 반환한 값을 저장해 두고 그 안의 `allocate`와 `deallocate`를 한 쌍으로 사용합니다. 설정을 변경해도 저장해 둔 값은 유지됩니다. 여러 스레드에서 설정을 변경할 때는 조회와 변경이 겹치지 않도록 호출자가 동기화합니다.
+사용자 정의 할당자는 최초 할당 전에 설정합니다. **할당된 메모리가 남아 있는 동안에는 할당자를 변경하지 않습니다.** 변경하려면 모든 문자열 풀을 비우고 이 할당자로 할당한 나머지 메모리도 모두 해제합니다. 이 규약은 호출자가 지켜야 하며 여러 스레드에서 할당자 사용과 변경이 겹치지 않도록 동기화합니다.
+
+`lwc_set_allocator(&allocator)`는 `struct lwc_allocator`의 두 함수 포인터를 복사합니다. 인자나 함수 포인터 중 하나라도 `NULL`이면 기존 설정을 유지하고 `false`를 반환합니다. `lwc_get_allocator()`는 현재 함수 쌍의 복사본을 반환합니다.
 
 #### 다른 CMake 프로젝트에서 lwc 사용하기
 

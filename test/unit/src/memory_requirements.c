@@ -4,6 +4,7 @@
  */
 #if defined(__i386__) || defined(_M_IX86) || defined(__x86_64__) || defined(_M_X64)
 
+#include <lwc/allocator.h>
 #include <lwc/arraylist.h>
 #include <lwc/avltree.h>
 #include <lwc/deque.h>
@@ -16,11 +17,15 @@
 #include <lwc/rbtree.h>
 #include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
+#include <lwc/stringpool.h>
 #include <lwc/tree.h>
 
 #undef NDEBUG
 #include <assert.h>
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
 
 static const bool is_32_bit = sizeof(void*) == 4;
 
@@ -192,6 +197,44 @@ static void test_mempool_object_and_block_sizes(void) {
 	assert(sizeof(item_pool_block) == (is_32_bit ? 12u : 24u));
 }
 
+#ifdef LWC_ENABLE_ALLOCATOR
+static size_t allocation_size;
+
+static void* record_allocation_size(size_t size) {
+	allocation_size = size;
+	return malloc(size);
+}
+
+/* "cat" needs four bytes after the header. Some x86 ABIs align the key to eight bytes. */
+static void test_stringpool_object_and_entry_sizes(void) {
+	struct key_alignment {
+		char byte;
+		uint64_t key;
+	};
+	struct lwc_allocator original = lwc_get_allocator();
+	struct lwc_allocator allocator = { record_allocation_size, free };
+	struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;
+	const char* value;
+	bool success;
+
+	success = lwc_set_allocator(&allocator);
+	assert(success);
+
+	value = lwc_stringpool_intern(&pool, "cat");
+
+	assert(value != NULL);
+	assert(sizeof(pool) == (is_32_bit ? 8u : 16u));
+	if(is_32_bit)
+		assert(allocation_size == (offsetof(struct key_alignment, key) == 4 ? 32u : 36u));
+	else
+		assert(allocation_size == 52u);
+
+	lwc_stringpool_release(&pool, value);
+	success = lwc_set_allocator(&original);
+	assert(success);
+}
+#endif
+
 int main(void) {
 	test_linkedlist_object_and_node_sizes();
 	test_quick_start_list_with_two_items();
@@ -207,6 +250,9 @@ int main(void) {
 	test_deque_object_and_slot_sizes();
 	test_arraylist_object_and_slot_sizes();
 	test_mempool_object_and_block_sizes();
+#ifdef LWC_ENABLE_ALLOCATOR
+	test_stringpool_object_and_entry_sizes();
+#endif
 	return 0;
 }
 

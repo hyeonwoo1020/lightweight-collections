@@ -53,8 +53,8 @@ static void test_set_allocator_copies_both_functions(void) {
 	assert(success);
 }
 
-/* A saved pair can release its own block after restoring the original allocator. */
-static void test_get_allocator_preserves_pair_across_replacement(void) {
+/* Release the custom block before restoring the original allocator. */
+static void test_restore_original_allocator_after_release(void) {
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator custom = { allocate_block, release_block };
 	struct lwc_allocator saved;
@@ -68,12 +68,12 @@ static void test_get_allocator_preserves_pair_across_replacement(void) {
 	saved = lwc_get_allocator();
 	ptr = saved.allocate(sizeof(block));
 	assert(ptr == &block);
+	saved.deallocate(ptr);
+	assert(released == &block);
 
 	success = lwc_set_allocator(&original);
 	assert(success);
-	saved.deallocate(ptr);
 
-	assert(released == &block);
 	current = lwc_get_allocator();
 	assert(current.allocate == original.allocate);
 	assert(current.deallocate == original.deallocate);
@@ -130,7 +130,7 @@ static void test_set_allocator_rejects_missing_deallocate(void) {
 int main(void) {
 	test_get_allocator_defaults_to_malloc_and_free();
 	test_set_allocator_copies_both_functions();
-	test_get_allocator_preserves_pair_across_replacement();
+	test_restore_original_allocator_after_release();
 	test_set_allocator_rejects_null_pointer();
 	test_set_allocator_rejects_missing_allocate();
 	test_set_allocator_rejects_missing_deallocate();

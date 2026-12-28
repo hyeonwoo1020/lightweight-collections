@@ -20,7 +20,7 @@ set(CMAKE_C_EXTENSIONS OFF)
 
 option(LWC_ENABLE_WERROR "Treat compiler warnings as errors" OFF)
 option(LWC_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
-option(LWC_ENABLE_ALLOCATOR "Build the allocator configuration API" OFF)
+option(LWC_ENABLE_ALLOCATOR "Build the allocator configuration API and string pool" OFF)
 
 function(lwc_enable_warnings target)
     if(MSVC OR CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
@@ -71,7 +71,7 @@ target_include_directories(lwc PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_
 lwc_enable_warnings(lwc)
 
 if(LWC_ENABLE_ALLOCATOR)
-    target_sources(lwc PRIVATE src/allocator.c)
+    target_sources(lwc PRIVATE src/allocator.c src/stringpool.c)
     target_compile_definitions(lwc PUBLIC LWC_ENABLE_ALLOCATOR)
 endif()
 

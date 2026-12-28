@@ -25,16 +25,17 @@ extern "C" {
  * @brief Sets the current allocator.
  * @param[in] allocator Function pair to copy.
  * @return true on success, false if the pointer or either function is NULL.
- * @note Failure leaves the current allocator unchanged. Synchronize changes
- *       with other calls to lwc_set_allocator() and lwc_get_allocator().
+ * @pre Set a custom allocator before the first allocation. Before changing
+ *      it, release every outstanding allocation, including strings in all pools.
+ * @note The caller must enforce this precondition and synchronize changes
+ *       with all uses of the allocator. Failure leaves the current pair unchanged.
  */
 bool lwc_set_allocator(const struct lwc_allocator* allocator);
 
 /**
  * @brief Gets the current allocator.
  * @return A copy of the function pair, initially malloc and free.
- * @note Use the same pair to allocate and release a block. Later calls to
- *       lwc_set_allocator() leave previously returned copies unchanged.
+ * @note Use the same pair to allocate and release a block.
  */
 struct lwc_allocator lwc_get_allocator(void);
 
