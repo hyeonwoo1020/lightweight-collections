@@ -593,7 +593,7 @@ int main(void) {
 
 - **Build tool** — CMake 3.20 or later
 - **Working directory** — Repository root
-- **Default targets** — Static library and unit tests
+- **Standalone defaults** — Static library and unit tests. Single-configuration generators use `RelWithDebInfo` if no build type is set.
 
 **Build with examples and run unit tests**
 
@@ -606,13 +606,42 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | CMake option | Default | Effect when enabled |
 |---|---|---|
 | `BUILD_SHARED_LIBS` | `OFF` | Build a shared library. |
-| `BUILD_TESTING` | `ON` | Build and register unit tests. |
+| `BUILD_TESTING` | `ON` | Build and register unit tests in standalone builds. |
+| `LWC_INSTALL` | `ON` standalone, `OFF` as a subdirectory | Install the library, headers, license and CMake package. |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for all collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for all collections](test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](test/coverage/README.md). |
+
+#### Using lwc in another CMake project
+
+**From source** — Place the repository in the `lightweight-collections` subdirectory of your project. After defining the `my_app` target, add these lines to your `CMakeLists.txt`.
+
+```cmake
+add_subdirectory(lightweight-collections)
+target_link_libraries(my_app PRIVATE lwc::lwc)
+```
+
+This preserves the parent build type and skips lwc tests even when the parent enables `BUILD_TESTING`. The existing `lwc` target also works with `add_subdirectory()`.
+
+**From an installed package** — Run these commands from the library root, replacing `/path/to/prefix` with your installation directory.
+
+```sh
+cmake -S . -B build/install -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build/install --config Release
+cmake --install build/install --config Release --prefix /path/to/prefix
+```
+
+Configure your application with `-DCMAKE_PREFIX_PATH=/path/to/prefix` and use the installed target in its `CMakeLists.txt`.
+
+```cmake
+find_package(lwc CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE lwc::lwc)
+```
+
+To use the same `find_package()` call before installation, build lwc with `LWC_INSTALL=ON` and configure your application with `-Dlwc_DIR=/path/to/lightweight-collections/build/install` pointing to the library's build directory.
 
 ## 한국어
 
@@ -1200,7 +1229,7 @@ int main(void) {
 
 - **빌드 도구** — CMake 3.20 이상
 - **실행 위치** — 저장소 루트
-- **기본 빌드 대상** — 정적 라이브러리, 단위 테스트
+- **단독 빌드 기본값** — 정적 라이브러리와 단위 테스트를 빌드합니다. 단일 구성 생성기에서 빌드 타입을 지정하지 않으면 `RelWithDebInfo`를 사용합니다.
 
 **예제 포함 빌드 및 단위 테스트 실행**
 
@@ -1213,10 +1242,39 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | CMake 옵션 | 기본값 | 활성화 시 동작 |
 |---|---|---|
 | `BUILD_SHARED_LIBS` | `OFF` | 공유 라이브러리 빌드 |
-| `BUILD_TESTING` | `ON` | 단위 테스트 빌드 및 등록 |
+| `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
+| `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [모든 자료구조의 벤치마크](test/benchmark/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](test/coverage/README.md) 활성화 |
+
+#### 다른 CMake 프로젝트에서 lwc 사용하기
+
+**소스에서 빌드** — 프로젝트의 `lightweight-collections` 하위 디렉터리에 이 저장소를 두고, 상위 `CMakeLists.txt`에서 `my_app` 타깃을 정의한 뒤 다음 두 줄을 추가합니다.
+
+```cmake
+add_subdirectory(lightweight-collections)
+target_link_libraries(my_app PRIVATE lwc::lwc)
+```
+
+상위 프로젝트의 빌드 타입을 그대로 유지하며, 상위 프로젝트에서 `BUILD_TESTING`을 켜도 lwc 테스트는 빌드하지 않습니다. `add_subdirectory()`로 추가하면 기존 `lwc` 타깃도 사용할 수 있습니다.
+
+**설치한 패키지 사용** — 라이브러리 저장소 루트에서 다음 명령을 실행합니다. `/path/to/prefix`는 원하는 설치 경로로 바꿉니다.
+
+```sh
+cmake -S . -B build/install -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build/install --config Release
+cmake --install build/install --config Release --prefix /path/to/prefix
+```
+
+애플리케이션의 CMake 구성 시 `-DCMAKE_PREFIX_PATH=/path/to/prefix`를 지정하고, 애플리케이션의 `CMakeLists.txt`에서 설치한 타깃을 연결합니다.
+
+```cmake
+find_package(lwc CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE lwc::lwc)
+```
+
+설치 전에도 같은 `find_package()` 호출을 사용할 수 있습니다. `LWC_INSTALL=ON`으로 lwc를 빌드한 뒤 애플리케이션을 구성할 때 `-Dlwc_DIR=/path/to/lightweight-collections/build/install`로 라이브러리의 빌드 디렉터리를 지정합니다.
