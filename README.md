@@ -123,7 +123,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 
 - **N** — Number of items with an embedded node, including the root of a tree.
 - **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
-- **B** — Number of hash table buckets.
+- **B** — Number of buckets in the hash table or string pool.
 - **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
 - **T** — Total bytes in the `N` distinct interned strings, including one terminator per string. Allocator overhead is excluded.
 
@@ -142,7 +142,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Deque | `16 + 4 × C` | `32 + 8 × C` |
 | Array list | `12 + 4 × C` | `24 + 8 × C` |
 | Memory pool | `4 + C × S` | `8 + C × S` |
-| String pool | `8 + 28 × N + T` | `16 + 48 × N + T` |
+| String pool | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
 To include the items themselves, count each object once. Allow extra space for any active iterators.
 
@@ -600,10 +600,10 @@ Build with `-DLWC_ENABLE_ALLOCATOR=ON`, include [`<lwc/stringpool.h>`](include/l
 
 In the [shared topic example](examples/src/stringpool.c), a writer and a reader both intern `"temperature"`. They get the same pointer. Releasing the writer's reference leaves the reader's string valid. Releasing the reader's reference frees the copy.
 
-- **Initialization** — Use `struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;` at declaration or call `lwc_stringpool_init(&pool)`. An empty pool needs no bucket array or dynamic allocation.
-- **Lookup** — The AVL tree visits O(log N) nodes for N distinct strings. Each key stores the byte length in its upper 32 bits and the djb2 hash in its lower 32 bits. When both match, the pool compares the bytes to distinguish colliding strings.
+- **Initialization** — Call `lwc_stringpool_init(&pool, buckets, bucket_count)` with a caller-owned array of `struct lwc_avltree`. Initialization allocates no memory and returns `false` for a `NULL` array or zero buckets. Keep the array dedicated to the pool at a stable address while in use. `LWC_STRINGPOOL_INITIALIZER` only zero-initializes the pool.
+- **Lookup** — The pool selects a bucket using `hash % bucket_count` with the 32-bit djb2 hash. Its AVL tree visits O(log M) nodes for M distinct strings in that bucket. Each key stores the byte length in its upper 32 bits and the hash in its lower 32 bits. Length ordering applies within each bucket. When both fields match, the pool compares the bytes to distinguish colliding strings.
 - **Sharing** — `lwc_stringpool_intern` accepts empty strings and distinguishes case. A NULL input, a length above `UINT32_MAX` bytes before the terminator, allocation failure or overflow returns `NULL` without changing the pool. `lwc_stringpool_get_count` counts distinct strings.
-- **Lifetime** — For each successful call, pass the returned pointer to `lwc_stringpool_release` on the same pool. This takes O(1) time while other references remain. The last release removes the entry in O(log N) time. `lwc_stringpool_clear` invalidates all references in O(N) time and leaves the pool ready for reuse.
+- **Lifetime** — For each successful call, pass the returned pointer to `lwc_stringpool_release` on the same pool. This takes O(1) time while other references remain. The last release uses the stored hash to remove the entry from its bucket in O(log M) time. `lwc_stringpool_clear` visits all buckets, invalidates all references and keeps the bucket array for reuse.
 
 ### Build and test
 
@@ -784,7 +784,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 - **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
 - **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
-- **B** — 해시 테이블의 버킷 수입니다.
+- **B** — 해시 테이블 또는 문자열 풀의 버킷 수입니다.
 - **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
 - **T** — 풀에 저장된 서로 다른 문자열 `N`개의 전체 바이트 수입니다. 문자열마다 종료 문자 하나를 포함하며 할당자 자체의 관리 비용은 제외합니다.
 
@@ -803,7 +803,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 덱 | `16 + 4 × C` | `32 + 8 × C` |
 | 배열 리스트 | `12 + 4 × C` | `24 + 8 × C` |
 | 메모리 풀 | `4 + C × S` | `8 + C × S` |
-| 문자열 풀 | `8 + 28 × N + T` | `16 + 48 × N + T` |
+| 문자열 풀 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
 항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
 
@@ -1261,10 +1261,10 @@ int main(void) {
 
 [토픽 이름 공유 예제](examples/src/stringpool.c)에서 송신자와 수신자가 각각 `"temperature"`를 등록하면 같은 포인터를 받습니다. 송신자가 참조를 반환해도 수신자는 문자열을 계속 읽을 수 있습니다. 수신자까지 참조를 반환하면 풀이 복사본을 해제합니다.
 
-- **초기화** — `struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;`로 선언하거나 `lwc_stringpool_init(&pool)`을 호출합니다. 빈 풀에는 버킷 배열이나 동적 메모리 할당이 필요 없습니다.
-- **조회** — 서로 다른 문자열이 N개일 때 AVL 트리에서 O(log N)개의 노드를 방문합니다. 키의 상위 32비트에는 문자열의 바이트 길이, 하위 32비트에는 djb2 해시값을 저장합니다. 두 값이 모두 같으면 원본 바이트를 비교해 해시 충돌을 구분합니다.
+- **초기화** — 호출자가 `struct lwc_avltree` 배열을 준비하고 `lwc_stringpool_init(&pool, buckets, bucket_count)`를 호출합니다. 초기화 시 동적 할당은 없으며 배열이 `NULL`이거나 버킷 수가 0이면 `false`를 반환합니다. 풀을 사용하는 동안 배열의 주소를 유지하고 해당 풀 전용으로 사용합니다. `LWC_STRINGPOOL_INITIALIZER`는 풀의 필드를 0으로만 초기화합니다.
+- **조회** — 32비트 djb2 해시값으로 `hash % bucket_count`를 계산해 버킷을 선택합니다. 해당 버킷에 서로 다른 문자열이 M개일 때 AVL 트리에서 O(log M)개의 노드를 방문합니다. 키의 상위 32비트에는 문자열의 바이트 길이, 하위 32비트에는 해시값을 저장합니다. 길이순 정렬은 각 버킷 안에서만 유지됩니다. 두 값이 모두 같으면 원본 바이트를 비교해 해시 충돌을 구분합니다.
 - **공유** — `lwc_stringpool_intern`은 빈 문자열을 허용하고 대소문자를 구분합니다. 입력이 `NULL`이거나 종료 문자를 제외한 길이가 `UINT32_MAX`바이트를 초과할 때, 또는 할당 실패나 오버플로가 발생할 때는 풀을 변경하지 않고 `NULL`을 반환합니다. `lwc_stringpool_get_count`는 서로 다른 문자열 수를 반환합니다.
-- **수명** — 등록에 성공할 때마다 반환받은 포인터를 같은 풀의 `lwc_stringpool_release`에 한 번씩 전달합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환해 항목을 삭제하면 O(log N)이 걸립니다. `lwc_stringpool_clear`는 O(N)에 모든 참조를 무효화하며 풀은 바로 재사용할 수 있습니다.
+- **수명** — 등록에 성공할 때마다 반환받은 포인터를 같은 풀의 `lwc_stringpool_release`에 한 번씩 전달합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환하면 저장된 해시값으로 버킷을 찾아 O(log M)에 항목을 삭제합니다. `lwc_stringpool_clear`는 모든 버킷을 순회하며 참조를 무효화합니다. 같은 버킷 배열로 풀을 바로 재사용할 수 있습니다.
 
 ### 빌드 및 테스트
 

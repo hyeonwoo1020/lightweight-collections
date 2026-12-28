@@ -213,17 +213,21 @@ static void test_stringpool_object_and_entry_sizes(void) {
 	};
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator allocator = { record_allocation_size, free };
-	struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;
+	struct lwc_stringpool pool;
+	struct lwc_avltree buckets[3];
 	const char* value;
 	bool success;
 
 	success = lwc_set_allocator(&allocator);
 	assert(success);
+	success = lwc_stringpool_init(&pool, buckets, 3);
+	assert(success);
 
 	value = lwc_stringpool_intern(&pool, "cat");
 
 	assert(value != NULL);
-	assert(sizeof(pool) == (is_32_bit ? 8u : 16u));
+	assert(sizeof(pool) == (is_32_bit ? 12u : 24u));
+	assert(sizeof(buckets[0]) == (is_32_bit ? 8u : 16u));
 	if(is_32_bit)
 		assert(allocation_size == (offsetof(struct key_alignment, key) == 4 ? 32u : 36u));
 	else

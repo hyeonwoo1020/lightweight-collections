@@ -3,10 +3,14 @@
 #include <stdio.h>
 
 int main(void) {
-	struct lwc_stringpool pool = LWC_STRINGPOOL_INITIALIZER;
+	struct lwc_stringpool pool;
+	struct lwc_avltree buckets[3];
 	char topic[] = "temperature";
 	const char* writer;
 	const char* reader;
+
+	if(!lwc_stringpool_init(&pool, buckets, 3))
+		return 1;
 
 	writer = lwc_stringpool_intern(&pool, topic);
 	if(writer == NULL)

@@ -7,8 +7,9 @@
 
 #ifdef LWC_ENABLE_ALLOCATOR
 
-/* One tree node per distinct string avoids sizing a bucket array up front.
- * A lookup visits O(log N) nodes even if all N strings share the same hash.
+/* Hashing into caller-provided AVL trees shortens typical searches without
+ * resizing the bucket array. Each string needs just one tree node.
+ * Even if all N strings land in one bucket, lookup visits O(log N) nodes.
  *
  * We expect lookups to outnumber insertions and removals. AVL trees have a
  * tighter height bound than red-black trees, which helps when keys arrive
@@ -22,6 +23,12 @@ struct lwc_stringpool_entry {
 	size_t ref_count;
 	uint64_t key;
 };
+
+/* The low 32 bits hold the hash, so release can find the bucket without
+ * reading the string again. */
+static struct lwc_avltree* bucket_for_key(struct lwc_stringpool* self, uint64_t key) {
+	return &self->buckets[(uint32_t)key % self->bucket_count];
+}
 
 static uint32_t hash_string(const char* value, size_t length) {
 	const uint32_t base = 33;
@@ -48,7 +55,8 @@ static uint32_t hash_string(const char* value, size_t length) {
 }
 
 static const char* intern_sized(struct lwc_stringpool* self, const char* value, size_t length) {
-	struct lwc_avltree_node** link = &self->tree.root;
+	struct lwc_avltree* bucket;
+	struct lwc_avltree_node** link;
 	struct lwc_avltree_node* parent = NULL;
 	struct lwc_stringpool_entry* entry;
 	uint64_t key;
@@ -63,9 +71,11 @@ static const char* intern_sized(struct lwc_stringpool* self, const char* value, 
 		return NULL;
 #endif
 
-	/* Packing the byte length above the hash orders strings by length first,
-	 * then by hash. A key mismatch lets us descend without reading the string. */
+	/* Each bucket orders strings by length first, then by hash. A key
+	 * mismatch lets us descend without reading the stored string. */
 	key = ((uint64_t)length << 32) | hash_string(value, length);
+	bucket = bucket_for_key(self, key);
+	link = &bucket->root;
 	while(*link != NULL) {
 		parent = *link;
 		entry = (void*)parent;
@@ -98,16 +108,35 @@ static const char* intern_sized(struct lwc_stringpool* self, const char* value, 
 	entry->key = key;
 	stored = (char*)(entry + 1);
 	memcpy(stored, value, length + 1);
-	lwc_avltree_insert(&self->tree, parent, link, &entry->node);
+	lwc_avltree_insert(bucket, parent, link, &entry->node);
+	self->count++;
 	return stored;
 }
 
-void lwc_stringpool_init(struct lwc_stringpool* self) {
-	lwc_avltree_init(&self->tree);
+bool lwc_stringpool_init(struct lwc_stringpool* self, struct lwc_avltree* buckets, size_t bucket_count) {
+	size_t i;
+
+	if(buckets == NULL)
+		return false;
+
+	if(bucket_count == 0)
+		return false;
+
+	for(i = 0; i < bucket_count; i++) {
+		lwc_avltree_init(&buckets[i]);
+	}
+
+	self->buckets = buckets;
+	self->bucket_count = bucket_count;
+	self->count = 0;
+	return true;
 }
 
 const char* lwc_stringpool_intern(struct lwc_stringpool* self, const char* value) {
 	if(value == NULL)
+		return NULL;
+
+	if(self->bucket_count == 0)
 		return NULL;
 
 	return intern_sized(self, value, strlen(value));
@@ -124,18 +153,18 @@ void lwc_stringpool_release(struct lwc_stringpool* self, const char* value) {
 	entry--;
 	entry->ref_count--;
 	if(entry->ref_count == 0) {
-		lwc_avltree_remove(&self->tree, &entry->node);
+		lwc_avltree_remove(bucket_for_key(self, entry->key), &entry->node);
+		self->count--;
 		lwc_get_allocator().deallocate(entry);
 	}
 }
 
-void lwc_stringpool_clear(struct lwc_stringpool* self) {
-	struct lwc_allocator allocator = lwc_get_allocator();
-	struct lwc_avltree_node* node = self->tree.root;
+static void clear_bucket(struct lwc_avltree* bucket, const struct lwc_allocator* allocator) {
+	struct lwc_avltree_node* node = bucket->root;
 	struct lwc_avltree_node* next;
 
 	/* Detach each child on descent and free its parent last, without rebalancing. */
-	lwc_avltree_clear(&self->tree);
+	lwc_avltree_clear(bucket);
 	while(node != NULL) {
 		if(node->left != NULL) {
 			next = node->left;
@@ -145,19 +174,31 @@ void lwc_stringpool_clear(struct lwc_stringpool* self) {
 			node->right = NULL;
 		} else {
 			next = node->parent;
-			allocator.deallocate(node);
+			allocator->deallocate(node);
 		}
 
 		node = next;
 	}
 }
 
+void lwc_stringpool_clear(struct lwc_stringpool* self) {
+	struct lwc_allocator allocator = lwc_get_allocator();
+	size_t i;
+
+	for(i = 0; i < self->bucket_count; i++) {
+		if(self->buckets[i].root != NULL)
+			clear_bucket(&self->buckets[i], &allocator);
+	}
+
+	self->count = 0;
+}
+
 size_t lwc_stringpool_get_count(const struct lwc_stringpool* self) {
-	return lwc_avltree_get_count(&self->tree);
+	return self->count;
 }
 
 bool lwc_stringpool_is_empty(const struct lwc_stringpool* self) {
-	return lwc_avltree_is_empty(&self->tree);
+	return self->count == 0;
 }
 
 #endif /* LWC_ENABLE_ALLOCATOR */
