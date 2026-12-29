@@ -8,6 +8,7 @@
 #define LWC_HEAP_DYNAMIC(...) , 6
 #define LWC_HASHSET_DYNAMIC(...) , 7
 #define LWC_HASHMAP_DYNAMIC(...) , 8
+#define LWC_RANGESET_DYNAMIC(...) , 9
 
 #if LWC_TMPL_CHECK(LWC_TEMPLATE)
 #define LWC_TMPL_DISABLED_ID LWC_TMPL_CHECK(LWC_TEMPLATE)
@@ -35,6 +36,8 @@
 #error "LWC_HASHSET_DYNAMIC requires LWC_ENABLE_ALLOCATOR."
 #elif defined(LWC_HASHMAP) && LWC_TMPL_DISABLED_ID == 8
 #error "LWC_HASHMAP_DYNAMIC requires LWC_ENABLE_ALLOCATOR."
+#elif defined(LWC_RANGESET) && LWC_TMPL_DISABLED_ID == 9
+#error "LWC_RANGESET_DYNAMIC requires LWC_ENABLE_ALLOCATOR."
 #else
 #error "Invalid LWC_TEMPLATE definition. Check that the collection header is included."
 #endif
@@ -49,4 +52,5 @@
 #undef LWC_HEAP_DYNAMIC
 #undef LWC_HASHSET_DYNAMIC
 #undef LWC_HASHMAP_DYNAMIC
+#undef LWC_RANGESET_DYNAMIC
 #endif

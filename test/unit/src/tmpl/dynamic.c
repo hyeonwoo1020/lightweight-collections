@@ -7,6 +7,7 @@
 #include <lwc/deque.h>
 #include <lwc/heap.h>
 #include <lwc/queue.h>
+#include <lwc/rangeset.h>
 #include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
 
@@ -46,6 +47,9 @@ struct job {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_ARRAYLIST_DYNAMIC(pointer_list, const int*)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET_DYNAMIC(int_set, int)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RINGBUFFER_DYNAMIC(int_buffer, int)
@@ -774,6 +778,126 @@ static void test_heap_growth_failure_preserves_indices(void) {
 	job_heap_fini(&heap);
 }
 
+/* Reversed bounds must fail before allocating an array. */
+static void test_rangeset_rejects_reversed_bounds_before_allocation(void) {
+	int_set set = LWC_RANGESET_TMPL_INITIALIZER;
+	size_t before = requests;
+	bool success;
+
+	success = int_set_init(&set, 1, 2, 1);
+
+	assert(!success);
+	assert(requests == before);
+	assert(set.items == NULL);
+	assert(set.first == 0 && set.last == 0);
+}
+
+/* Size validation must use two endpoints per slot. */
+static void test_rangeset_rejects_range_array_size_overflow(void) {
+	int_set set = LWC_RANGESET_TMPL_INITIALIZER;
+	size_t before = requests;
+	bool success;
+
+	success = int_set_init(&set, SIZE_MAX / sizeof(int_set_range) + 1, 1, 2);
+
+	assert(!success);
+	assert(requests == before);
+	assert(set.items == NULL);
+}
+
+/* Adding [1, 2] before [4, 5] grows one slot to two and preserves the bounds. */
+static void test_rangeset_grows_for_separate_range(void) {
+	int_set set;
+	bool success;
+
+	success = int_set_init(&set, 1, 1, 5);
+	assert(success);
+	assert(last_size == sizeof(int_set_range));
+	success = int_set_insert_range(&set, 4, 5);
+	assert(success);
+
+	success = int_set_insert_range(&set, 1, 2);
+
+	assert(success);
+	assert(last_size == 2 * sizeof(int_set_range));
+	assert(int_set_get_capacity(&set) == 2);
+	assert(set.first == 1 && set.last == 5);
+	assert(set.items[0].first == 1 && set.items[0].last == 2);
+	assert(set.items[1].first == 4 && set.items[1].last == 5);
+	int_set_fini(&set);
+}
+
+/* Splitting [-2, 2] into [-2, -1] [1, 2] grows once. Rejoining needs no new slot. */
+static void test_rangeset_grows_only_for_split(void) {
+	int_set set;
+	size_t before;
+	bool success;
+
+	success = int_set_init(&set, 1, -2, 2);
+	assert(success);
+	success = int_set_insert_range(&set, -2, 2);
+	assert(success);
+	before = requests;
+
+	success = int_set_remove(&set, 0);
+
+	assert(success);
+	assert(requests == before + 1);
+	assert(int_set_get_capacity(&set) == 2);
+	assert(set.items[0].first == -2 && set.items[0].last == -1);
+	assert(set.items[1].first == 1 && set.items[1].last == 2);
+
+	success = int_set_insert(&set, 0);
+
+	assert(success);
+	assert(requests == before + 1);
+	assert(int_set_is_complete(&set));
+	int_set_fini(&set);
+}
+
+/* A failed split at 2 must leave the entire [1, 3] interval and its array intact. */
+static void test_rangeset_failed_split_preserves_storage_and_bounds(void) {
+	int_set set;
+	int_set_range* items;
+	bool success;
+
+	success = int_set_init(&set, 1, 1, 3);
+	assert(success);
+	success = int_set_insert_range(&set, 1, 3);
+	assert(success);
+	items = set.items;
+
+	fail_allocation = true;
+	success = int_set_remove(&set, 2);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(set.items == items);
+	assert(int_set_get_capacity(&set) == 1);
+	assert(int_set_is_complete(&set));
+	int_set_fini(&set);
+}
+
+/* Finalizing twice releases the range array once and resets both bounds. */
+static void test_rangeset_fini_resets_bounds(void) {
+	int_set set;
+	size_t before = releases;
+	bool success;
+
+	success = int_set_init(&set, 1, 1, 3);
+	assert(success);
+	success = int_set_insert(&set, 1);
+	assert(success);
+
+	int_set_fini(&set);
+	int_set_fini(&set);
+
+	assert(releases == before + 1);
+	assert(set.items == NULL);
+	assert(set.capacity == 0 && set.count == 0);
+	assert(set.first == 0 && set.last == 0);
+}
+
 int main(void) {
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator custom = { allocate, deallocate };
@@ -807,6 +931,12 @@ int main(void) {
 	test_arraylist_grows_before_inserting_in_middle();
 	test_arraylist_invalid_insertion_does_not_grow();
 	test_arraylist_growth_failure_does_not_shift_entries();
+	test_rangeset_rejects_reversed_bounds_before_allocation();
+	test_rangeset_rejects_range_array_size_overflow();
+	test_rangeset_grows_for_separate_range();
+	test_rangeset_grows_only_for_split();
+	test_rangeset_failed_split_preserves_storage_and_bounds();
+	test_rangeset_fini_resets_bounds();
 	test_ringbuffer_shrinks_to_live_count();
 	test_ringbuffer_shrinks_past_the_old_head();
 	test_ringbuffer_push_keeps_capacity();

@@ -16,6 +16,7 @@
 #include <lwc/linkedlist.h>
 #include <lwc/mempool.h>
 #include <lwc/queue.h>
+#include <lwc/rangeset.h>
 #include <lwc/rbtree.h>
 #include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
@@ -87,6 +88,9 @@ struct record {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_ARRAYLIST(int_array, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET(id_set, uint32_t)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_BITMAP(flags_65, 65)
@@ -216,6 +220,12 @@ static void test_arraylist_object_and_slot_sizes(void) {
 	assert(sizeof(list.items[0]) == 4);
 }
 
+/* The set and each of its range slots hold two 32-bit endpoints. */
+static void test_rangeset_object_and_slot_sizes(void) {
+	assert(sizeof(id_set) == (is_32_bit ? 20u : 32u));
+	assert(sizeof(id_set_range) == 8);
+}
+
 /* A 65-bit bitmap needs exactly three 32-bit words on both x86 targets. */
 static void test_bitmap_contains_only_the_word_array(void) {
 	flags_65 bits;
@@ -290,6 +300,7 @@ int main(void) {
 	test_ringbuffer_object_and_slot_sizes();
 	test_deque_object_and_slot_sizes();
 	test_arraylist_object_and_slot_sizes();
+	test_rangeset_object_and_slot_sizes();
 	test_bitmap_contains_only_the_word_array();
 	test_mempool_object_and_block_sizes();
 #ifdef LWC_ENABLE_ALLOCATOR

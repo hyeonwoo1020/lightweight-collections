@@ -9,7 +9,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Dynamic storage](#dynamic-storage) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Bitmap](#bitmap) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Dynamic storage](#dynamic-storage) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Range set](#range-set) · [Bitmap](#bitmap) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -33,6 +33,7 @@
 | [Ring buffer](#ring-buffer) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | [Recent events](examples/src/ringbuffer.c) |
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
+| [Range set](#range-set) | [`<lwc/rangeset.h>`](include/lwc/rangeset.h) | [Packet reception](examples/src/rangeset.c) |
 | [Fixed-size bitmap](#bitmap) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | [Channel flags](examples/src/bitmap.c) |
 | [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
 | [String interning](#string-interning) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [Shared topic names](examples/src/strintern.c) |
@@ -110,6 +111,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_RINGBUFFER` | Buffer type, item type |
 | `LWC_DEQUE` | Deque type, item type |
 | `LWC_ARRAYLIST` | List type, item type |
+| `LWC_RANGESET` | Set type, integer type |
 | `LWC_BITMAP` | Bitmap type, number of bits |
 | `LWC_MEMPOOL` | Pool type, item type |
 
@@ -143,12 +145,13 @@ Use a separate output variable of type `T` for lookups and removals. The example
 
 Build with `-DLWC_ENABLE_ALLOCATOR=ON` and link `lwc::lwc`. The `_DYNAMIC` variants use the same headers, macro arguments and zero initializers as the original templates. Give each type a distinct name to use both forms in one file.
 
-Call `init(self, initial_capacity)` with a positive size.
+Call `init(self, initial_capacity)` with a positive size. Range sets also take the inclusive bounds in `init(self, initial_capacity, first, last)`.
 
-| Template | When inserting into a full collection |
+| Template | When the current storage is full |
 |---|---|
 | `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push` doubles the array. |
 | `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | Inserting at either end or at a valid list index doubles the array. |
+| `LWC_RANGESET_DYNAMIC` | Inserting a separate range or splitting a range during removal doubles the range array. |
 | `LWC_HEAP_DYNAMIC` | `insert` doubles the node pointer array and preserves item addresses. |
 | `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
 | `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
@@ -156,7 +159,7 @@ Call `init(self, initial_capacity)` with a positive size.
 
 - **Migration** — Remove explicit `resize` calls for queues, stacks, deques, array lists and heaps. Check the insertion result. Where available, `is_full` reports whether all current slots are occupied. A growing collection can still accept another entry.
 - **Failure** — Initialization and insertion return `false` on size overflow or allocation failure without changing the collection. Duplicate keys and invalid insertion indices fail before allocation.
-- **Growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
+- **Growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` never shrink the array.
 - **Ring buffer** — Explicit resizing preserves count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, a size below the count, overflow or allocation failure returns `false` without changes.
 - **Ownership** — The caller retains the collection object, intrusive items and objects referenced by pointers. The object size is unchanged. Keep the [allocator](#allocator-configuration) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays and restores the zero initializer. Repeated calls are safe.
 
@@ -188,6 +191,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Ring buffer | `16 + E × C` | `32 + E × C` |
 | Deque | `16 + E × C` | `32 + E × C` |
 | Array list | `12 + E × C` | `24 + E × C` |
+| Range set with `uint32_t` endpoints | `20 + 8 × C` | `32 + 8 × C` |
 | Bitmap | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
 | Memory pool | `4 + C × S` | `8 + C × S` |
 | String intern table | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
@@ -645,6 +649,43 @@ The deque stores entries in a circular array. The array list keeps the first `co
 
 **[Device array list](examples/src/arraylist.c)** — Start from `[led, fan, sensor, motor]` and remove index 1. The first removal saves `fan` for reinsertion. The second discards it. The remaining entries are `[led, sensor, motor]` with `remove_at` and `[led, motor, sensor]` with `swap_remove_at`.
 
+### Range set
+
+`LWC_RANGESET` stores signed or unsigned integers as sorted, closed ranges. The [packet reception example](examples/src/rangeset.c) tracks packets 0 through 9 in two slots. Receiving packet 4 joins `[0, 3]` and `[5, 9]` into `[0, 9]`. The fixed-capacity version is header-only.
+
+```c
+#include <lwc/rangeset.h>
+
+#define LWC_TEMPLATE LWC_RANGESET(packet_set, unsigned int)
+#include <lwc/template.h>
+
+int main(void) {
+    packet_set received = LWC_RANGESET_TMPL_INITIALIZER;
+    packet_set_range ranges[2];
+
+    if(!packet_set_init(&received, ranges, 2, 0, 9))
+        return 1;
+
+    if(!packet_set_insert_range(&received, 0, 3))
+        return 1;
+
+    if(!packet_set_insert_range(&received, 5, 9))
+        return 1;
+
+    if(!packet_set_insert(&received, 4))
+        return 1;
+
+    return packet_set_is_complete(&received) ? 0 : 1;
+}
+```
+
+- **Storage** — `init(self, ranges, capacity, first, last)` starts with an empty set. It rejects a null array, zero capacity or `first > last`. Each slot holds one range. `get_capacity` reports the number of slots. `clear` keeps the bounds and storage.
+- **Updates** — `insert` and `remove` take one integer. `insert_range` and `remove_range` include both endpoints. Adjacent or overlapping ranges merge. Removing the middle of a range splits it into two. Repeated updates succeed even when nothing changes.
+- **Failure** — A reversed or out-of-bounds update returns `false` without changes. A separate range or a split needs one more slot. If none is available, the fixed version fails and `LWC_RANGESET_DYNAMIC` attempts to grow. Failed growth leaves the set unchanged.
+- **Queries** — `is_complete` checks coverage of the entire configured interval. `contains` checks one integer, `contains_range` checks every integer in a closed interval and `intersects` checks for any overlap, even for a query extending past the bounds. Reversed queries return `false`.
+- **Lookup and traversal** — `find(self, value, out)` copies the containing range to a separate output variable. A missing value or null output returns `false` and leaves the output unchanged. `LWC_FOREACH` visits `const packet_set_range*` entries in ascending order. Changes invalidate iterators and range pointers.
+- **Cost** — For n stored ranges, binary searches take O(log n) time. Updates and traversal take O(n) time in the worst case. `is_complete`, `get_capacity` and `clear` take O(1) time.
+
 ### Bitmap
 
 The header-only `LWC_BITMAP` template takes a positive integer constant expression for the number of bits. Each object contains only a `uint32_t` array named `words`. Assigning the object makes an independent copy.
@@ -791,7 +832,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [동적 배열 관리](#동적-배열-관리) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [비트맵](#비트맵) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [동적 배열 관리](#동적-배열-관리) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [구간 집합](#구간-집합) · [비트맵](#비트맵) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -815,6 +856,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [링 버퍼](#링-버퍼) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | [최근 이벤트 기록](examples/src/ringbuffer.c) |
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
+| [구간 집합](#구간-집합) | [`<lwc/rangeset.h>`](include/lwc/rangeset.h) | [패킷 수신 확인](examples/src/rangeset.c) |
 | [고정 크기 비트맵](#비트맵) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | [채널 상태 저장](examples/src/bitmap.c) |
 | [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
 | [문자열 인터닝](#문자열-인터닝) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [토픽 이름 공유](examples/src/strintern.c) |
@@ -892,6 +934,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_RINGBUFFER` | 버퍼 타입, 항목 타입 |
 | `LWC_DEQUE` | 덱 타입, 항목 타입 |
 | `LWC_ARRAYLIST` | 리스트 타입, 항목 타입 |
+| `LWC_RANGESET` | 집합 타입, 정수 타입 |
 | `LWC_BITMAP` | 비트맵 타입, 비트 수 |
 | `LWC_MEMPOOL` | 풀 타입, 항목 타입 |
 
@@ -925,12 +968,13 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 `-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결합니다. `_DYNAMIC` 템플릿은 기존 템플릿과 동일한 헤더, 매크로 인자, 초기화 매크로를 사용합니다. 타입 이름을 다르게 지정하면 같은 소스 파일에서 두 방식을 함께 사용할 수 있습니다.
 
-`init(self, initial_capacity)`에 1 이상의 초기 크기를 전달합니다.
+`init(self, initial_capacity)`에 1 이상의 초기 크기를 전달합니다. 구간 집합은 `init(self, initial_capacity, first, last)`로 양 끝값도 지정합니다.
 
-| 템플릿 | 현재 공간이 가득 찬 상태에서 삽입할 때의 동작 |
+| 템플릿 | 현재 공간이 가득 찬 상태에서의 동작 |
 |---|---|
 | `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push`가 배열 용량을 두 배로 늘립니다. |
 | `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | 양 끝 또는 배열 리스트의 유효한 위치에 삽입하면 용량이 두 배로 늘어납니다. |
+| `LWC_RANGESET_DYNAMIC` | 독립된 구간을 삽입하거나 삭제로 구간이 둘로 나뉘면 구간 배열의 용량이 두 배로 늘어납니다. |
 | `LWC_HEAP_DYNAMIC` | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
 | `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
 | `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
@@ -938,7 +982,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 
 - **기존 코드 변경** — 큐, 스택, 덱, 배열 리스트, 힙에서 명시적인 `resize` 호출을 제거하고 삽입 결과를 확인합니다. `is_full`을 제공하는 타입에서는 현재 할당된 슬롯을 모두 사용 중인지 알려 줍니다. 자동 확장 타입은 이때도 새 항목을 삽입할 수 있습니다.
 - **실패** — 초기화나 삽입 중 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지하고 `false`를 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
-- **확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
+- **확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 줄이지 않습니다.
 - **링 버퍼** — 용량을 직접 변경할 때 항목 수와 순서를 유지합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다.
 - **소유권** — 자료구조 본체, 내장 노드가 있는 항목, 포인터가 가리키는 객체는 호출자가 관리합니다. 본체 크기는 기존과 같습니다. 배열을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열을 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
 
@@ -970,6 +1014,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 링 버퍼 | `16 + E × C` | `32 + E × C` |
 | 덱 | `16 + E × C` | `32 + E × C` |
 | 배열 리스트 | `12 + E × C` | `24 + E × C` |
+| 구간 집합 (`uint32_t` 경계값) | `20 + 8 × C` | `32 + 8 × C` |
 | 비트맵 | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
 | 메모리 풀 | `4 + C × S` | `8 + C × S` |
 | 문자열 인터닝 테이블 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
@@ -1426,6 +1471,43 @@ struct job {
 **[작업 덱](examples/src/deque.c)** — `sample`과 `log`를 맨 뒤에 추가한 뒤 `alarm`을 맨 앞에 추가합니다. `pop_last`로 `log`를 취소하고 `pop_first`를 두 번 호출하면 `alarm`, `sample` 순서로 작업을 꺼냅니다.
 
 **[장치 배열 리스트](examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 첫 삭제에서는 `fan`을 받아 다시 넣고, 두 번째 삭제에서는 출력 인자에 `NULL`을 전달합니다. `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
+
+### 구간 집합
+
+`LWC_RANGESET`은 부호 있는 정수나 부호 없는 정수를 닫힌 구간으로 묶어 오름차순으로 저장합니다. [패킷 수신 예제](examples/src/rangeset.c)에서는 슬롯 두 개로 0번부터 9번까지의 패킷 수신 여부를 관리합니다. 4번 패킷을 받으면 `[0, 3]`과 `[5, 9]`가 `[0, 9]`로 합쳐집니다. 고정 용량 버전은 헤더만으로 사용할 수 있습니다.
+
+```c
+#include <lwc/rangeset.h>
+
+#define LWC_TEMPLATE LWC_RANGESET(packet_set, unsigned int)
+#include <lwc/template.h>
+
+int main(void) {
+    packet_set received = LWC_RANGESET_TMPL_INITIALIZER;
+    packet_set_range ranges[2];
+
+    if(!packet_set_init(&received, ranges, 2, 0, 9))
+        return 1;
+
+    if(!packet_set_insert_range(&received, 0, 3))
+        return 1;
+
+    if(!packet_set_insert_range(&received, 5, 9))
+        return 1;
+
+    if(!packet_set_insert(&received, 4))
+        return 1;
+
+    return packet_set_is_complete(&received) ? 0 : 1;
+}
+```
+
+- **저장 공간** — `init(self, ranges, capacity, first, last)`로 빈 집합을 만듭니다. 배열이 `NULL`이거나 용량이 0이거나 `first > last`이면 실패합니다. 슬롯 하나에 구간 하나를 저장합니다. `get_capacity`는 전체 슬롯 수를 반환합니다. `clear`는 지정한 범위와 저장 공간을 유지합니다.
+- **삽입과 삭제** — `insert`와 `remove`는 정수 하나를, `insert_range`와 `remove_range`는 양 끝값을 포함한 구간을 처리합니다. 겹치거나 인접한 구간은 합쳐지고 구간 중간을 삭제하면 둘로 나뉩니다. 이미 존재하는 값을 삽입하거나 없는 값을 삭제해도 성공합니다.
+- **실패** — 삽입·삭제 구간의 양 끝값이 뒤바뀌거나 지정한 범위를 벗어나면 기존 상태를 유지하고 `false`를 반환합니다. 독립된 구간을 추가하거나 구간이 둘로 나뉠 때는 슬롯이 하나 더 필요합니다. 빈 슬롯이 없으면 고정 용량 버전은 실패하고 `LWC_RANGESET_DYNAMIC`은 확장을 시도합니다. 확장에 실패해도 기존 상태를 유지합니다.
+- **조회** — `is_complete`는 초기화할 때 지정한 범위의 모든 정수가 있는지 확인합니다. `contains`는 정수 하나를, `contains_range`는 닫힌 구간 전체를 포함하는지 확인합니다. `intersects`는 조회 구간이 지정한 범위를 벗어나도 하나 이상 겹치면 `true`를 반환합니다. 양 끝값이 뒤바뀐 구간을 조회하면 `false`를 반환합니다.
+- **검색과 순회** — `find(self, value, out)`은 해당 정수를 포함하는 구간을 별도의 출력 변수에 복사합니다. 값이 없거나 출력 인자가 `NULL`이면 출력값을 유지하고 `false`를 반환합니다. `LWC_FOREACH`는 `const packet_set_range*`로 구간을 오름차순으로 방문합니다. 집합을 변경하면 반복자와 구간 포인터가 무효화됩니다.
+- **시간 복잡도** — 저장된 구간이 n개일 때 이진 탐색은 O(log n), 삽입·삭제와 순회는 최악의 경우 O(n)입니다. `is_complete`, `get_capacity`, `clear`는 O(1)입니다.
 
 ### 비트맵
 

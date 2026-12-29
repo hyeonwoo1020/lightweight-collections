@@ -15,6 +15,7 @@ lwc_add_example(stack)
 lwc_add_example(ringbuffer)
 lwc_add_example(deque)
 lwc_add_example(arraylist)
+lwc_add_example(rangeset)
 lwc_add_example(bitmap)
 lwc_add_example(mempool)
 
