@@ -18,7 +18,7 @@
 #include <lwc/rbtree.h>
 #include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
-#include <lwc/stringpool.h>
+#include <lwc/strpool.h>
 #include <lwc/tree.h>
 
 #undef NDEBUG
@@ -229,24 +229,24 @@ static void* record_allocation_size(size_t size) {
 }
 
 /* "cat" needs four bytes after the header. Some x86 ABIs align the key to eight bytes. */
-static void test_stringpool_object_and_entry_sizes(void) {
+static void test_strpool_object_and_entry_sizes(void) {
 	struct key_alignment {
 		char byte;
 		uint64_t key;
 	};
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator allocator = { record_allocation_size, free };
-	struct lwc_stringpool pool;
+	struct lwc_strpool pool;
 	struct lwc_avltree buckets[3];
 	const char* value;
 	bool success;
 
 	success = lwc_set_allocator(&allocator);
 	assert(success);
-	success = lwc_stringpool_init(&pool, buckets, 3);
+	success = lwc_strpool_init(&pool, buckets, 3);
 	assert(success);
 
-	value = lwc_stringpool_intern(&pool, "cat");
+	value = lwc_strpool_intern(&pool, "cat");
 
 	assert(value != NULL);
 	assert(sizeof(pool) == (is_32_bit ? 12u : 24u));
@@ -256,7 +256,7 @@ static void test_stringpool_object_and_entry_sizes(void) {
 	else
 		assert(allocation_size == 52u);
 
-	lwc_stringpool_release(&pool, value);
+	lwc_strpool_release(&pool, value);
 	success = lwc_set_allocator(&original);
 	assert(success);
 }
@@ -280,7 +280,7 @@ int main(void) {
 	test_arraylist_object_and_slot_sizes();
 	test_mempool_object_and_block_sizes();
 #ifdef LWC_ENABLE_ALLOCATOR
-	test_stringpool_object_and_entry_sizes();
+	test_strpool_object_and_entry_sizes();
 #endif
 	return 0;
 }

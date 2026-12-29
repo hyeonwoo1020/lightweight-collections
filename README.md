@@ -34,7 +34,7 @@
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
 | [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
-| [String interning](#string-interning) | [`<lwc/stringpool.h>`](include/lwc/stringpool.h) | [Shared topic names](examples/src/stringpool.c) |
+| [String interning](#string-interning) | [`<lwc/strpool.h>`](include/lwc/strpool.h) | [Shared topic names](examples/src/strpool.c) |
 
 ### Quick start
 
@@ -687,14 +687,14 @@ int main(void) {
 
 ### String interning
 
-Build with `-DLWC_ENABLE_ALLOCATOR=ON`, include [`<lwc/stringpool.h>`](include/lwc/stringpool.h) and link `lwc::lwc`. A pool stores one immutable copy of each distinct C string. Two callers can compare live pointers from the same pool for equality.
+Build with `-DLWC_ENABLE_ALLOCATOR=ON`, include [`<lwc/strpool.h>`](include/lwc/strpool.h) and link `lwc::lwc`. A pool stores one immutable copy of each distinct C string. Two callers can compare live pointers from the same pool for equality.
 
-In the [shared topic example](examples/src/stringpool.c), a writer and a reader both intern `"temperature"`. They get the same pointer. Releasing the writer's reference leaves the reader's string valid. Releasing the reader's reference frees the copy.
+In the [shared topic example](examples/src/strpool.c), a writer and a reader both intern `"temperature"`. They get the same pointer. Releasing the writer's reference leaves the reader's string valid. Releasing the reader's reference frees the copy.
 
-- **Initialization** — Call `lwc_stringpool_init(&pool, buckets, bucket_count)` with a caller-owned array of `struct lwc_avltree`. Initialization allocates no memory and returns `false` for a `NULL` array or zero buckets. Keep the array dedicated to the pool at a stable address while in use. `LWC_STRINGPOOL_INITIALIZER` only zero-initializes the pool.
+- **Initialization** — Call `lwc_strpool_init(&pool, buckets, bucket_count)` with a caller-owned array of `struct lwc_avltree`. Initialization allocates no memory and returns `false` for a `NULL` array or zero buckets. Keep the array dedicated to the pool at a stable address while in use. `LWC_STRPOOL_INITIALIZER` only zero-initializes the pool.
 - **Lookup** — The pool selects a bucket using `hash % bucket_count` with the 32-bit djb2 hash. Its AVL tree visits O(log M) nodes for M distinct strings in that bucket. Each key stores the byte length in its upper 32 bits and the hash in its lower 32 bits. Length ordering applies within each bucket. When both fields match, the pool compares the bytes to distinguish colliding strings.
-- **Sharing** — `lwc_stringpool_intern` accepts empty strings and distinguishes case. A NULL input, a length above `UINT32_MAX` bytes before the terminator, allocation failure or overflow returns `NULL` without changing the pool. `lwc_stringpool_get_count` counts distinct strings.
-- **Lifetime** — For each successful call, pass the returned pointer to `lwc_stringpool_release` on the same pool. This takes O(1) time while other references remain. The last release uses the stored hash to remove the entry from its bucket in O(log M) time. `lwc_stringpool_clear` visits all buckets, invalidates all references and keeps the bucket array for reuse.
+- **Sharing** — `lwc_strpool_intern` accepts empty strings and distinguishes case. A NULL input, a length above `UINT32_MAX` bytes before the terminator, allocation failure or overflow returns `NULL` without changing the pool. `lwc_strpool_get_count` counts distinct strings.
+- **Lifetime** — For each successful call, pass the returned pointer to `lwc_strpool_release` on the same pool. This takes O(1) time while other references remain. The last release uses the stored hash to remove the entry from its bucket in O(log M) time. `lwc_strpool_clear` visits all buckets, invalidates all references and keeps the bucket array for reuse.
 
 ### Build and test
 
@@ -786,7 +786,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
 | [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
-| [문자열 인터닝](#문자열-인터닝) | [`<lwc/stringpool.h>`](include/lwc/stringpool.h) | [토픽 이름 공유](examples/src/stringpool.c) |
+| [문자열 인터닝](#문자열-인터닝) | [`<lwc/strpool.h>`](include/lwc/strpool.h) | [토픽 이름 공유](examples/src/strpool.c) |
 
 ### 빠른 시작
 
@@ -1439,14 +1439,14 @@ int main(void) {
 
 ### 문자열 인터닝
 
-`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 [`<lwc/stringpool.h>`](include/lwc/stringpool.h)를 포함한 뒤 `lwc::lwc`를 연결합니다. 문자열 풀은 내용이 같은 C 문자열의 복사본을 하나만 보관합니다. 같은 풀에서 얻은 유효한 포인터끼리는 주소를 비교해 문자열이 같은지 확인할 수 있습니다.
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 [`<lwc/strpool.h>`](include/lwc/strpool.h)를 포함한 뒤 `lwc::lwc`를 연결합니다. 문자열 풀은 내용이 같은 C 문자열의 복사본을 하나만 보관합니다. 같은 풀에서 얻은 유효한 포인터끼리는 주소를 비교해 문자열이 같은지 확인할 수 있습니다.
 
-[토픽 이름 공유 예제](examples/src/stringpool.c)에서 송신자와 수신자가 각각 `"temperature"`를 등록하면 같은 포인터를 받습니다. 송신자가 참조를 반환해도 수신자는 문자열을 계속 읽을 수 있습니다. 수신자까지 참조를 반환하면 풀이 복사본을 해제합니다.
+[토픽 이름 공유 예제](examples/src/strpool.c)에서 송신자와 수신자가 각각 `"temperature"`를 등록하면 같은 포인터를 받습니다. 송신자가 참조를 반환해도 수신자는 문자열을 계속 읽을 수 있습니다. 수신자까지 참조를 반환하면 풀이 복사본을 해제합니다.
 
-- **초기화** — 호출자가 `struct lwc_avltree` 배열을 준비하고 `lwc_stringpool_init(&pool, buckets, bucket_count)`를 호출합니다. 초기화 시 동적 할당은 없으며 배열이 `NULL`이거나 버킷 수가 0이면 `false`를 반환합니다. 풀을 사용하는 동안 배열의 주소를 유지하고 해당 풀 전용으로 사용합니다. `LWC_STRINGPOOL_INITIALIZER`는 풀의 필드를 0으로만 초기화합니다.
+- **초기화** — 호출자가 `struct lwc_avltree` 배열을 준비하고 `lwc_strpool_init(&pool, buckets, bucket_count)`를 호출합니다. 초기화 시 동적 할당은 없으며 배열이 `NULL`이거나 버킷 수가 0이면 `false`를 반환합니다. 풀을 사용하는 동안 배열의 주소를 유지하고 해당 풀 전용으로 사용합니다. `LWC_STRPOOL_INITIALIZER`는 풀의 필드를 0으로만 초기화합니다.
 - **조회** — 32비트 djb2 해시값으로 `hash % bucket_count`를 계산해 버킷을 선택합니다. 해당 버킷에 서로 다른 문자열이 M개일 때 AVL 트리에서 O(log M)개의 노드를 방문합니다. 키의 상위 32비트에는 문자열의 바이트 길이, 하위 32비트에는 해시값을 저장합니다. 길이순 정렬은 각 버킷 안에서만 유지됩니다. 두 값이 모두 같으면 원본 바이트를 비교해 해시 충돌을 구분합니다.
-- **공유** — `lwc_stringpool_intern`은 빈 문자열을 허용하고 대소문자를 구분합니다. 입력이 `NULL`이거나 종료 문자를 제외한 길이가 `UINT32_MAX`바이트를 초과할 때, 또는 할당 실패나 오버플로가 발생할 때는 풀을 변경하지 않고 `NULL`을 반환합니다. `lwc_stringpool_get_count`는 서로 다른 문자열 수를 반환합니다.
-- **수명** — 등록에 성공할 때마다 반환받은 포인터를 같은 풀의 `lwc_stringpool_release`에 한 번씩 전달합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환하면 저장된 해시값으로 버킷을 찾아 O(log M)에 항목을 삭제합니다. `lwc_stringpool_clear`는 모든 버킷을 순회하며 참조를 무효화합니다. 같은 버킷 배열로 풀을 바로 재사용할 수 있습니다.
+- **공유** — `lwc_strpool_intern`은 빈 문자열을 허용하고 대소문자를 구분합니다. 입력이 `NULL`이거나 종료 문자를 제외한 길이가 `UINT32_MAX`바이트를 초과할 때, 또는 할당 실패나 오버플로가 발생할 때는 풀을 변경하지 않고 `NULL`을 반환합니다. `lwc_strpool_get_count`는 서로 다른 문자열 수를 반환합니다.
+- **수명** — 등록에 성공할 때마다 반환받은 포인터를 같은 풀의 `lwc_strpool_release`에 한 번씩 전달합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환하면 저장된 해시값으로 버킷을 찾아 O(log M)에 항목을 삭제합니다. `lwc_strpool_clear`는 모든 버킷을 순회하며 참조를 무효화합니다. 같은 버킷 배열로 풀을 바로 재사용할 수 있습니다.
 
 ### 빌드 및 테스트
 

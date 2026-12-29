@@ -71,7 +71,7 @@ target_include_directories(lwc PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_
 lwc_enable_warnings(lwc)
 
 if(LWC_ENABLE_ALLOCATOR)
-    target_sources(lwc PRIVATE src/allocator.c src/stringpool.c)
+    target_sources(lwc PRIVATE src/allocator.c src/strpool.c)
     target_compile_definitions(lwc PUBLIC LWC_ENABLE_ALLOCATOR)
 endif()
 
