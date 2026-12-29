@@ -19,7 +19,7 @@ bool lwc_mempool_init(struct lwc_mempool* self, void* buf, size_t block_size, si
 	if(capacity > SIZE_MAX / block_size)
 		return false;
 
-	/* Start full and return blocks in reverse order so allocation starts at buf. */
+	/* Link blocks in reverse order so allocation starts at buf. */
 	self->head = NULL;
 	for(i = capacity; i > 0; i--) {
 		lwc_mempool_free(self, bytes + (i - 1) * block_size);
@@ -47,6 +47,6 @@ void lwc_mempool_free(struct lwc_mempool* self, void* block) {
 	self->head = block;
 }
 
-bool lwc_mempool_is_full(const struct lwc_mempool* self) {
+bool lwc_mempool_is_empty(const struct lwc_mempool* self) {
 	return self->head == NULL;
 }

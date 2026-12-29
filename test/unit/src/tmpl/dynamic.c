@@ -801,7 +801,7 @@ static void test_pool_init_allocates_one_chunk(void) {
 	assert(requests == before + 1);
 	assert(last_size == 2 * sizeof(sample_pool_block) + sizeof(pool.chunks));
 	assert(sample_pool_get_capacity(&pool) == 2);
-	assert(!sample_pool_is_full(&pool));
+	assert(!sample_pool_is_empty(&pool));
 	sample_pool_fini(&pool);
 }
 
@@ -866,7 +866,7 @@ static void test_pool_growth_adds_equal_chunks_without_moving_items(void) {
 	assert(a != NULL && b != NULL);
 	*a = 1.5L;
 	*b = 2.5L;
-	assert(sample_pool_is_full(&pool));
+	assert(sample_pool_is_empty(&pool));
 	assert(requests == before + 1);
 
 	c = sample_pool_alloc(&pool);
@@ -875,7 +875,7 @@ static void test_pool_growth_adds_equal_chunks_without_moving_items(void) {
 	*c = 3.5L;
 	*d = 4.5L;
 	assert(sample_pool_get_capacity(&pool) == 4);
-	assert(sample_pool_is_full(&pool));
+	assert(sample_pool_is_empty(&pool));
 
 	e = sample_pool_alloc(&pool);
 
@@ -884,7 +884,7 @@ static void test_pool_growth_adds_equal_chunks_without_moving_items(void) {
 	assert(requests == before + 3);
 	assert(releases == freed);
 	assert(sample_pool_get_capacity(&pool) == 6);
-	assert(!sample_pool_is_full(&pool));
+	assert(!sample_pool_is_empty(&pool));
 	assert(*a == 1.5L && *b == 2.5L);
 	assert(*c == 3.5L && *d == 4.5L);
 	sample_pool_fini(&pool);
@@ -921,7 +921,7 @@ static void test_pool_free_reuses_blocks_across_chunks_before_growing(void) {
 	item = flag_pool_alloc(&pool);
 	assert(item != NULL && item != a && item != b && item != c);
 	assert(*b == 7);
-	assert(flag_pool_is_full(&pool));
+	assert(flag_pool_is_empty(&pool));
 	assert(flag_pool_get_capacity(&pool) == 4);
 	assert(requests == before);
 	assert(releases == freed);
@@ -946,7 +946,7 @@ static void test_pool_growth_failure_keeps_live_items_and_allows_retry(void) {
 	fail_allocation = false;
 
 	assert(second == NULL);
-	assert(sample_pool_is_full(&pool));
+	assert(sample_pool_is_empty(&pool));
 	assert(sample_pool_get_capacity(&pool) == 1);
 	assert(*first == 7.5L);
 	second = sample_pool_alloc(&pool);
@@ -957,7 +957,7 @@ static void test_pool_growth_failure_keeps_live_items_and_allows_retry(void) {
 	sample_pool_fini(&pool);
 }
 
-/* Simulate a full pool whose next two blocks would wrap the total capacity. */
+/* Simulate an empty pool whose next two blocks would wrap the total capacity. */
 static void test_pool_capacity_overflow_skips_allocation(void) {
 	flag_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
 	size_t before = requests;

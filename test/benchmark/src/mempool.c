@@ -27,7 +27,7 @@ static void allocate_blocks(size_t item_count) {
 static void check_allocations(size_t item_count) {
 	size_t i;
 
-	assert(int_pool_is_full(&pool));
+	assert(int_pool_is_empty(&pool));
 	for(i = 0; i < item_count; i++) {
 		assert(allocated[i] == &blocks[i].item);
 	}

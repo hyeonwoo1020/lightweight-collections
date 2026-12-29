@@ -81,8 +81,8 @@ int main(void) {
 			fill[index] = fill[count];
 		}
 
-		assert(lwc_mempool_is_full(&pool) == (count == CAPACITY));
-		assert(byte_pool_is_full(&typed) == (count == CAPACITY));
+		assert(lwc_mempool_is_empty(&pool) == (count == CAPACITY));
+		assert(byte_pool_is_empty(&typed) == (count == CAPACITY));
 
 		/* The unused suffix lists the free blocks in allocation order. */
 		next = pool.head;

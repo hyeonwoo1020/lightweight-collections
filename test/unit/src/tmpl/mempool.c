@@ -62,7 +62,7 @@ static void test_init_rejects_size_overflow_without_moving_next(void) {
 	assert(!initialized);
 	item = reading_pool_alloc(&pool);
 	assert(item == &blocks[1].item);
-	assert(reading_pool_is_full(&pool));
+	assert(reading_pool_is_empty(&pool));
 }
 
 /* Reinitializing with B returned discards its link and restarts at A. */
@@ -83,12 +83,12 @@ static void test_init_restarts_at_the_first_block_after_a_return(void) {
 	initialized = reading_pool_init(&pool, blocks, 2);
 
 	assert(initialized);
-	assert(!reading_pool_is_full(&pool));
+	assert(!reading_pool_is_empty(&pool));
 	item = reading_pool_alloc(&pool);
 	assert(item == &blocks[0].item);
 	item = reading_pool_alloc(&pool);
 	assert(item == &blocks[1].item);
-	assert(reading_pool_is_full(&pool));
+	assert(reading_pool_is_empty(&pool));
 }
 
 /* Both readings must occupy their own aligned union members. A third request fails. */
@@ -102,7 +102,7 @@ static void test_alloc_returns_aligned_items_in_array_order(void) {
 
 	initialized = reading_pool_init(&pool, blocks, 2);
 	assert(initialized);
-	assert(!reading_pool_is_full(&pool));
+	assert(!reading_pool_is_empty(&pool));
 
 	first = reading_pool_alloc(&pool);
 	assert(first == &blocks[0].item);
@@ -113,7 +113,7 @@ static void test_alloc_returns_aligned_items_in_array_order(void) {
 	extra = reading_pool_alloc(&pool);
 
 	assert(extra == NULL);
-	assert(reading_pool_is_full(&pool));
+	assert(reading_pool_is_empty(&pool));
 	assert(first->value == 1.5L && first->channel == 3);
 	assert(second->value == 2.5L && second->channel == 5);
 }
@@ -136,10 +136,10 @@ static void test_free_preserves_the_other_reading(void) {
 
 	reading_pool_free(&pool, first);
 
-	assert(!reading_pool_is_full(&pool));
+	assert(!reading_pool_is_empty(&pool));
 	reused = reading_pool_alloc(&pool);
 	assert(reused == first);
-	assert(reading_pool_is_full(&pool));
+	assert(reading_pool_is_empty(&pool));
 	reused->channel = 8;
 	assert(second->channel == 7);
 }
@@ -167,14 +167,14 @@ static void test_alloc_reuses_returned_readings_before_unused_blocks(void) {
 	assert(item == second);
 	item = reading_pool_alloc(&pool);
 	assert(item == first);
-	assert(!reading_pool_is_full(&pool));
+	assert(!reading_pool_is_empty(&pool));
 	item = reading_pool_alloc(&pool);
 	assert(item == &blocks[2].item);
-	assert(reading_pool_is_full(&pool));
+	assert(reading_pool_is_empty(&pool));
 }
 
 /* A NULL return must leave a single live reading in use. */
-static void test_free_ignores_null_when_full(void) {
+static void test_free_ignores_null_when_empty(void) {
 	reading_pool pool;
 	reading_pool_block blocks[1];
 	struct reading* item;
@@ -187,7 +187,7 @@ static void test_free_ignores_null_when_full(void) {
 
 	reading_pool_free(&pool, NULL);
 
-	assert(reading_pool_is_full(&pool));
+	assert(reading_pool_is_empty(&pool));
 	item = reading_pool_alloc(&pool);
 	assert(item == NULL);
 }
@@ -204,7 +204,7 @@ static void test_free_reuses_a_one_byte_item(void) {
 
 	initialized = byte_pool_init(&pool, blocks, 2);
 	assert(initialized);
-	assert(!byte_pool_is_full(&pool));
+	assert(!byte_pool_is_empty(&pool));
 	first = byte_pool_alloc(&pool);
 	second = byte_pool_alloc(&pool);
 	assert(first == &blocks[0].item);
@@ -213,18 +213,18 @@ static void test_free_reuses_a_one_byte_item(void) {
 	*second = 2;
 
 	byte_pool_free(&pool, first);
-	assert(!byte_pool_is_full(&pool));
+	assert(!byte_pool_is_empty(&pool));
 	reused = byte_pool_alloc(&pool);
 	assert(reused == first);
 	*reused = 3;
 	extra = byte_pool_alloc(&pool);
 
 	assert(extra == NULL);
-	assert(byte_pool_is_full(&pool));
+	assert(byte_pool_is_empty(&pool));
 	assert(*second == 2);
 	byte_pool_free(&pool, second);
 	byte_pool_free(&pool, reused);
-	assert(!byte_pool_is_full(&pool));
+	assert(!byte_pool_is_empty(&pool));
 }
 
 int main(void) {
@@ -235,7 +235,7 @@ int main(void) {
 	test_alloc_returns_aligned_items_in_array_order();
 	test_free_preserves_the_other_reading();
 	test_alloc_reuses_returned_readings_before_unused_blocks();
-	test_free_ignores_null_when_full();
+	test_free_ignores_null_when_empty();
 	test_free_reuses_a_one_byte_item();
 	return 0;
 }

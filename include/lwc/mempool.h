@@ -78,11 +78,11 @@ void* lwc_mempool_alloc(struct lwc_mempool* self);
 void lwc_mempool_free(struct lwc_mempool* self, void* block);
 
 /**
- * @brief Checks whether the pool is full.
+ * @brief Checks whether the pool has run out of free blocks.
  * @param[in] self Pool to inspect.
- * @return true if all blocks are in use, false otherwise.
+ * @return true if no free blocks remain, false otherwise.
  */
-bool lwc_mempool_is_full(const struct lwc_mempool* self);
+bool lwc_mempool_is_empty(const struct lwc_mempool* self);
 
 #ifdef __cplusplus
 }
@@ -116,7 +116,7 @@ bool lwc_mempool_is_full(const struct lwc_mempool* self);
  * @param pool_type Name of the pool type and prefix for its functions.
  * @param item_type Complete, writable object type to allocate.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per pool type.
- * @note init(self, blocks_per_chunk) allocates the first chunk. When is_full
+ * @note init(self, blocks_per_chunk) allocates the first chunk. When is_empty
  *       is true, alloc adds another chunk without moving live items. Each
  *       chunk takes O(blocks_per_chunk) time to initialize. Allocation takes
  *       O(1) amortized time and returns NULL on overflow or allocation failure.

@@ -672,7 +672,7 @@ int main(void) {
 
 ### Memory pool
 
-A fixed pool hands out equal-sized blocks from a caller-owned buffer. The pool stores just one pointer to the first free block. For n blocks, `init` takes O(n) time. `alloc`, `free` and `is_full` each take O(1) time.
+A fixed pool hands out equal-sized blocks from a caller-owned buffer. The pool stores just one pointer to the first free block. For n blocks, `init` takes O(n) time. `alloc`, `free` and `is_empty` each take O(1) time.
 
 ```c
 #include <lwc/mempool.h>
@@ -706,10 +706,10 @@ int main(void) {
 - **Byte buffers** — Call `lwc_mempool_init(&pool, buf, block_size, capacity)` with a `struct lwc_mempool` and at least `block_size * capacity` writable bytes. The block size must be at least `sizeof(void*)`. The buffer needs no pointer alignment.
 - **Linking** — Both APIs use the same implementation. Link against `lwc` or compile [`src/mempool.c`](src/mempool.c) with your program.
 - **Initialization** — `init` links the blocks in array order, overwriting the first `sizeof(void*)` bytes of each block. Both APIs reject a `NULL` buffer, zero capacity and total sizes exceeding `SIZE_MAX` without changing the pool or buffer.
-- **Allocation** — `alloc` returns uninitialized blocks in array order or `NULL` when full. It reuses the most recently returned block first.
+- **Allocation** — `alloc` returns uninitialized blocks in array order or `NULL` when the pool is empty. It reuses the most recently returned block first.
 - **Lifetime** — Keep the buffer at a stable address. Unlink an item from every collection before returning it to its original pool with `free`. Returning a block overwrites its first bytes. Passing `NULL` has no effect.
 - **Reset** — Unlink all items and call `init` again with the same arguments. This invalidates all previous allocations and restarts allocation at the first block. Never pass an invalidated pointer to `free`.
-- **Status** — `is_full` returns true when the free list is empty. Keep any allocation counts you need in the caller.
+- **Status** — `is_empty` returns true when no free blocks remain. Keep any allocation counts you need in the caller.
 
 **[Block reuse example](examples/src/mempool.c)** — Allocate both blocks for `sample` and `log`. A third allocation returns `NULL`. Return the `sample` block and check that `send` gets the same address. Returning `log` and `send` makes both blocks available again.
 
@@ -717,7 +717,7 @@ int main(void) {
 
 [`LWC_MEMPOOL_DYNAMIC`](#dynamic-storage) owns its storage. `init(self, blocks_per_chunk)` allocates the first chunk and sets the number of blocks in each subsequent chunk. `get_capacity` returns the total number of blocks across all chunks.
 
-- **Allocation** — `alloc` reuses returned blocks across all chunks, most recent first. When `is_full` is true, the next `alloc` adds a chunk without moving live items. If growth fails, `alloc` returns `NULL` and keeps the pool unchanged.
+- **Allocation** — `alloc` reuses returned blocks across all chunks, most recent first. When `is_empty` is true, the next `alloc` adds a chunk without moving live items. If growth fails, `alloc` returns `NULL` and keeps the pool unchanged.
 - **Lifetime** — `free` retains all chunks. Unlink live items from other collections before calling `fini`. This releases every chunk and invalidates all item pointers. Call `fini` before reinitializing the pool.
 - **Cost** — Initializing a chunk of n blocks takes O(n) time. Allocation takes O(1) amortized time, `free` takes O(1) time and `fini` visits each chunk once.
 
@@ -1460,7 +1460,7 @@ int main(void) {
 
 ### 메모리 풀
 
-고정 용량 풀은 호출자가 준비한 버퍼를 같은 크기의 블록으로 나누어 할당합니다. 풀에는 첫 번째 빈 블록을 가리키는 포인터 하나만 저장합니다. 블록이 n개이면 `init`은 O(n), `alloc`, `free`, `is_full`은 각각 O(1)입니다.
+고정 용량 풀은 호출자가 준비한 버퍼를 같은 크기의 블록으로 나누어 할당합니다. 풀에는 첫 번째 빈 블록을 가리키는 포인터 하나만 저장합니다. 블록이 n개이면 `init`은 O(n), `alloc`, `free`, `is_empty`는 각각 O(1)입니다.
 
 ```c
 #include <lwc/mempool.h>
@@ -1497,7 +1497,7 @@ int main(void) {
 - **할당** — `alloc`은 처음에는 배열 순서대로 블록을 할당하며 반환된 블록이 있으면 가장 최근에 반환한 블록부터 재사용합니다. 블록 내용은 초기화하지 않으며 빈 블록이 없으면 `NULL`을 반환합니다.
 - **수명** — 사용 중에는 저장 공간의 주소를 유지합니다. 항목을 모든 자료구조에서 제거한 뒤 할당한 풀에 `free`로 한 번만 반환합니다. 반환 시 블록의 앞부분을 덮어씁니다. `free`에 `NULL`을 전달하면 아무 동작도 하지 않습니다.
 - **재초기화** — 모든 항목을 다른 자료구조에서 제거한 뒤 같은 인자로 `init`을 다시 호출합니다. 기존 할당은 모두 무효화되며 다음 할당은 첫 블록부터 시작합니다. 무효화된 포인터는 `free`에 전달하면 안 됩니다.
-- **상태 조회** — 빈 블록이 없으면 `is_full`이 참입니다. 할당 개수가 필요하면 호출자가 직접 관리합니다.
+- **상태 조회** — 가용 블록이 하나도 남지 않으면 `is_empty`가 참입니다. 할당 개수가 필요하면 호출자가 직접 관리합니다.
 
 **[블록 재사용 예제](examples/src/mempool.c)** — `sample`과 `log`에 두 블록을 모두 할당하면 세 번째 할당은 `NULL`을 반환합니다. `sample`의 블록을 반환한 뒤 `send`에 같은 주소가 할당되는지 확인합니다. `log`와 `send`의 블록을 반환하면 두 블록을 다시 사용할 수 있습니다.
 
@@ -1505,7 +1505,7 @@ int main(void) {
 
 [`LWC_MEMPOOL_DYNAMIC`](#동적-배열-관리)은 저장 공간을 직접 관리합니다. `init(self, blocks_per_chunk)`은 첫 청크를 할당하고 이후에 추가할 청크의 블록 수도 같은 값으로 설정합니다. `get_capacity`는 모든 청크의 블록 수를 합한 값을 반환합니다.
 
-- **할당** — `alloc`은 청크에 관계없이 가장 최근에 반환한 블록부터 재사용합니다. `is_full`이 참이면 다음 `alloc`이 청크를 추가합니다. 사용 중인 항목의 주소는 유지됩니다. 확장에 실패하면 기존 상태를 유지하고 `NULL`을 반환합니다.
+- **할당** — `alloc`은 청크에 관계없이 가장 최근에 반환한 블록부터 재사용합니다. `is_empty`가 참이면 다음 `alloc`이 청크를 추가합니다. 사용 중인 항목의 주소는 유지됩니다. 확장에 실패하면 기존 상태를 유지하고 `NULL`을 반환합니다.
 - **수명** — `free`는 모든 청크를 유지합니다. 사용 중인 항목을 다른 자료구조에서 제거한 뒤 `fini`를 호출하면 모든 청크가 해제되고 항목 포인터가 무효화됩니다. 재초기화하기 전에도 `fini`를 호출합니다.
 - **비용** — 블록 n개를 담은 청크 하나를 초기화하는 데 O(n) 시간이 걸립니다. `alloc`의 분할 상환 시간은 O(1)이고 `free`는 O(1)입니다. `fini`는 각 청크를 한 번씩 방문합니다.
 

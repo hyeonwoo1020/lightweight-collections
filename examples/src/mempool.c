@@ -35,7 +35,7 @@ int main(void) {
 	if(send != NULL)
 		return 1;
 
-	printf("third allocation: NULL (pool full)\n");
+	printf("third allocation: NULL (pool empty)\n");
 	job_pool_free(&pool, sample);
 	send = job_pool_alloc(&pool);
 	if(send == NULL)
@@ -46,6 +46,6 @@ int main(void) {
 
 	job_pool_free(&pool, log);
 	job_pool_free(&pool, send);
-	printf("pool full after returning both blocks: %s\n", job_pool_is_full(&pool) ? "yes" : "no");
+	printf("pool empty after returning both blocks: %s\n", job_pool_is_empty(&pool) ? "yes" : "no");
 	return 0;
 }

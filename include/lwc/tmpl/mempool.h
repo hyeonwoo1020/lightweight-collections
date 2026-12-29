@@ -136,8 +136,8 @@ static inline void LWC_NAME(_free)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) 
 	lwc_mempool_free(&lwc_self->pool, lwc_block);
 }
 
-static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
-	return lwc_mempool_is_full(&lwc_self->pool);
+static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
+	return lwc_mempool_is_empty(&lwc_self->pool);
 }
 
 #endif

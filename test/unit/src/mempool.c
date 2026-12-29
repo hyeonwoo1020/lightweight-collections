@@ -19,14 +19,14 @@ static void test_alloc_reaches_end_after_two_blocks(void) {
 
 	initialized = lwc_mempool_init(&pool, buf, sizeof(void*), 2);
 	assert(initialized);
-	assert(!lwc_mempool_is_full(&pool));
+	assert(!lwc_mempool_is_empty(&pool));
 
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf);
-	assert(!lwc_mempool_is_full(&pool));
+	assert(!lwc_mempool_is_empty(&pool));
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf + sizeof(void*));
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
 /* Initialization builds head -> A -> B -> NULL and leaves both trailing bytes intact. */
@@ -67,7 +67,7 @@ static void test_init_rejects_null_buffer(void) {
 	assert(!initialized);
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf);
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
 /* A pool with zero slots must leave the supplied bytes untouched. */
@@ -125,7 +125,7 @@ static void test_init_rejects_size_overflow_without_resetting_pool(void) {
 	assert(first[0] == 23);
 	second = lwc_mempool_alloc(&pool);
 	assert(second == buf + sizeof(void*));
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
 /* After A is overwritten and B returned, reinitialization restores A -> B -> C. */
@@ -147,17 +147,17 @@ static void test_init_rebuilds_the_free_list_after_use(void) {
 	initialized = lwc_mempool_init(&pool, buf, sizeof(void*), 3);
 
 	assert(initialized);
-	assert(!lwc_mempool_is_full(&pool));
+	assert(!lwc_mempool_is_empty(&pool));
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf);
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf + sizeof(void*));
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf + 2 * sizeof(void*));
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
-/* A single pointer-sized block goes from free to full and back to free. */
+/* Allocating the only block empties the pool until the block is returned. */
 static void test_alloc_returns_null_when_only_block_is_in_use(void) {
 	struct lwc_mempool pool;
 	unsigned char buf[sizeof(void*)];
@@ -174,14 +174,14 @@ static void test_alloc_returns_null_when_only_block_is_in_use(void) {
 	extra = lwc_mempool_alloc(&pool);
 
 	assert(extra == NULL);
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 	assert(buf[0] == 0x5a);
 
 	lwc_mempool_free(&pool, block);
-	assert(!lwc_mempool_is_full(&pool));
+	assert(!lwc_mempool_is_empty(&pool));
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf);
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
 /* An offset byte buffer holds [A, B] at the exact stride, with guards at both ends. */
@@ -252,14 +252,14 @@ static void test_free_reuses_returned_blocks_before_unused_blocks(void) {
 	assert(next == third);
 	memcpy(&next, third, sizeof(next));
 	assert(next == NULL);
-	assert(!lwc_mempool_is_full(&pool));
+	assert(!lwc_mempool_is_empty(&pool));
 	block = lwc_mempool_alloc(&pool);
 	assert(block == second);
 	block = lwc_mempool_alloc(&pool);
 	assert(block == first);
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf + 2 * sizeof(void*));
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
 /* Returning NULL preserves the live block A and the free block B. */
@@ -278,7 +278,7 @@ static void test_free_ignores_null(void) {
 
 	block = lwc_mempool_alloc(&pool);
 	assert(block == buf + sizeof(void*));
-	assert(lwc_mempool_is_full(&pool));
+	assert(lwc_mempool_is_empty(&pool));
 }
 
 int main(void) {
