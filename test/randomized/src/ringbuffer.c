@@ -27,6 +27,7 @@ int main(void) {
 	int* typed_items[CAPACITY];
 	int* expected[CAPACITY];
 	int values[CAPACITY] = { 1, 2, 3, 4, 5 };
+	int sentinel = 0;
 	int* item;
 	void* result;
 	int* typed_result;
@@ -39,8 +40,8 @@ int main(void) {
 	int operation;
 	bool initialized;
 	bool found;
-	bool had_room;
-	bool typed_had_room;
+	bool overwritten;
+	bool typed_overwritten;
 	bool removed;
 	bool typed_removed;
 
@@ -57,28 +58,24 @@ int main(void) {
 			int_buffer_clear(&typed);
 			head = 0;
 			count = 0;
-		} else if(operation <= 11) {
-			item = operation == 1 ? NULL : &values[rand() % CAPACITY];
-			had_room = pointer_buffer_push(&buffer, item);
-			typed_had_room = int_buffer_push(&typed, item);
-
-			assert(had_room == (count < CAPACITY));
-			assert(typed_had_room == had_room);
-			if(count < CAPACITY)
-				expected[count++] = item;
 		} else if(operation <= 22) {
-			item = operation == 12 ? NULL : &values[rand() % CAPACITY];
-			had_room = pointer_buffer_push_force(&buffer, item, &result);
-			typed_had_room = int_buffer_push_force(&typed, item, &typed_result);
+			item = operation <= 2 ? NULL : &values[rand() % CAPACITY];
+			result = &sentinel;
+			typed_result = &sentinel;
+			overwritten = pointer_buffer_push(&buffer, item, &result);
+			typed_overwritten = int_buffer_push(&typed, item, &typed_result);
 
-			assert(had_room == (count < CAPACITY));
-			assert(typed_had_room == had_room);
+			assert(overwritten == (count == CAPACITY));
+			assert(typed_overwritten == overwritten);
 			if(count == CAPACITY) {
 				assert(result == expected[0]);
 				assert(typed_result == expected[0]);
 				head = (head + 1) % CAPACITY;
 				count--;
 				memmove(expected, expected + 1, count * sizeof(*expected));
+			} else {
+				assert(result == &sentinel);
+				assert(typed_result == &sentinel);
 			}
 
 			expected[count++] = item;

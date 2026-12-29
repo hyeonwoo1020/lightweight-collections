@@ -30,8 +30,8 @@ sequence with the same C library.
 - The stack test checks LIFO order, the top and traversal against a linear
   array after pushes, pops and clears in a five-slot buffer.
 - The ring buffer test compares buffers of `void*` and `int*` with a five-slot
-  linear array. It checks rejection by `push`, eviction by `push_force`, pops,
-  physical slots, indexing and traversal.
+  linear array. It checks that `push` evicts the oldest entry only when full.
+  It also checks pops, physical slots, indexing and traversal.
 - The deque test checks physical slots, logical indices and traversal against
   a linear array after pushes and pops at either end of a five-slot buffer.
 - The array list test checks contiguous storage, indexing and traversal after

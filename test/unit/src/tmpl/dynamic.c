@@ -242,13 +242,14 @@ static void test_resize_rejects_capacity_below_count(void) {
 	int_buffer buffer;
 	size_t before;
 	bool success;
+	bool overwritten;
 
 	success = int_buffer_init(&buffer, 2);
 	assert(success);
-	success = int_buffer_push(&buffer, 1);
-	assert(success);
-	success = int_buffer_push(&buffer, 2);
-	assert(success);
+	overwritten = int_buffer_push(&buffer, 1, NULL);
+	assert(!overwritten);
+	overwritten = int_buffer_push(&buffer, 2, NULL);
+	assert(!overwritten);
 	before = requests;
 
 	success = int_buffer_resize(&buffer, 1);
@@ -288,13 +289,14 @@ static void test_resize_failure_preserves_old_array_and_head(void) {
 	int* items;
 	size_t before = releases;
 	bool success;
+	bool overwritten;
 
 	success = int_buffer_init(&buffer, 2);
 	assert(success);
-	success = int_buffer_push(&buffer, 1);
-	assert(success);
-	success = int_buffer_push(&buffer, 2);
-	assert(success);
+	overwritten = int_buffer_push(&buffer, 1, NULL);
+	assert(!overwritten);
+	overwritten = int_buffer_push(&buffer, 2, NULL);
+	assert(!overwritten);
 	success = int_buffer_pop(&buffer, NULL);
 	assert(success);
 	items = buffer.items;
@@ -638,11 +640,12 @@ static void test_arraylist_growth_failure_does_not_shift_entries(void) {
 static void test_ringbuffer_shrinks_to_live_count(void) {
 	int_buffer buffer;
 	bool success;
+	bool overwritten;
 
 	success = int_buffer_init(&buffer, 3);
 	assert(success);
-	success = int_buffer_push(&buffer, 1);
-	assert(success);
+	overwritten = int_buffer_push(&buffer, 1, NULL);
+	assert(!overwritten);
 
 	success = int_buffer_resize(&buffer, 1);
 
@@ -675,46 +678,51 @@ static void test_ringbuffer_shrinks_past_the_old_head(void) {
 	int_buffer_fini(&buffer);
 }
 
-/* A full ring buffer [1] rejects 2 without allocating more space. */
+/* Pushing 2 replaces [1] with [2] without allocating more space. */
 static void test_ringbuffer_push_keeps_capacity(void) {
 	int_buffer buffer;
+	int evicted = 0;
 	size_t before;
 	bool success;
+	bool overwritten;
 
 	success = int_buffer_init(&buffer, 1);
 	assert(success);
-	success = int_buffer_push(&buffer, 1);
-	assert(success);
+	overwritten = int_buffer_push(&buffer, 1, NULL);
+	assert(!overwritten);
 	before = requests;
 
-	success = int_buffer_push(&buffer, 2);
+	overwritten = int_buffer_push(&buffer, 2, &evicted);
 
-	assert(!success);
+	assert(overwritten);
+	assert(evicted == 1);
 	assert(requests == before);
 	assert(buffer.capacity == 1);
-	assert(buffer.items[0] == 1);
+	assert(buffer.count == 1);
+	assert(buffer.items[0] == 2);
 	int_buffer_fini(&buffer);
 }
 
-/* Force [1, 2] to [2, 3], grow, then append 4 without overwriting 2. */
+/* Push 3 into [1, 2] to get [2, 3], grow, then append 4 without overwriting 2. */
 static void test_ringbuffer_resize_after_overwrite(void) {
 	int_buffer buffer;
 	bool success;
+	bool overwritten;
 
 	success = int_buffer_init(&buffer, 2);
 	assert(success);
-	success = int_buffer_push(&buffer, 1);
-	assert(success);
-	success = int_buffer_push(&buffer, 2);
-	assert(success);
-	success = int_buffer_push_force(&buffer, 3, NULL);
-	assert(!success);
+	overwritten = int_buffer_push(&buffer, 1, NULL);
+	assert(!overwritten);
+	overwritten = int_buffer_push(&buffer, 2, NULL);
+	assert(!overwritten);
+	overwritten = int_buffer_push(&buffer, 3, NULL);
+	assert(overwritten);
 
 	success = int_buffer_resize(&buffer, 3);
 
 	assert(success);
-	success = int_buffer_push(&buffer, 4);
-	assert(success);
+	overwritten = int_buffer_push(&buffer, 4, NULL);
+	assert(!overwritten);
 	assert(buffer.items[0] == 2);
 	assert(buffer.items[1] == 3);
 	assert(buffer.items[2] == 4);

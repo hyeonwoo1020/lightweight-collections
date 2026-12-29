@@ -2,9 +2,8 @@
  * @file
  * @brief Ring buffer with fixed or explicitly resizable storage.
  *
- * @note Both push and push_force return true if there was room and false
- *       if the buffer was full. On a full buffer, push leaves all entries
- *       unchanged and push_force replaces the oldest entry.
+ * @note Push always appends the new item and returns true only when it
+ *       overwrites the oldest entry in a full buffer.
  * @note The caller supplies the array for LWC_RINGBUFFER.
  *       Each slot holds a copy of the supplied value.
  *       Pointer values may be NULL. The caller manages the pointed-to objects.

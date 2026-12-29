@@ -81,12 +81,12 @@ static void test_push_stores_null_in_wrapped_slot(void) {
 	void* items[2] = { &one, &one };
 	pointer_buffer buffer = { .items = items, .capacity = 2, .count = 1, .head = 1 };
 	void* item;
-	bool pushed;
+	bool overwritten;
 	bool found;
 
-	pushed = pointer_buffer_push(&buffer, NULL);
+	overwritten = pointer_buffer_push(&buffer, NULL, NULL);
 
-	assert(pushed);
+	assert(!overwritten);
 	assert(pointer_buffer_is_full(&buffer));
 	found = pointer_buffer_get_first(&buffer, &item);
 	assert(found);
@@ -97,50 +97,50 @@ static void test_push_stores_null_in_wrapped_slot(void) {
 	assert(items[1] == &one && items[0] == NULL);
 }
 
-/* A full wrapped buffer [1, 2] rejects 3 without moving the head or changing a slot. */
-static void test_push_preserves_full_wrapped_buffer(void) {
+/* Pushing 3 into wrapped [1, 2] discards 1 and wraps the head to slot zero for [2, 3]. */
+static void test_push_overwrites_wrapped_head_without_output(void) {
 	int one = 1;
 	int two = 2;
 	int three = 3;
 	void* items[2] = { &two, &one };
 	pointer_buffer buffer = { .items = items, .capacity = 2, .count = 2, .head = 1 };
-	bool pushed;
+	bool overwritten;
 
-	pushed = pointer_buffer_push(&buffer, &three);
+	overwritten = pointer_buffer_push(&buffer, &three, NULL);
 
-	assert(!pushed);
-	assert(buffer.head == 1 && buffer.count == 2);
-	assert(items[0] == &two && items[1] == &one);
+	assert(overwritten);
+	assert(buffer.head == 0 && buffer.count == 2);
+	assert(items[0] == &two && items[1] == &three);
 }
 
 /* Pushing NULL into [1] then pushing 1 evicts first 1 and then NULL. */
-static void test_push_force_stores_and_evicts_null_pointer(void) {
+static void test_push_stores_and_evicts_null_pointer(void) {
 	int one = 1;
 	void* items[1] = { &one };
 	pointer_buffer buffer = { .items = items, .capacity = 1, .count = 1 };
 	void* evicted;
 	void* item = &one;
-	bool had_room;
+	bool overwritten;
 	bool found;
 
-	had_room = pointer_buffer_push_force(&buffer, NULL, &evicted);
+	overwritten = pointer_buffer_push(&buffer, NULL, &evicted);
 
-	assert(!had_room);
+	assert(overwritten);
 	assert(evicted == &one);
 	found = pointer_buffer_get_first(&buffer, &item);
 	assert(found);
 	assert(item == NULL);
 	assert(items[0] == NULL);
 
-	had_room = pointer_buffer_push_force(&buffer, &one, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &one, &evicted);
 
-	assert(!had_room);
+	assert(overwritten);
 	assert(evicted == NULL);
 	assert(items[0] == &one);
 }
 
 /* Both pushes fit without eviction, even the one that fills [1, 2]. */
-static void test_push_force_preserves_output_until_full(void) {
+static void test_push_preserves_output_until_full(void) {
 	pointer_buffer buffer;
 	void* items[2] = {0};
 	int one = 1;
@@ -148,15 +148,15 @@ static void test_push_force_preserves_output_until_full(void) {
 	void* item = &one;
 	bool initialized;
 	void* evicted = &one;
-	bool had_room;
+	bool overwritten;
 	bool found;
 
 	initialized = pointer_buffer_init(&buffer, items, 2);
 	assert(initialized);
 
-	had_room = pointer_buffer_push_force(&buffer, &one, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &one, &evicted);
 
-	assert(had_room);
+	assert(!overwritten);
 	assert(evicted == &one);
 	assert(buffer.head == 0 && buffer.count == 1);
 	assert(items[0] == &one);
@@ -166,9 +166,9 @@ static void test_push_force_preserves_output_until_full(void) {
 	assert(!found);
 	assert(item == &one);
 
-	had_room = pointer_buffer_push_force(&buffer, &two, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &two, &evicted);
 
-	assert(had_room);
+	assert(!overwritten);
 	assert(evicted == &one);
 	assert(buffer.head == 0);
 	assert(items[0] == &one && items[1] == &two);
@@ -183,19 +183,19 @@ static void test_push_force_preserves_output_until_full(void) {
 }
 
 /* Replacing [1] with [2] returns 1 and leaves the only slot occupied. */
-static void test_push_force_overwrites_the_only_slot(void) {
+static void test_push_overwrites_the_only_slot(void) {
 	int one = 1;
 	int two = 2;
 	void* items[1] = { &one };
 	pointer_buffer buffer = { .items = items, .capacity = 1, .count = 1 };
 	void* evicted;
 	void* item;
-	bool had_room;
+	bool overwritten;
 	bool found;
 
-	had_room = pointer_buffer_push_force(&buffer, &two, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &two, &evicted);
 
-	assert(!had_room);
+	assert(overwritten);
 	assert(evicted == &one);
 	assert(pointer_buffer_get_count(&buffer) == 1);
 	assert(pointer_buffer_is_full(&buffer));
@@ -208,7 +208,7 @@ static void test_push_force_overwrites_the_only_slot(void) {
 }
 
 /* [1, 2, 3] becomes [2, 3, 4] and then [3, 4, 5] without shifting entries. */
-static void test_repeated_forced_pushes_evict_in_order_and_keep_logical_indices(void) {
+static void test_repeated_pushes_evict_in_order_and_keep_logical_indices(void) {
 	int one = 1;
 	int two = 2;
 	int three = 3;
@@ -218,12 +218,12 @@ static void test_repeated_forced_pushes_evict_in_order_and_keep_logical_indices(
 	pointer_buffer buffer = { .items = items, .capacity = 3, .count = 3 };
 	void* evicted;
 	void* item;
-	bool had_room;
+	bool overwritten;
 	bool found;
 
-	had_room = pointer_buffer_push_force(&buffer, &four, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &four, &evicted);
 
-	assert(!had_room);
+	assert(overwritten);
 	assert(evicted == &one);
 	assert(buffer.head == 1 && buffer.count == 3);
 	assert(items[0] == &four && items[1] == &two && items[2] == &three);
@@ -234,9 +234,9 @@ static void test_repeated_forced_pushes_evict_in_order_and_keep_logical_indices(
 	assert(found);
 	assert(item == &four);
 
-	had_room = pointer_buffer_push_force(&buffer, &five, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &five, &evicted);
 
-	assert(!had_room);
+	assert(overwritten);
 	assert(evicted == &two);
 	assert(buffer.head == 2);
 	assert(items[0] == &four && items[1] == &five && items[2] == &three);
@@ -263,7 +263,7 @@ static void test_repeated_forced_pushes_evict_in_order_and_keep_logical_indices(
 }
 
 /* Pop 1 from [1, 2], reuse its slot for 3, then drain [2, 3] across the boundary. */
-static void test_push_force_after_pop_reuses_free_slot_without_evicting(void) {
+static void test_push_after_pop_reuses_free_slot_without_evicting(void) {
 	int one = 1;
 	int two = 2;
 	int three = 3;
@@ -273,7 +273,7 @@ static void test_push_force_after_pop_reuses_free_slot_without_evicting(void) {
 	void* evicted = &one;
 	void* item;
 	bool success;
-	bool had_room;
+	bool overwritten;
 	bool found;
 
 	success = pointer_buffer_pop(&buffer, &popped);
@@ -281,9 +281,9 @@ static void test_push_force_after_pop_reuses_free_slot_without_evicting(void) {
 	assert(popped == &one);
 	assert(!pointer_buffer_is_full(&buffer));
 
-	had_room = pointer_buffer_push_force(&buffer, &three, &evicted);
+	overwritten = pointer_buffer_push(&buffer, &three, &evicted);
 
-	assert(had_room);
+	assert(!overwritten);
 	assert(evicted == &one);
 	found = pointer_buffer_get_first(&buffer, &item);
 	assert(found);
@@ -325,7 +325,7 @@ static void test_clear_discards_wrapped_entries_and_preserves_capacity(void) {
 	pointer_buffer buffer = { .items = items, .capacity = 2, .count = 2, .head = 1 };
 	void* evicted = &one;
 	void* item = &one;
-	bool had_room;
+	bool overwritten;
 	bool found;
 
 	pointer_buffer_clear(&buffer);
@@ -340,8 +340,8 @@ static void test_clear_discards_wrapped_entries_and_preserves_capacity(void) {
 	assert(item == &one);
 	assert(items[0] == &one && items[1] == &two);
 
-	had_room = pointer_buffer_push_force(&buffer, &three, &evicted);
-	assert(had_room);
+	overwritten = pointer_buffer_push(&buffer, &three, &evicted);
+	assert(!overwritten);
 	assert(evicted == &one);
 	found = pointer_buffer_get_first(&buffer, &item);
 	assert(found);
@@ -382,12 +382,12 @@ int main(void) {
 	test_init_rejects_null_array();
 	test_init_rejects_zero_capacity();
 	test_push_stores_null_in_wrapped_slot();
-	test_push_preserves_full_wrapped_buffer();
-	test_push_force_stores_and_evicts_null_pointer();
-	test_push_force_preserves_output_until_full();
-	test_push_force_overwrites_the_only_slot();
-	test_repeated_forced_pushes_evict_in_order_and_keep_logical_indices();
-	test_push_force_after_pop_reuses_free_slot_without_evicting();
+	test_push_overwrites_wrapped_head_without_output();
+	test_push_stores_and_evicts_null_pointer();
+	test_push_preserves_output_until_full();
+	test_push_overwrites_the_only_slot();
+	test_repeated_pushes_evict_in_order_and_keep_logical_indices();
+	test_push_after_pop_reuses_free_slot_without_evicting();
 	test_pop_preserves_output_when_empty();
 	test_clear_discards_wrapped_entries_and_preserves_capacity();
 	test_iterator_visits_wrapped_duplicates_in_pop_order();

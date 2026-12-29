@@ -11,12 +11,11 @@ static void examples_int(void) {
 	int* slot;
 
 	int_buffer_init(&buffer, items, 2);
-	int_buffer_push(&buffer, 0);
-	int_buffer_push(&buffer, 10);
+	int_buffer_push(&buffer, 0, NULL);
+	int_buffer_push(&buffer, 10, NULL);
 
-	/* The full buffer rejects 20 and keeps [0, 10]. */
-	if(!int_buffer_push(&buffer, 20))
-		printf("Buffer full, rejected 20\n");
+	/* Discard the oldest value, leaving [10, 20]. */
+	int_buffer_push(&buffer, 20, NULL);
 
 	LWC_FOREACH(int_buffer, &buffer, slot) {
 		printf("%d\n", *slot);
@@ -42,11 +41,11 @@ static void examples_struct_pointer(void) {
 	if(!event_buffer_init(&buffer, items, 2))
 		return;
 
-	event_buffer_push_force(&buffer, &connect, NULL);
-	event_buffer_push_force(&buffer, &send, NULL);
+	event_buffer_push(&buffer, &connect, NULL);
+	event_buffer_push(&buffer, &send, NULL);
 
-	/* A false return means close replaced connect, leaving [send, close]. */
-	if(!event_buffer_push_force(&buffer, &close, &evicted))
+	/* Pushing close evicts connect, leaving [send, close]. */
+	if(event_buffer_push(&buffer, &close, &evicted))
 		printf("Evicted %s\n", evicted->name);
 
 	LWC_FOREACH(event_buffer, &buffer, slot) {
