@@ -36,10 +36,6 @@ sequence with the same C library.
   a linear array after pushes and pops at either end of a five-slot buffer.
 - The array list test checks contiguous storage, indexing and traversal after
   insertions, replacements, ordered removals and swap removals.
-- The range set tests compare all four storage types with one flag per integer
-  in a 99-value domain. They check updates, cross-word bitmap insertions, partial
-  results in four slots, lookup, iteration and complete coverage. Enabling the
-  allocator also tests all four dynamic variants.
 - The bitmap test compares all 37 bits, the set-bit count and the empty and
   full states with a boolean array after single-bit updates, clears and fills.
 - The memory pool test checks both APIs against an array of block indices.
@@ -56,6 +52,6 @@ independent of this run.
 
 ```sh
 cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_hashset_test randomized_hashmap_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_rangeset_test randomized_rangeset_bitmap_test randomized_rangeset_rbtree_test randomized_rangeset_avltree_test randomized_bitmap_test randomized_mempool_test
+cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_hashset_test randomized_hashmap_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_ringbuffer_test randomized_deque_test randomized_arraylist_test randomized_bitmap_test randomized_mempool_test
 ctest --test-dir build/randomized -L randomized --output-on-failure
 ```

@@ -13,7 +13,6 @@
 #include <lwc/linkedlist.h>
 #include <lwc/mempool.h>
 #include <lwc/queue.h>
-#include <lwc/rangeset.h>
 #include <lwc/rbtree.h>
 #include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
@@ -71,9 +70,6 @@ struct item {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_ARRAYLIST(int_list, int)
-#include <lwc/template.h>
-
-#define LWC_TEMPLATE LWC_RANGESET(int_set, int)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_BITMAP(flags, 33)
@@ -225,17 +221,6 @@ static void test_arraylist_initializer(void) {
 	assert(list.count == 0);
 }
 
-/* The range set has no storage and both bounds are zero until initialization. */
-static void test_rangeset_initializer(void) {
-	static int_set set = LWC_RANGESET_TMPL_INITIALIZER;
-
-	assert(set.items == NULL);
-	assert(set.capacity == 0);
-	assert(set.count == 0);
-	assert(set.first == 0);
-	assert(set.last == 0);
-}
-
 /* The bitmap starts with both words clear and its full capacity available. */
 static void test_bitmap_initializer(void) {
 	static flags bits = LWC_BITMAP_TMPL_INITIALIZER;
@@ -269,7 +254,6 @@ int main(void) {
 	test_ringbuffer_initializer();
 	test_deque_initializer();
 	test_arraylist_initializer();
-	test_rangeset_initializer();
 	test_bitmap_initializer();
 	test_mempool_initializer();
 	return 0;

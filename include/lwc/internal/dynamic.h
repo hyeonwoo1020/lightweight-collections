@@ -17,36 +17,12 @@
 #define LWC_TMPL_CAPACITY heap.capacity
 #define LWC_TMPL_COUNT heap.count
 #else
-#ifdef LWC_TMPL_RANGESET
-#define LWC_TMPL_SLOT_TYPE LWC_NAME(_range)
-#else
 #define LWC_TMPL_SLOT_TYPE LWC_ITEM_TYPE
-#endif
 #define LWC_TMPL_ARRAY items
 #define LWC_TMPL_CAPACITY capacity
 #define LWC_TMPL_COUNT count
 #endif
 
-#ifdef LWC_TMPL_RANGESET
-/**
- * @brief Allocates storage for an empty range set.
- * @param[out] lwc_self Set to initialize.
- * @param[in] lwc_capacity Initial number of range slots.
- * @param[in] lwc_first Smallest allowed integer.
- * @param[in] lwc_last Largest allowed integer.
- * @return true on success, false on reversed bounds, zero capacity, size
- *         overflow or allocation failure.
- * @pre Call fini before reinitializing a set that owns storage.
- * @note Failure preserves the set. Keep the allocator unchanged until fini
- *       and do not make shallow copies of an owning set.
- */
-static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity,
-		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
-	LWC_TMPL_SLOT_TYPE* lwc_items;
-
-	if(lwc_first > lwc_last)
-		return false;
-#else
 /**
  * @brief Allocates storage for an empty collection.
  * @param[out] lwc_self Collection to initialize.
@@ -59,7 +35,6 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity,
  */
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	LWC_TMPL_SLOT_TYPE* lwc_items;
-#endif
 
 	if(lwc_capacity == 0)
 		return false;
@@ -76,9 +51,6 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	lwc_self->LWC_TMPL_COUNT = 0;
 #ifdef LWC_TMPL_CIRCULAR
 	lwc_self->head = 0;
-#elif defined(LWC_TMPL_RANGESET)
-	lwc_self->first = lwc_first;
-	lwc_self->last = lwc_last;
 #endif
 	return true;
 }
@@ -91,13 +63,8 @@ static inline bool LWC_NAME(_replace_storage)(LWC_TYPE* lwc_self, size_t lwc_cap
 	size_t lwc_first;
 #endif
 
-#ifdef LWC_TMPL_RANGESET
-	if(!LWC_NAME(_init)(&lwc_next, lwc_capacity, lwc_self->first, lwc_self->last))
-		return false;
-#else
 	if(!LWC_NAME(_init)(&lwc_next, lwc_capacity))
 		return false;
-#endif
 
 #ifdef LWC_TMPL_CIRCULAR
 	/* Copy from the head to the end, then any wrapped entries, starting at slot zero. */
@@ -142,7 +109,7 @@ static inline bool LWC_NAME(_resize)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	return LWC_NAME(_replace_storage)(lwc_self, lwc_capacity);
 }
 #else
-/* Check both doubling here and the byte size in init before adding a slot. */
+/* Called before insertion. Check both doubling here and the byte size in init. */
 static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
 	size_t lwc_capacity = lwc_self->LWC_TMPL_CAPACITY;
 
@@ -172,9 +139,6 @@ static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
 	lwc_self->LWC_TMPL_COUNT = 0;
 #ifdef LWC_TMPL_CIRCULAR
 	lwc_self->head = 0;
-#elif defined(LWC_TMPL_RANGESET)
-	lwc_self->first = 0;
-	lwc_self->last = 0;
 #endif
 }
 
