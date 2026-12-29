@@ -210,6 +210,178 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value
 	return LWC_NAME(_insert_range)(lwc_self, lwc_value, lwc_value);
 }
 
+static inline bool LWC_NAME(_bitmap_bit)(const uint32_t* lwc_bitmap, size_t lwc_bit) {
+	return (lwc_bitmap[lwc_bit / 32] & (UINT32_C(1) << (lwc_bit % 32))) != 0;
+}
+
+/* The strict comparison keeps the addition safe at the integer maximum. */
+static inline bool LWC_NAME(_has_gap)(LWC_ITEM_TYPE lwc_left, LWC_ITEM_TYPE lwc_right) {
+	return lwc_left < lwc_right && lwc_left + 1 < lwc_right;
+}
+
+/* Merge runs that touch existing ranges and count the separate runs as we go.
+ * Advancing value one bit at a time avoids signed overflow at either bound. */
+static inline size_t LWC_NAME(_merge_bitmap)(LWC_TYPE* lwc_self, const uint32_t* lwc_bitmap,
+		size_t lwc_capacity, LWC_ITEM_TYPE* lwc_value) {
+	size_t lwc_read = LWC_NAME(_lower_bound)(lwc_self, *lwc_value);
+	size_t lwc_write;
+	size_t lwc_extra = 0;
+	size_t lwc_bit;
+	LWC_ITEM_TYPE lwc_first;
+
+	/* The range just before bit zero may be adjacent to it. */
+	if(lwc_read > 0)
+		lwc_read--;
+
+	lwc_write = lwc_read;
+	for(lwc_bit = 0; lwc_bit < lwc_capacity; lwc_bit++) {
+		if(lwc_bit > 0)
+			(*lwc_value)++;
+
+		if(!LWC_NAME(_bitmap_bit)(lwc_bitmap, lwc_bit))
+			continue;
+
+		lwc_first = *lwc_value;
+		while(lwc_bit + 1 < lwc_capacity && LWC_NAME(_bitmap_bit)(lwc_bitmap, lwc_bit + 1)) {
+			lwc_bit++;
+			(*lwc_value)++;
+		}
+
+		while(lwc_read < lwc_self->count && LWC_NAME(_has_gap)(lwc_self->items[lwc_read].last, lwc_first)) {
+			lwc_self->items[lwc_write] = lwc_self->items[lwc_read];
+			lwc_write++;
+			lwc_read++;
+		}
+
+		if(lwc_read == lwc_self->count || LWC_NAME(_has_gap)(*lwc_value, lwc_self->items[lwc_read].first)) {
+			lwc_extra++;
+			continue;
+		}
+
+		/* Keep the rightmost touched slot open for the next run. */
+		if(lwc_self->items[lwc_read].first < lwc_first)
+			lwc_first = lwc_self->items[lwc_read].first;
+
+		while(lwc_read + 1 < lwc_self->count &&
+				!LWC_NAME(_has_gap)(*lwc_value, lwc_self->items[lwc_read + 1].first)) {
+			lwc_read++;
+		}
+
+		lwc_self->items[lwc_read].first = lwc_first;
+		if(lwc_self->items[lwc_read].last < *lwc_value)
+			lwc_self->items[lwc_read].last = *lwc_value;
+	}
+
+	LWC_NAME(_erase_slots)(lwc_self, lwc_write, lwc_read);
+	return lwc_self->count + lwc_extra;
+}
+
+/* Fill from the back so a new range never overwrites an unread slot.
+ * Each bitmap run is now either fully covered or entirely separate. */
+static inline void LWC_NAME(_fill_bitmap_runs)(LWC_TYPE* lwc_self, const uint32_t* lwc_bitmap,
+		size_t lwc_capacity, LWC_ITEM_TYPE lwc_value, size_t lwc_required) {
+	size_t lwc_read = lwc_self->count;
+	size_t lwc_limit = lwc_required < lwc_self->capacity ? lwc_required : lwc_self->capacity;
+	size_t lwc_write = lwc_limit;
+	size_t lwc_skip = lwc_required - lwc_limit;
+	size_t lwc_bit = lwc_capacity;
+	LWC_ITEM_TYPE lwc_last;
+
+	while(lwc_write > lwc_read) {
+		lwc_bit--;
+		if(lwc_bit < lwc_capacity - 1)
+			lwc_value--;
+
+		if(!LWC_NAME(_bitmap_bit)(lwc_bitmap, lwc_bit))
+			continue;
+
+		lwc_last = lwc_value;
+		while(lwc_bit > 0 && LWC_NAME(_bitmap_bit)(lwc_bitmap, lwc_bit - 1)) {
+			lwc_bit--;
+			lwc_value--;
+		}
+
+		while(lwc_read > 0 && lwc_self->items[lwc_read - 1].first > lwc_last) {
+			lwc_self->items[--lwc_write] = lwc_self->items[--lwc_read];
+		}
+
+		if(lwc_read > 0 && lwc_self->items[lwc_read - 1].last >= lwc_value)
+			continue;
+
+		/* Skip the highest separate runs first when not all of them fit. */
+		if(lwc_skip > 0) {
+			lwc_skip--;
+			continue;
+		}
+
+		lwc_write--;
+		lwc_self->items[lwc_write].first = lwc_value;
+		lwc_self->items[lwc_write].last = lwc_last;
+	}
+
+	lwc_self->count = lwc_limit;
+}
+
+/**
+ * @brief Inserts the integers selected by a bitmap.
+ * @param[in,out] lwc_self Set to update.
+ * @param[in] lwc_start Integer corresponding to bit zero.
+ * @param[in] lwc_bitmap Array of 32-bit words, least significant bit first.
+ * @param[in] lwc_capacity Number of valid bits.
+ * @return true if all selected integers are present after a valid insertion,
+ *         false for invalid input or insufficient storage.
+ * @pre Supply at least ceil(lwc_capacity / 32) words separate from the set
+ *      and its storage. Keep them unchanged during the call.
+ * @note Bit i selects start + i. Zero bits and unused high bits are ignored.
+ *       A NULL bitmap, zero bits or an out-of-bounds interval leaves the set unchanged.
+ * @note Runs that touch existing ranges merge first. If storage runs out, including
+ *       when growth fails, the set retains these merges and as many separate runs
+ *       as fit in ascending order. A partial insertion invalidates iterators.
+ */
+static inline bool LWC_NAME(_insert_bitmap)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_start,
+		const uint32_t* lwc_bitmap, size_t lwc_capacity) {
+	LWC_ITEM_TYPE lwc_value = lwc_start;
+	size_t lwc_required;
+#if LWC_DYNAMIC
+	size_t lwc_next;
+#endif
+
+	if(lwc_self->capacity == 0)
+		return false;
+
+	if(lwc_bitmap == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
+		return false;
+
+	if(lwc_start < lwc_self->first)
+		return false;
+
+	if(lwc_start > lwc_self->last)
+		return false;
+
+	/* Unsigned subtraction also gives the exact distance across signed zero. */
+	if(lwc_capacity - 1 > (uintmax_t)lwc_self->last - (uintmax_t)lwc_start)
+		return false;
+
+	lwc_required = LWC_NAME(_merge_bitmap)(lwc_self, lwc_bitmap, lwc_capacity, &lwc_value);
+#if LWC_DYNAMIC
+	if(lwc_required > lwc_self->capacity) {
+		/* Each allocated slot contains at least two bytes, so doubling fits in size_t. */
+		lwc_next = lwc_self->capacity * 2;
+		if(lwc_next < lwc_required)
+			lwc_next = lwc_required;
+
+		/* On failure the fill pass uses the original capacity. */
+		(void)LWC_NAME(_replace_storage)(lwc_self, lwc_next);
+	}
+#endif
+
+	LWC_NAME(_fill_bitmap_runs)(lwc_self, lwc_bitmap, lwc_capacity, lwc_value, lwc_required);
+	return lwc_self->count == lwc_required;
+}
+
 /**
  * @brief Removes all integers in a closed interval.
  * @param[in,out] lwc_self Set to update.

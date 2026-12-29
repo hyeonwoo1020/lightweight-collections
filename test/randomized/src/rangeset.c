@@ -8,6 +8,7 @@
 #include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -27,6 +28,41 @@ static size_t count_ranges(const bool* present) {
 	}
 
 	return count;
+}
+
+/* Keep every union range containing an old value. Discard only the highest
+ * entirely new ranges until the remaining union fits. */
+static void trim_bitmap_union(bool* next, const bool* present) {
+	size_t excess = count_ranges(next) - SLOTS;
+	int end = VALUES;
+	int first;
+	int i;
+	bool existing;
+
+	while(excess > 0) {
+		while(end > 0 && !next[end - 1]) {
+			end--;
+		}
+
+		assert(end > 0);
+		first = end;
+		existing = false;
+		while(first > 0 && next[first - 1]) {
+			first--;
+			if(present[first])
+				existing = true;
+		}
+
+		if(!existing) {
+			for(i = first; i < end; i++) {
+				next[i] = false;
+			}
+
+			excess--;
+		}
+
+		end = first;
+	}
 }
 
 /* Compare membership, complete coverage and each maximal range in order. */
@@ -59,7 +95,7 @@ static void check_set(const int_set* set, const bool* present) {
 	assert(set->count == count_ranges(present));
 }
 
-/* Mix single integers and longer intervals. Reject changes that would need five slots. */
+/* Only bitmap insertion may keep partial changes when the four slots run out. */
 int main(void) {
 	int_set set;
 	int_set_range items[SLOTS];
@@ -69,7 +105,8 @@ int main(void) {
 	int first;
 	int last;
 	int i;
-	bool insert;
+	int operation;
+	uint32_t bitmap;
 	bool fits;
 	bool success;
 
@@ -83,20 +120,31 @@ int main(void) {
 		if(rand() % 2 == 0)
 			last += rand() % (VALUES - first);
 
-		insert = rand() % 2 == 0;
+		operation = rand() % 3;
+		bitmap = (uint32_t)rand();
 		memcpy(next, present, sizeof(next));
 		for(i = first; i <= last; i++) {
-			next[i] = insert;
+			if(operation == 2) {
+				if(((bitmap >> (i - first)) & 1U) != 0)
+					next[i] = true;
+			} else {
+				next[i] = operation == 1;
+			}
 		}
 
 		fits = count_ranges(next) <= SLOTS;
-		if(insert)
+		if(operation == 2) {
+			success = int_set_insert_bitmap(&set, first, &bitmap, (size_t)(last - first + 1));
+			if(!fits)
+				trim_bitmap_union(next, present);
+		} else if(operation == 1) {
 			success = int_set_insert_range(&set, first, last);
-		else
+		} else {
 			success = int_set_remove_range(&set, first, last);
+		}
 
 		assert(success == fits);
-		if(fits)
+		if(fits || operation == 2)
 			memcpy(present, next, sizeof(present));
 
 		check_set(&set, present);

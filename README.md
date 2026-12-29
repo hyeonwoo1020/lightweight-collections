@@ -151,14 +151,14 @@ Call `init(self, initial_capacity)` with a positive size. Range sets also take t
 |---|---|
 | `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push` doubles the array. |
 | `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | Inserting at either end or at a valid list index doubles the array. |
-| `LWC_RANGESET_DYNAMIC` | Inserting a separate range or splitting a range during removal doubles the range array. |
+| `LWC_RANGESET_DYNAMIC` | A new range or a split doubles the array if needed. Bitmap insertion grows it once to the larger of twice the capacity and the final range count. |
 | `LWC_HEAP_DYNAMIC` | `insert` doubles the node pointer array and preserves item addresses. |
 | `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
 | `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
 | `LWC_RINGBUFFER_DYNAMIC` | `push` returns `false` and `push_force` overwrites the oldest entry. Only this type provides `resize(self, capacity)`. |
 
 - **Migration** — Remove explicit `resize` calls for queues, stacks, deques, array lists and heaps. Check the insertion result. Where available, `is_full` reports whether all current slots are occupied. A growing collection can still accept another entry.
-- **Failure** — Initialization and insertion return `false` on size overflow or allocation failure without changing the collection. Duplicate keys and invalid insertion indices fail before allocation.
+- **Failure** — Size overflow or allocation failure returns `false`. The collection stays unchanged except for [range set bitmap insertion](#range-set), which keeps partial results. Duplicate keys and invalid insertion indices fail before allocation.
 - **Growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` never shrink the array.
 - **Ring buffer** — Explicit resizing preserves count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, a size below the count, overflow or allocation failure returns `false` without changes.
 - **Ownership** — The caller retains the collection object, intrusive items and objects referenced by pointers. The object size is unchanged. Keep the [allocator](#allocator-configuration) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays and restores the zero initializer. Repeated calls are safe.
@@ -681,10 +681,13 @@ int main(void) {
 
 - **Storage** — `init(self, ranges, capacity, first, last)` starts with an empty set. It rejects a null array, zero capacity or `first > last`. Each slot holds one range. `get_capacity` reports the number of slots. `clear` keeps the bounds and storage.
 - **Updates** — `insert` and `remove` take one integer. `insert_range` and `remove_range` include both endpoints. Adjacent or overlapping ranges merge. Removing the middle of a range splits it into two. Repeated updates succeed even when nothing changes.
-- **Failure** — A reversed or out-of-bounds update returns `false` without changes. A separate range or a split needs one more slot. If none is available, the fixed version fails and `LWC_RANGESET_DYNAMIC` attempts to grow. Failed growth leaves the set unchanged.
+- **Bitmap insertion** — `insert_bitmap(self, start, bitmap, capacity)` adds `start + i` for each set bit i. Pass a `const uint32_t*` and a positive **bit count**. Bit zero is the low bit of the first word, as in [`LWC_BITMAP`](#bitmap). Zero bits leave the set unchanged. Unused high bits in the last word are ignored. The [example](examples/src/rangeset.c) uses `0x3ef` with ten bits starting at 0 to insert both ranges above in one call.
+- **Bitmap bounds** — A null bitmap, zero bit count or any part of the bit interval outside the configured bounds returns `false` without changes, even if the out-of-bounds bits are zero. Keep the input separate from the range array.
+- **Partial bitmap insertion** — `insert_bitmap` merges runs that touch existing ranges first, then uses available slots for separate runs in ascending order. If space runs out or growth fails, it keeps these results and returns `false`. For example, adding 2, 5 and 7 to `[1, 1] [3, 3]` in two slots leaves `[1, 3] [5, 5]`. Retrying with the same bitmap after more space becomes available adds 7. Both versions use at most two passes and no temporary array.
+- **Single-value and range updates** — Reversed bounds, out-of-bounds values or insufficient storage return `false` without changes. A separate range or a split needs one more slot. If none is available, `LWC_RANGESET_DYNAMIC` attempts to grow.
 - **Queries** — `is_complete` checks coverage of the entire configured interval. `contains` checks one integer, `contains_range` checks every integer in a closed interval and `intersects` checks for any overlap, even for a query extending past the bounds. Reversed queries return `false`.
 - **Lookup and traversal** — `find(self, value, out)` copies the containing range to a separate output variable. A missing value or null output returns `false` and leaves the output unchanged. `LWC_FOREACH` visits `const packet_set_range*` entries in ascending order. Changes invalidate iterators and range pointers.
-- **Cost** — For n stored ranges, binary searches take O(log n) time. Updates and traversal take O(n) time in the worst case. `is_complete`, `get_capacity` and `clear` take O(1) time.
+- **Cost** — For n stored ranges, binary searches take O(log n) time. Inserting a bitmap of b bits takes O(n + b) time. Other updates and traversal take O(n) time in the worst case. `is_complete`, `get_capacity` and `clear` take O(1) time.
 
 ### Bitmap
 
@@ -974,14 +977,14 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 |---|---|
 | `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push`가 배열 용량을 두 배로 늘립니다. |
 | `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | 양 끝 또는 배열 리스트의 유효한 위치에 삽입하면 용량이 두 배로 늘어납니다. |
-| `LWC_RANGESET_DYNAMIC` | 독립된 구간을 삽입하거나 삭제로 구간이 둘로 나뉘면 구간 배열의 용량이 두 배로 늘어납니다. |
+| `LWC_RANGESET_DYNAMIC` | 구간 추가나 분할로 공간이 부족하면 용량을 두 배로 늘립니다. 비트맵 삽입 시에는 기존 용량의 두 배와 최종 구간 수 중 큰 값으로 한 번에 확장합니다. |
 | `LWC_HEAP_DYNAMIC` | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
 | `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
 | `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
 | `LWC_RINGBUFFER_DYNAMIC` | `push`는 `false`를 반환하고 `push_force`는 가장 오래된 항목을 덮어씁니다. 이 타입만 `resize(self, capacity)`를 제공합니다. |
 
 - **기존 코드 변경** — 큐, 스택, 덱, 배열 리스트, 힙에서 명시적인 `resize` 호출을 제거하고 삽입 결과를 확인합니다. `is_full`을 제공하는 타입에서는 현재 할당된 슬롯을 모두 사용 중인지 알려 줍니다. 자동 확장 타입은 이때도 새 항목을 삽입할 수 있습니다.
-- **실패** — 초기화나 삽입 중 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지하고 `false`를 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
+- **실패** — 크기 계산 오버플로 또는 할당 실패가 발생하면 `false`를 반환합니다. [구간 집합의 비트맵 삽입](#구간-집합)은 부분 결과를 유지하고, 나머지 연산은 기존 상태를 유지합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
 - **확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 줄이지 않습니다.
 - **링 버퍼** — 용량을 직접 변경할 때 항목 수와 순서를 유지합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다.
 - **소유권** — 자료구조 본체, 내장 노드가 있는 항목, 포인터가 가리키는 객체는 호출자가 관리합니다. 본체 크기는 기존과 같습니다. 배열을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열을 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
@@ -1504,10 +1507,13 @@ int main(void) {
 
 - **저장 공간** — `init(self, ranges, capacity, first, last)`로 빈 집합을 만듭니다. 배열이 `NULL`이거나 용량이 0이거나 `first > last`이면 실패합니다. 슬롯 하나에 구간 하나를 저장합니다. `get_capacity`는 전체 슬롯 수를 반환합니다. `clear`는 지정한 범위와 저장 공간을 유지합니다.
 - **삽입과 삭제** — `insert`와 `remove`는 정수 하나를, `insert_range`와 `remove_range`는 양 끝값을 포함한 구간을 처리합니다. 겹치거나 인접한 구간은 합쳐지고 구간 중간을 삭제하면 둘로 나뉩니다. 이미 존재하는 값을 삽입하거나 없는 값을 삭제해도 성공합니다.
-- **실패** — 삽입·삭제 구간의 양 끝값이 뒤바뀌거나 지정한 범위를 벗어나면 기존 상태를 유지하고 `false`를 반환합니다. 독립된 구간을 추가하거나 구간이 둘로 나뉠 때는 슬롯이 하나 더 필요합니다. 빈 슬롯이 없으면 고정 용량 버전은 실패하고 `LWC_RANGESET_DYNAMIC`은 확장을 시도합니다. 확장에 실패해도 기존 상태를 유지합니다.
+- **비트맵 삽입** — `insert_bitmap(self, start, bitmap, capacity)`은 i번 비트가 1이면 `start + i`를 추가합니다. `bitmap`에는 `const uint32_t*`를, `capacity`에는 1 이상의 **유효 비트 수**를 전달합니다. [`LWC_BITMAP`](#비트맵)과 같이 첫 워드의 최하위 비트가 0번입니다. 0인 비트는 기존 값에 영향을 주지 않고 마지막 워드의 미사용 상위 비트는 무시합니다. [예제](examples/src/rangeset.c)에서는 0부터 시작하는 10비트 값 `0x3ef`로 위 두 구간을 한 번에 삽입합니다.
+- **비트맵 범위** — 비트맵이 `NULL`이거나 비트 수가 0이거나 비트에 대응하는 범위가 초기화 시 지정한 범위를 벗어나면 기존 상태를 유지하고 `false`를 반환합니다. 범위를 벗어난 비트가 0이어도 마찬가지입니다. 입력 비트맵은 구간 배열과 별도로 준비합니다.
+- **비트맵 부분 삽입** — `insert_bitmap`은 기존 구간과 겹치거나 인접한 구간을 먼저 합칩니다. 이후 남은 슬롯에 독립 구간을 작은 값부터 채웁니다. 공간이 부족하거나 확장에 실패하면 반영한 결과를 유지하고 `false`를 반환합니다. 예를 들어 슬롯 두 개에 `[1, 1] [3, 3]`이 있을 때 2, 5, 7을 추가하면 `[1, 3] [5, 5]`가 남습니다. 공간 확보 후 같은 비트맵으로 재시도하면 7도 추가됩니다. 두 버전 모두 임시 배열 없이 비트맵을 최대 두 번 순회합니다.
+- **단일 값·구간 삽입과 삭제** — 양 끝값이 뒤바뀌거나 지정한 범위를 벗어나거나 공간이 부족하면 기존 상태를 유지하고 `false`를 반환합니다. 독립된 구간을 추가하거나 구간이 둘로 나뉠 때는 슬롯이 하나 더 필요합니다. 빈 슬롯이 없으면 `LWC_RANGESET_DYNAMIC`은 확장을 시도합니다.
 - **조회** — `is_complete`는 초기화할 때 지정한 범위의 모든 정수가 있는지 확인합니다. `contains`는 정수 하나를, `contains_range`는 닫힌 구간 전체를 포함하는지 확인합니다. `intersects`는 조회 구간이 지정한 범위를 벗어나도 하나 이상 겹치면 `true`를 반환합니다. 양 끝값이 뒤바뀐 구간을 조회하면 `false`를 반환합니다.
 - **검색과 순회** — `find(self, value, out)`은 해당 정수를 포함하는 구간을 별도의 출력 변수에 복사합니다. 값이 없거나 출력 인자가 `NULL`이면 출력값을 유지하고 `false`를 반환합니다. `LWC_FOREACH`는 `const packet_set_range*`로 구간을 오름차순으로 방문합니다. 집합을 변경하면 반복자와 구간 포인터가 무효화됩니다.
-- **시간 복잡도** — 저장된 구간이 n개일 때 이진 탐색은 O(log n), 삽입·삭제와 순회는 최악의 경우 O(n)입니다. `is_complete`, `get_capacity`, `clear`는 O(1)입니다.
+- **시간 복잡도** — 저장된 구간이 n개일 때 이진 탐색은 O(log n), b비트 비트맵 삽입은 O(n + b), 나머지 삽입·삭제와 순회는 최악의 경우 O(n)입니다. `is_complete`, `get_capacity`, `clear`는 O(1)입니다.
 
 ### 비트맵
 

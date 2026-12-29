@@ -2,6 +2,7 @@
  * @file
  * @brief Checks inclusive bounds, merging, splitting and queries on range sets.
  */
+#include <lwc/bitmap.h>
 #include <lwc/rangeset.h>
 
 #undef NDEBUG
@@ -10,6 +11,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#define LWC_TEMPLATE LWC_BITMAP(flags, 35)
+#include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RANGESET(int_set, int)
 #include <lwc/template.h>
@@ -192,6 +196,297 @@ static void test_insert_range_rejects_invalid_intervals(void) {
 	assert(!success);
 	assert(set.count == 1);
 	assert(items[0].first == 2 && items[0].last == 3);
+}
+
+/* A zero-initialized set has no storage to receive bit zero. */
+static void test_insert_bitmap_requires_initialized_storage(void) {
+	int_set set = LWC_RANGESET_TMPL_INITIALIZER;
+	const uint32_t bitmap[] = { 1 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 0, bitmap, 1);
+
+	assert(!success);
+	assert(set.items == NULL);
+	assert(set.count == 0);
+}
+
+/* A NULL bitmap must leave the complete [1, 2] set intact. */
+static void test_insert_bitmap_rejects_null_input(void) {
+	int_set_range items[1] = { { 1, 2 } };
+	int_set set = { items, 1, 1, 1, 2 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, NULL, 2);
+
+	assert(!success);
+	assert(int_set_is_complete(&set));
+}
+
+/* Zero valid bits do not describe a bitmap interval. */
+static void test_insert_bitmap_rejects_zero_capacity(void) {
+	int_set_range items[1];
+	int_set set = { items, 1, 0, 1, 2 };
+	const uint32_t bitmap[] = { 1 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 0);
+
+	assert(!success);
+	assert(set.count == 0);
+}
+
+/* Reject a start below the lower bound even if the first bit is clear. */
+static void test_insert_bitmap_rejects_start_below_domain(void) {
+	int_set_range items[1];
+	int_set set = { items, 1, 0, 1, 2 };
+	const uint32_t bitmap[] = { 2 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 0, bitmap, 2);
+
+	assert(!success);
+	assert(set.count == 0);
+}
+
+/* Check the start before computing its unsigned distance to the upper bound. */
+static void test_insert_bitmap_rejects_start_above_domain(void) {
+	int_set_range items[1];
+	int_set set = { items, 1, 0, 1, 2 };
+	const uint32_t bitmap[] = { 1 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 3, bitmap, 1);
+
+	assert(!success);
+	assert(set.count == 0);
+}
+
+/* The interval [2, 4] exceeds [1, 3] even though only 2 is selected. */
+static void test_insert_bitmap_rejects_trailing_bits_outside_domain(void) {
+	int_set_range items[1] = { { 1, 1 } };
+	int_set set = { items, 1, 1, 1, 3 };
+	const uint32_t bitmap[] = { 1 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 2, bitmap, 3);
+
+	assert(!success);
+	assert(items[0].first == 1 && items[0].last == 1);
+}
+
+/* A two-bit window starting at UINT64_MAX would wrap to zero. */
+static void test_insert_bitmap_rejects_wrapping_interval(void) {
+	id_set_range items[1];
+	id_set set = { items, 1, 0, 0, UINT64_MAX };
+	const uint32_t bitmap[] = { 3 };
+	bool success;
+
+	success = id_set_insert_bitmap(&set, UINT64_MAX, bitmap, 2);
+
+	assert(!success);
+	assert(set.count == 0);
+}
+
+/* Zero bits leave [1, 2] unchanged and the high padding bits are ignored. */
+static void test_insert_bitmap_ignores_zero_bits_and_padding(void) {
+	int_set_range items[1] = { { 1, 2 } };
+	int_set set = { items, 1, 1, 0, 3 };
+	const uint32_t bitmap[] = { UINT32_C(0xfffffff0) };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 0, bitmap, 4);
+
+	assert(success);
+	assert(set.count == 1);
+	assert(items[0].first == 1 && items[0].last == 2);
+}
+
+/* Bits 30 through 33 cross a word boundary and map to [-1, 2]. */
+static void test_insert_bitmap_joins_words_across_signed_zero(void) {
+	int_set_range items[1];
+	int_set set = { items, 1, 0, -31, 3 };
+	const flags bits = { { UINT32_C(0xc0000000), 3 } };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, -31, bits.words, flags_get_capacity(&bits));
+
+	assert(success);
+	assert(set.count == 1);
+	assert(items[0].first == -1 && items[0].last == 2);
+}
+
+/* A full word starting at INT_MIN covers [INT_MIN, INT_MIN + 31]. */
+static void test_insert_bitmap_includes_signed_minimum(void) {
+	int_set_range items[1];
+	int_set set = { items, 1, 0, INT_MIN, INT_MIN + 31 };
+	const uint32_t bitmap[] = { UINT32_MAX };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, INT_MIN, bitmap, 32);
+
+	assert(success);
+	assert(int_set_is_complete(&set));
+}
+
+/* The final bit extends [INT_MAX - 1, INT_MAX - 1] to INT_MAX without overflow. */
+static void test_insert_bitmap_includes_signed_maximum(void) {
+	int_set_range items[1] = { { INT_MAX - 1, INT_MAX - 1 } };
+	int_set set = { items, 1, 1, INT_MAX - 1, INT_MAX };
+	const uint32_t bitmap[] = { 1 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, INT_MAX, bitmap, 1);
+
+	assert(success);
+	assert(int_set_is_complete(&set));
+}
+
+/* Bit 1 joins [UINT64_MAX - 2] and [UINT64_MAX] without stepping past UINT64_MAX. */
+static void test_insert_bitmap_bridges_at_unsigned_maximum(void) {
+	id_set_range items[2] = { { UINT64_MAX - 2, UINT64_MAX - 2 }, { UINT64_MAX, UINT64_MAX } };
+	id_set set = { items, 2, 2, UINT64_MAX - 2, UINT64_MAX };
+	const uint32_t bitmap[] = { 6 };
+	bool success;
+
+	success = id_set_insert_bitmap(&set, UINT64_MAX - 2, bitmap, 3);
+
+	assert(success);
+	assert(id_set_is_complete(&set));
+}
+
+/* Select the first and last values of a three-bit window ending at UINT64_MAX. */
+static void test_insert_bitmap_separates_runs_at_unsigned_maximum(void) {
+	id_set_range items[2];
+	id_set set = { items, 2, 0, 0, UINT64_MAX };
+	const uint32_t bitmap[] = { 5 };
+	bool success;
+
+	success = id_set_insert_bitmap(&set, UINT64_MAX - 2, bitmap, 3);
+
+	assert(success);
+	assert(set.count == 2);
+	assert(items[0].first == UINT64_MAX - 2 && items[0].last == UINT64_MAX - 2);
+	assert(items[1].first == UINT64_MAX && items[1].last == UINT64_MAX);
+}
+
+/* Adding 8 and 13 to [10, 12] [14, 16] fits after 13 bridges the two ranges. */
+static void test_insert_bitmap_reuses_space_from_later_bridge(void) {
+	int_set_range items[2] = { { 10, 12 }, { 14, 16 } };
+	int_set set = { items, 2, 2, 8, 16 };
+	const uint32_t bitmap[] = { 0x21 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 8, bitmap, 6);
+
+	assert(success);
+	assert(set.count == 2);
+	assert(items[0].first == 8 && items[0].last == 8);
+	assert(items[1].first == 10 && items[1].last == 16);
+}
+
+/* Existing [2, 4] joins the two incoming runs [0, 1] and [4, 5] into [0, 5]. */
+static void test_insert_bitmap_extends_both_ends_of_one_range(void) {
+	int_set_range items[1] = { { 2, 4 } };
+	int_set set = { items, 1, 1, 0, 5 };
+	const uint32_t bitmap[] = { 0x33 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 0, bitmap, 6);
+
+	assert(success);
+	assert(int_set_is_complete(&set));
+}
+
+/* Inserting 1, 5 and 9 into [0] [2] [7] [11] yields [0, 2] [5] [7] [9] [11]. */
+static void test_insert_bitmap_preserves_ranges_between_and_after_new_runs(void) {
+	int_set_range items[5] = { { 0, 0 }, { 2, 2 }, { 7, 7 }, { 11, 11 } };
+	int_set set = { items, 5, 4, 0, 11 };
+	const uint32_t bitmap[] = { 0x111 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 9);
+
+	assert(success);
+	assert(set.count == 5);
+	assert(items[0].first == 0 && items[0].last == 2);
+	assert(items[1].first == 5 && items[1].last == 5);
+	assert(items[2].first == 7 && items[2].last == 7);
+	assert(items[3].first == 9 && items[3].last == 9);
+	assert(items[4].first == 11 && items[4].last == 11);
+}
+
+/* Repeating the same selection inside [1, 5] needs no additional slots. */
+static void test_insert_bitmap_already_present_succeeds_at_capacity(void) {
+	int_set_range items[1] = { { 1, 5 } };
+	int_set set = { items, 1, 1, 1, 5 };
+	const uint32_t bitmap[] = { 0x15 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 5);
+
+	assert(success);
+	assert(int_set_is_complete(&set));
+}
+
+/* Joining [1] [3] frees one slot for 5. The result is [1, 3] [5], with 7 missing. */
+static void test_insert_bitmap_partial_insert_reuses_slot_freed_by_merge(void) {
+	int_set_range items[2] = { { 1, 1 }, { 3, 3 } };
+	int_set set = { items, 2, 2, 1, 7 };
+	const uint32_t bitmap[] = { 0x29 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 2, bitmap, 6);
+
+	assert(!success);
+	assert(set.count == 2);
+	assert(items[0].first == 1 && items[0].last == 3);
+	assert(items[1].first == 5 && items[1].last == 5);
+	assert(!int_set_contains(&set, 7));
+}
+
+/* Only two of [1, 2] [4, 5] [7] [9] fit in an empty two-slot set. */
+static void test_insert_bitmap_partial_insert_keeps_lowest_whole_runs(void) {
+	int_set_range items[2];
+	int_set set = { items, 2, 0, 1, 9 };
+	const uint32_t bitmap[] = { 0x15b };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 9);
+
+	assert(!success);
+	assert(set.count == 2);
+	assert(items[0].first == 1 && items[0].last == 2);
+	assert(items[1].first == 4 && items[1].last == 5);
+}
+
+/* Even with no free slot for 1, adding 4 and 7 extends [5, 6] to [4, 7]. */
+static void test_insert_bitmap_full_set_still_extends_existing_range(void) {
+	int_set_range items[1] = { { 5, 6 } };
+	int_set set = { items, 1, 1, 1, 7 };
+	const uint32_t bitmap[] = { 0x49 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 7);
+
+	assert(!success);
+	assert(set.count == 1);
+	assert(items[0].first == 4 && items[0].last == 7);
+}
+
+/* Adding 1, 4 and 7 to [8] keeps [1] [7, 8]. The merge takes priority over 4. */
+static void test_insert_bitmap_partial_insert_preserves_higher_merged_range(void) {
+	int_set_range items[2] = { { 8, 8 } };
+	int_set set = { items, 2, 1, 1, 8 };
+	const uint32_t bitmap[] = { 0x49 };
+	bool success;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 7);
+
+	assert(!success);
+	assert(set.count == 2);
+	assert(items[0].first == 1 && items[0].last == 1);
+	assert(items[1].first == 7 && items[1].last == 8);
 }
 
 /* Removing [3, 4] splits [1, 6] into [1, 2] [5, 6] before the existing [8, 9]. */
@@ -432,6 +727,27 @@ int main(void) {
 	test_insert_range_already_present();
 	test_insert_fails_without_space_for_new_range();
 	test_insert_range_rejects_invalid_intervals();
+	test_insert_bitmap_requires_initialized_storage();
+	test_insert_bitmap_rejects_null_input();
+	test_insert_bitmap_rejects_zero_capacity();
+	test_insert_bitmap_rejects_start_below_domain();
+	test_insert_bitmap_rejects_start_above_domain();
+	test_insert_bitmap_rejects_trailing_bits_outside_domain();
+	test_insert_bitmap_rejects_wrapping_interval();
+	test_insert_bitmap_ignores_zero_bits_and_padding();
+	test_insert_bitmap_joins_words_across_signed_zero();
+	test_insert_bitmap_includes_signed_minimum();
+	test_insert_bitmap_includes_signed_maximum();
+	test_insert_bitmap_bridges_at_unsigned_maximum();
+	test_insert_bitmap_separates_runs_at_unsigned_maximum();
+	test_insert_bitmap_reuses_space_from_later_bridge();
+	test_insert_bitmap_extends_both_ends_of_one_range();
+	test_insert_bitmap_preserves_ranges_between_and_after_new_runs();
+	test_insert_bitmap_already_present_succeeds_at_capacity();
+	test_insert_bitmap_partial_insert_reuses_slot_freed_by_merge();
+	test_insert_bitmap_partial_insert_keeps_lowest_whole_runs();
+	test_insert_bitmap_full_set_still_extends_existing_range();
+	test_insert_bitmap_partial_insert_preserves_higher_merged_range();
 	test_remove_range_splits_and_shifts_the_suffix();
 	test_remove_preserves_range_when_split_cannot_fit();
 	test_remove_range_trims_both_sides_and_erases_middle();

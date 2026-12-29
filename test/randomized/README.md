@@ -36,8 +36,9 @@ sequence with the same C library.
   a linear array after pushes and pops at either end of a five-slot buffer.
 - The array list test checks contiguous storage, indexing and traversal after
   insertions, replacements, ordered removals and swap removals.
-- The range set test checks merging, splitting, capacity failures and complete
-  coverage against one flag per integer in a 24-value domain.
+- The range set test checks interval updates and bitmap insertions against one flag
+  per integer in a 24-value domain, including partial bitmap insertion when slots
+  run out and complete coverage.
 - The bitmap test compares all 37 bits, the set-bit count and the empty and
   full states with a boolean array after single-bit updates, clears and fills.
 - The memory pool test checks both APIs against an array of block indices.

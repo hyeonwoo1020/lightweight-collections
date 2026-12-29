@@ -4,9 +4,12 @@
  *
  * @note Each slot holds one maximal range. Overlapping or adjacent ranges
  *       merge on insertion. Removing the middle of a range needs one more slot.
- * @note With n stored ranges, searches take O(log n) time. Updates and
- *       traversal take O(n) time in the worst case. Checking for complete
- *       coverage, clearing the set and querying capacity take O(1) time.
+ * @note When space runs out, insert_bitmap returns false but keeps all merges
+ *       and as many separate runs as fit, starting with the lowest values.
+ * @note With n stored ranges, searches take O(log n) time. Inserting b bitmap
+ *       bits takes O(n + b) time. Other updates and traversal take O(n) time
+ *       in the worst case. Checking for complete coverage, clearing the set
+ *       and querying capacity take O(1) time.
  */
 #ifndef LWC_RANGESET_H
 #define LWC_RANGESET_H
@@ -15,6 +18,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /**
  * @brief Zero-initializes a range set.
@@ -48,7 +52,9 @@
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
  * @note Use init(self, capacity, first, last) and release storage with fini(self).
  *       Inserting a separate range or splitting a range doubles a full array.
- *       Size overflow or allocation failure leaves the set unchanged.
+ *       Bitmap insertion can grow the array by more than double in one allocation.
+ *       If growth fails, insert_bitmap uses the available slots and returns false.
+ *       Other operations preserve the set on failure.
  */
 #define LWC_RANGESET_DYNAMIC(set_type, integer_type) \
 	("lwc/tmpl/rangeset.h", set_type, integer_type, (), (), 1)

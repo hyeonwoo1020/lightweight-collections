@@ -878,6 +878,117 @@ static void test_rangeset_failed_split_preserves_storage_and_bounds(void) {
 	int_set_fini(&set);
 }
 
+/* Adding 1, 3 and 5 before [7] grows one slot to four in one allocation. */
+static void test_rangeset_bitmap_grows_beyond_double_in_one_allocation(void) {
+	int_set set;
+	const uint32_t bitmap[] = { 0x15 };
+	size_t before;
+	bool success;
+
+	success = int_set_init(&set, 1, 1, 7);
+	assert(success);
+	success = int_set_insert(&set, 7);
+	assert(success);
+	before = requests;
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 5);
+
+	assert(success);
+	assert(requests == before + 1);
+	assert(int_set_get_capacity(&set) == 4);
+	assert(set.first == 1 && set.last == 7);
+	assert(set.count == 4);
+	assert(set.items[0].first == 1 && set.items[0].last == 1);
+	assert(set.items[1].first == 3 && set.items[1].last == 3);
+	assert(set.items[2].first == 5 && set.items[2].last == 5);
+	assert(set.items[3].first == 7 && set.items[3].last == 7);
+	int_set_fini(&set);
+}
+
+/* Adding 8 and 13 turns [10, 12] [14, 16] into [8] [10, 16] without growing. */
+static void test_rangeset_bitmap_reuses_merged_slots_without_allocation(void) {
+	int_set set;
+	const uint32_t bitmap[] = { 0x21 };
+	size_t before;
+	bool success;
+
+	success = int_set_init(&set, 2, 8, 16);
+	assert(success);
+	success = int_set_insert_range(&set, 10, 12);
+	assert(success);
+	success = int_set_insert_range(&set, 14, 16);
+	assert(success);
+	before = requests;
+
+	success = int_set_insert_bitmap(&set, 8, bitmap, 6);
+
+	assert(success);
+	assert(requests == before);
+	assert(set.count == 2);
+	assert(set.items[0].first == 8 && set.items[0].last == 8);
+	assert(set.items[1].first == 10 && set.items[1].last == 16);
+	int_set_fini(&set);
+}
+
+/* Growth fails after [1] [3] merge into [1, 3]. The freed slot holds 5, leaving 7 out. */
+static void test_rangeset_bitmap_failed_growth_uses_freed_slot(void) {
+	int_set set;
+	int_set_range* items;
+	const uint32_t bitmap[] = { 0x29 };
+	size_t before;
+	bool success;
+
+	success = int_set_init(&set, 2, 1, 7);
+	assert(success);
+	success = int_set_insert(&set, 1);
+	assert(success);
+	success = int_set_insert(&set, 3);
+	assert(success);
+	items = set.items;
+	before = requests;
+
+	fail_allocation = true;
+	success = int_set_insert_bitmap(&set, 2, bitmap, 6);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(requests == before + 1);
+	assert(last_size == 4 * sizeof(int_set_range));
+	assert(set.items == items);
+	assert(set.capacity == 2 && set.count == 2);
+	assert(set.first == 1 && set.last == 7);
+	assert(items[0].first == 1 && items[0].last == 3);
+	assert(items[1].first == 5 && items[1].last == 5);
+	assert(!int_set_contains(&set, 7));
+	int_set_fini(&set);
+}
+
+/* Retry [1] [3] [5] after a partial insertion. Only the missing [5] needs a new slot. */
+static void test_rangeset_bitmap_retry_completes_partial_insert(void) {
+	int_set set;
+	const uint32_t bitmap[] = { 0x15 };
+	bool success;
+
+	success = int_set_init(&set, 2, 1, 5);
+	assert(success);
+	fail_allocation = true;
+	success = int_set_insert_bitmap(&set, 1, bitmap, 5);
+	fail_allocation = false;
+	assert(!success);
+	assert(set.count == 2);
+	assert(set.items[0].first == 1 && set.items[0].last == 1);
+	assert(set.items[1].first == 3 && set.items[1].last == 3);
+
+	success = int_set_insert_bitmap(&set, 1, bitmap, 5);
+
+	assert(success);
+	assert(set.count == 3);
+	assert(set.items[0].first == 1 && set.items[0].last == 1);
+	assert(set.items[1].first == 3 && set.items[1].last == 3);
+	assert(set.items[2].first == 5 && set.items[2].last == 5);
+	int_set_fini(&set);
+}
+
 /* Finalizing twice releases the range array once and resets both bounds. */
 static void test_rangeset_fini_resets_bounds(void) {
 	int_set set;
@@ -936,6 +1047,10 @@ int main(void) {
 	test_rangeset_grows_for_separate_range();
 	test_rangeset_grows_only_for_split();
 	test_rangeset_failed_split_preserves_storage_and_bounds();
+	test_rangeset_bitmap_grows_beyond_double_in_one_allocation();
+	test_rangeset_bitmap_reuses_merged_slots_without_allocation();
+	test_rangeset_bitmap_failed_growth_uses_freed_slot();
+	test_rangeset_bitmap_retry_completes_partial_insert();
 	test_rangeset_fini_resets_bounds();
 	test_ringbuffer_shrinks_to_live_count();
 	test_ringbuffer_shrinks_past_the_old_head();
