@@ -668,7 +668,8 @@ int main(void) {
 - **Initialization** — Use `LWC_BITMAP_TMPL_INITIALIZER` or call `channel_flags_init(&active)` to start with all bits clear. The [channel flags example](examples/src/bitmap.c) saves a copy before turning off channel 9.
 - **Single bits** — `set`, `unset` and `flip` set, clear and invert a bit. They return `true` for indices 0 through 9 in this example, even if the requested value already matches. Other indices return `false` without changes. `test` returns `true` only for a valid, set bit.
 - **Storage** — Bit 0 is the least significant bit of `words[0]`. You can update the words directly. Queries ignore unused high bits in the last word. Both `clear` and `fill` zero those bits while setting all usable bits to zero or one, respectively.
-- **Queries** — `get_capacity` returns the declared bit count. `get_count` counts set bits in each word using SWAR. `is_empty` stops at the first set bit and `is_full` stops at the first clear bit.
+- **Queries** — `get_capacity` returns the declared bit count and `get_count` counts set bits across the words. `is_empty` stops at the first set bit and `is_full` stops at the first clear bit.
+- **Bit counting** — GCC and Clang use a population count builtin. On x86 and x64 they use it only when the compilation target enables `POPCNT`. MSVC on x86 and x64 checks for `POPCNT` on the first call per thread and caches the result. The portable fallback uses SWAR.
 - **Cost** — Single-bit operations and `get_capacity` take O(1) time. Other operations take O(w) time in the worst case for w words.
 
 ### Memory pool
@@ -1449,7 +1450,8 @@ int main(void) {
 - **초기화** — `LWC_BITMAP_TMPL_INITIALIZER`로 선언하거나 `channel_flags_init(&active)`를 호출하면 모든 비트가 0이 됩니다. [채널 상태 저장 예제](examples/src/bitmap.c)에서는 9번 채널을 끄기 전에 비트맵을 복사해 이전 상태를 보관합니다.
 - **개별 비트** — `set`은 비트를 1로, `unset`은 0으로 만들고 `flip`은 값을 반전합니다. 위 예제에서는 인덱스가 0부터 9 사이이면 이미 원하는 값인 경우에도 `true`를 반환합니다. 범위를 벗어나면 상태를 유지하고 `false`를 반환합니다. `test`는 유효한 인덱스의 비트가 1일 때만 `true`를 반환합니다.
 - **저장 방식** — 0번 비트는 `words[0]`의 최하위 비트입니다. 배열을 직접 수정해도 마지막 워드의 미사용 상위 비트는 조회에서 제외됩니다. `clear`는 모든 비트를 0으로, `fill`은 유효한 비트를 1로, 미사용 비트를 0으로 만듭니다.
-- **상태 조회** — `get_capacity`는 선언한 비트 수를 반환합니다. `get_count`는 SWAR 방식으로 워드마다 1인 비트 수를 계산해 합산합니다. `is_empty`는 1인 비트를, `is_full`은 0인 비트를 발견하는 즉시 `false`를 반환합니다.
+- **상태 조회** — `get_capacity`는 선언한 비트 수를, `get_count`는 1인 비트 수를 반환합니다. `is_empty`는 1인 비트를, `is_full`은 0인 비트를 발견하는 즉시 `false`를 반환합니다.
+- **비트 수 계산** — GCC와 Clang은 비트 수 계산용 내장 함수를 사용합니다. x86과 x64에서는 컴파일 대상이 `POPCNT`를 지원할 때만 사용합니다. MSVC의 x86과 x64 빌드에서는 스레드별로 첫 호출 시 CPU의 `POPCNT` 지원 여부를 확인해 저장합니다. 내장 함수를 사용하지 않는 경우에는 SWAR 방식으로 계산합니다.
 - **시간 복잡도** — 개별 비트 연산과 `get_capacity`는 O(1)입니다. 워드가 w개일 때 나머지 연산은 최악의 경우 O(w)입니다.
 
 ### 메모리 풀

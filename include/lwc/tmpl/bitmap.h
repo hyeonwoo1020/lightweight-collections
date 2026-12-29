@@ -4,6 +4,12 @@
  */
 #include "lwc/bitmap.h"
 
+#if defined(_MSC_VER) && !defined(__clang__) && !defined(_M_ARM64EC) && \
+		(defined(_M_IX86) || defined(_M_X64))
+#include <intrin.h>
+#define LWC_TMPL_BITMAP_MSVC_X86
+#endif
+#include <limits.h>
 #include <string.h>
 
 #ifndef LWC_TMPL_APPLY
@@ -120,24 +126,54 @@ static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
 	return LWC_TMPL_BITMAP_BITS;
 }
 
-/* SWAR sums adjacent pairs, nibbles and bytes before combining the four byte counts. */
+/* On baseline x86 the builtin can call a runtime helper for each word. */
 static inline size_t LWC_NAME(_popcount)(uint32_t lwc_word) {
+#if (defined(__GNUC__) || defined(__clang__)) && \
+		(defined(__POPCNT__) || (!defined(__i386__) && !defined(__x86_64__)))
+#if UINT_MAX >= UINT32_MAX
+	return (size_t)__builtin_popcount(lwc_word);
+#else
+	return (size_t)__builtin_popcountl(lwc_word);
+#endif
+#else
+	/* SWAR sums adjacent pairs, nibbles and bytes before combining the byte counts. */
 	lwc_word -= (lwc_word >> 1) & UINT32_C(0x55555555);
 	lwc_word = (lwc_word & UINT32_C(0x33333333)) + ((lwc_word >> 2) & UINT32_C(0x33333333));
 	lwc_word = (lwc_word + (lwc_word >> 4)) & UINT32_C(0x0f0f0f0f);
 	lwc_word += lwc_word >> 8;
 	lwc_word += lwc_word >> 16;
 	return lwc_word & UINT32_C(0x3f);
+#endif
 }
 
 /**
  * @brief Counts the set bits.
  * @param[in] lwc_self Bitmap to inspect.
  * @return The number of bits set to one.
+ * @note On MSVC x86 and x64, each thread caches the CPU's POPCNT support
+ *       on its first call to this function.
  */
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
 	size_t lwc_count = 0;
 	size_t lwc_i;
+#ifdef LWC_TMPL_BITMAP_MSVC_X86
+	static __declspec(thread) int lwc_has_popcnt = -1;
+	int lwc_cpu[4];
+
+	/* MSVC emits POPCNT unconditionally. Check CPUID once per thread outside the loop. */
+	if(lwc_has_popcnt < 0) {
+		__cpuid(lwc_cpu, 1);
+		lwc_has_popcnt = (lwc_cpu[2] & (1 << 23)) != 0;
+	}
+
+	if(lwc_has_popcnt != 0) {
+		for(lwc_i = 0; lwc_i != LWC_TMPL_BITMAP_LAST; lwc_i++) {
+			lwc_count += __popcnt(lwc_self->words[lwc_i]);
+		}
+
+		return lwc_count + __popcnt(lwc_self->words[lwc_i] & LWC_TMPL_BITMAP_LAST_MASK);
+	}
+#endif
 
 	for(lwc_i = 0; lwc_i != LWC_TMPL_BITMAP_LAST; lwc_i++) {
 		lwc_count += LWC_NAME(_popcount)(lwc_self->words[lwc_i]);
@@ -181,4 +217,5 @@ static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
 #undef LWC_TMPL_BITMAP_LAST_MASK
 #undef LWC_TMPL_BITMAP_LAST
 #undef LWC_TMPL_BITMAP_BITS
+#undef LWC_TMPL_BITMAP_MSVC_X86
 #endif
