@@ -40,7 +40,20 @@
 #define LWC_TMPL_CONCAT(prefix, suffix) LWC_TMPL_CONCAT_IMPL(prefix, suffix)
 #define LWC_NAME(suffix) LWC_TMPL_CONCAT(LWC_TYPE, suffix)
 
+/* Only an expanded collection definition starts with parentheses and calls the probe. */
+#define LWC_TMPL_PROBE(...) , 1
+#define LWC_TMPL_SECOND(first, second, ...) second
+#define LWC_TMPL_CHECK(...) LWC_TMPL_SECOND(__VA_ARGS__, 0, 0)
+
+#if LWC_TMPL_CHECK(LWC_TMPL_APPLY(LWC_TMPL_PROBE, LWC_TEMPLATE))
 #include LWC_TMPL_APPLY(LWC_TMPL_HEADER, LWC_TEMPLATE)
+#else
+#include "internal/template_error.h"
+#endif
+
+#undef LWC_TMPL_CHECK
+#undef LWC_TMPL_SECOND
+#undef LWC_TMPL_PROBE
 
 #undef LWC_NAME
 #undef LWC_TMPL_CONCAT
