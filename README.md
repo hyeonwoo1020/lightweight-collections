@@ -9,7 +9,7 @@
 
 ## English
 
-[Quick start](#quick-start) · [Templates](#collection-templates) · [Dynamic storage](#dynamic-storage) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
+[Quick start](#quick-start) · [Templates](#collection-templates) · [Dynamic storage](#dynamic-storage) · [Memory requirements](#memory-requirements) · [Node lifetime](#node-lifetime) · [Doubly linked list](#doubly-linked-list) · [Singly linked list](#singly-linked-list) · [N-ary tree](#n-ary-tree) · [Hash set](#hash-set) · [Hash map](#hash-map) · [Red-black tree](#red-black-tree) · [AVL tree](#avl-tree) · [Binary heap](#binary-heap) · [Queue and stack](#queue-and-stack) · [Ring buffer](#ring-buffer) · [Deque and array list](#deque-and-array-list) · [Bitmap](#bitmap) · [Memory pool](#memory-pool) · [String interning](#string-interning) · [Build and test](#build-and-test)
 
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
@@ -33,6 +33,7 @@
 | [Ring buffer](#ring-buffer) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | [Recent events](examples/src/ringbuffer.c) |
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
+| [Fixed-size bitmap](#bitmap) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | [Channel flags](examples/src/bitmap.c) |
 | [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
 | [String interning](#string-interning) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [Shared topic names](examples/src/strintern.c) |
 
@@ -90,9 +91,9 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 ### Collection templates
 
 1. Include the collection's public header.
-2. Define the item type. Only intrusive collections require an embedded node.
+2. Define the item type, or choose the bit count for a bitmap. Only intrusive collections require an embedded node.
 3. At file scope, define `LWC_TEMPLATE` using one of the macros below.
-4. Include [`<lwc/template.h>`](include/lwc/template.h) to generate the collection type and functions. Memory pools provide a block type in place of an iterator.
+4. Include [`<lwc/template.h>`](include/lwc/template.h) to generate the collection type and functions. All templates except bitmaps and memory pools provide iterators. Memory pools provide a block type.
 
 | Macro | Arguments in order |
 |---|---|
@@ -109,6 +110,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_RINGBUFFER` | Buffer type, item type |
 | `LWC_DEQUE` | Deque type, item type |
 | `LWC_ARRAYLIST` | List type, item type |
+| `LWC_BITMAP` | Bitmap type, number of bits |
 | `LWC_MEMPOOL` | Pool type, item type |
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
@@ -117,7 +119,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **Array-backed collections** — The fixed-capacity queues, stacks, ring buffers, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
-- **Before use** — `*_init` prepares the collection for use. Linked lists and trees already represent valid empty collections after zero initialization. Collections that require storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
+- **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
 
 #### Array element types
 
@@ -165,7 +167,7 @@ Dynamic hash sets and maps use `initial_capacity` as the initial bucket count. B
 The table shows how much memory one collection needs with GCC's default x86 layouts. The first term is the size of the collection object. The other terms cover embedded nodes, arrays and buffers. Allocator overhead is excluded. Use `sizeof` on your target to account for differences in pointer size, alignment and padding.
 
 - **N** — Number of items with an embedded node, including the root of a tree.
-- **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
+- **C** — Capacity in slots, bits or blocks. The full array is required even when the collection is empty.
 - **E** — Bytes per array element, `sizeof(items[0])`.
 - **B** — Number of buckets in the hash set, hash map or string intern table.
 - **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
@@ -186,6 +188,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Ring buffer | `16 + E × C` | `32 + E × C` |
 | Deque | `16 + E × C` | `32 + E × C` |
 | Array list | `12 + E × C` | `24 + E × C` |
+| Bitmap | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
 | Memory pool | `4 + C × S` | `8 + C × S` |
 | String intern table | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
@@ -642,6 +645,32 @@ The deque stores entries in a circular array. The array list keeps the first `co
 
 **[Device array list](examples/src/arraylist.c)** — Start from `[led, fan, sensor, motor]` and remove index 1. The first removal saves `fan` for reinsertion. The second discards it. The remaining entries are `[led, sensor, motor]` with `remove_at` and `[led, motor, sensor]` with `swap_remove_at`.
 
+### Bitmap
+
+The header-only `LWC_BITMAP` template takes a positive integer constant expression for the number of bits. Each object contains only a `uint32_t` array named `words`. Assigning the object makes an independent copy.
+
+```c
+#include <lwc/bitmap.h>
+
+#define LWC_TEMPLATE LWC_BITMAP(channel_flags, 10)
+#include <lwc/template.h>
+
+int main(void) {
+    channel_flags active = LWC_BITMAP_TMPL_INITIALIZER;
+
+    if(!channel_flags_set(&active, 9))
+        return 1;
+
+    return channel_flags_test(&active, 9) ? 0 : 1;
+}
+```
+
+- **Initialization** — Use `LWC_BITMAP_TMPL_INITIALIZER` or call `channel_flags_init(&active)` to start with all bits clear. The [channel flags example](examples/src/bitmap.c) saves a copy before turning off channel 9.
+- **Single bits** — `set`, `unset` and `flip` set, clear and invert a bit. They return `true` for indices 0 through 9 in this example, even if the requested value already matches. Other indices return `false` without changes. `test` returns `true` only for a valid, set bit.
+- **Storage** — Bit 0 is the least significant bit of `words[0]`. You can update the words directly. Queries ignore unused high bits in the last word. Both `clear` and `fill` zero those bits while setting all usable bits to zero or one, respectively.
+- **Queries** — `get_capacity` returns the declared bit count. `get_count` counts set bits in each word using SWAR. `is_empty` stops at the first set bit and `is_full` stops at the first clear bit.
+- **Cost** — Single-bit operations and `get_capacity` take O(1) time. Other operations take O(w) time in the worst case for w words.
+
 ### Memory pool
 
 A pool hands out equal-sized blocks from a caller-owned buffer. The pool stores just one pointer to the first free block. For n blocks, `init` takes O(n) time. `alloc`, `free` and `is_full` each take O(1) time.
@@ -761,7 +790,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 
 ## 한국어
 
-[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [동적 배열 관리](#동적-배열-관리) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
+[빠른 시작](#빠른-시작) · [템플릿](#자료구조-템플릿) · [동적 배열 관리](#동적-배열-관리) · [메모리 요구 사항](#메모리-요구-사항) · [노드 수명](#노드-수명) · [이중 연결 리스트](#이중-연결-리스트) · [단일 연결 리스트](#단일-연결-리스트) · [일반 트리](#일반-트리) · [해시 집합](#해시-집합) · [해시 맵](#해시-맵) · [레드 블랙 트리](#레드-블랙-트리) · [AVL 트리](#avl-트리) · [이진 힙](#이진-힙) · [큐와 스택](#큐와-스택) · [링 버퍼](#링-버퍼) · [덱과 배열 리스트](#덱과-배열-리스트) · [비트맵](#비트맵) · [메모리 풀](#메모리-풀) · [문자열 인터닝](#문자열-인터닝) · [빌드 및 테스트](#빌드-및-테스트)
 
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
@@ -785,6 +814,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [링 버퍼](#링-버퍼) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | [최근 이벤트 기록](examples/src/ringbuffer.c) |
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
+| [고정 크기 비트맵](#비트맵) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | [채널 상태 저장](examples/src/bitmap.c) |
 | [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
 | [문자열 인터닝](#문자열-인터닝) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [토픽 이름 공유](examples/src/strintern.c) |
 
@@ -842,9 +872,9 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 ### 자료구조 템플릿
 
 1. 사용할 자료구조의 공개 헤더를 포함합니다.
-2. 항목 타입을 정의합니다. 침투형 자료구조에만 연결용 노드를 내장합니다.
+2. 항목 타입을 정의합니다. 비트맵은 비트 수를 정합니다. 침투형 자료구조에만 연결용 노드를 내장합니다.
 3. 파일 범위에서 아래 매크로 중 하나로 `LWC_TEMPLATE`을 정의합니다.
-4. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 자료구조 타입과 함수가 생성됩니다. 메모리 풀은 블록 타입을, 나머지 자료구조는 반복자를 함께 생성합니다.
+4. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 자료구조 타입과 함수가 생성됩니다. 비트맵과 메모리 풀을 제외한 템플릿은 반복자를, 메모리 풀은 블록 타입을 함께 생성합니다.
 
 | 매크로 | 인자 순서 |
 |---|---|
@@ -861,6 +891,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_RINGBUFFER` | 버퍼 타입, 항목 타입 |
 | `LWC_DEQUE` | 덱 타입, 항목 타입 |
 | `LWC_ARRAYLIST` | 리스트 타입, 항목 타입 |
+| `LWC_BITMAP` | 비트맵 타입, 비트 수 |
 | `LWC_MEMPOOL` | 풀 타입, 항목 타입 |
 
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
@@ -869,7 +900,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **배열형 자료구조** — 고정 용량 큐, 스택, 링 버퍼, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 - **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
-- **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트와 트리는 선언 시 초기값만으로도 유효한 빈 상태입니다. 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
+- **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트, 트리, 비트맵은 선언 시 초기값만으로도 유효한 빈 상태입니다. 별도의 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
 
 #### 배열 원소 타입
 
@@ -917,7 +948,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 아래 표는 GCC의 x86 기본 설정에서 자료구조 하나를 유지하는 데 필요한 메모리 크기를 나타냅니다. 첫 항은 자료구조 본체의 크기이고, 나머지 항은 내장 노드와 배열 또는 버퍼의 크기입니다. 할당자 자체의 관리 비용은 제외합니다. 포인터 크기, 정렬, 패딩은 환경에 따라 달라질 수 있으므로 대상 환경에서 `sizeof`로 확인합니다.
 
 - **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
-- **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
+- **C** — 슬롯, 비트 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
 - **E** — 배열 원소 하나의 바이트 수인 `sizeof(items[0])`입니다.
 - **B** — 해시 집합, 해시 맵 또는 문자열 인터닝 테이블의 버킷 수입니다.
 - **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
@@ -938,6 +969,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 링 버퍼 | `16 + E × C` | `32 + E × C` |
 | 덱 | `16 + E × C` | `32 + E × C` |
 | 배열 리스트 | `12 + E × C` | `24 + E × C` |
+| 비트맵 | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
 | 메모리 풀 | `4 + C × S` | `8 + C × S` |
 | 문자열 인터닝 테이블 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
@@ -1393,6 +1425,32 @@ struct job {
 **[작업 덱](examples/src/deque.c)** — `sample`과 `log`를 맨 뒤에 추가한 뒤 `alarm`을 맨 앞에 추가합니다. `pop_last`로 `log`를 취소하고 `pop_first`를 두 번 호출하면 `alarm`, `sample` 순서로 작업을 꺼냅니다.
 
 **[장치 배열 리스트](examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 첫 삭제에서는 `fan`을 받아 다시 넣고, 두 번째 삭제에서는 출력 인자에 `NULL`을 전달합니다. `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
+
+### 비트맵
+
+`LWC_BITMAP`은 헤더만으로 사용할 수 있습니다. 비트 수는 컴파일 시점에 결정되는 양의 정수 상수식으로 지정합니다. 각 객체는 `uint32_t` 배열인 `words`만 내장합니다. 구조체를 대입하면 배열 전체가 복사되어 두 객체를 독립적으로 사용할 수 있습니다.
+
+```c
+#include <lwc/bitmap.h>
+
+#define LWC_TEMPLATE LWC_BITMAP(channel_flags, 10)
+#include <lwc/template.h>
+
+int main(void) {
+    channel_flags active = LWC_BITMAP_TMPL_INITIALIZER;
+
+    if(!channel_flags_set(&active, 9))
+        return 1;
+
+    return channel_flags_test(&active, 9) ? 0 : 1;
+}
+```
+
+- **초기화** — `LWC_BITMAP_TMPL_INITIALIZER`로 선언하거나 `channel_flags_init(&active)`를 호출하면 모든 비트가 0이 됩니다. [채널 상태 저장 예제](examples/src/bitmap.c)에서는 9번 채널을 끄기 전에 비트맵을 복사해 이전 상태를 보관합니다.
+- **개별 비트** — `set`은 비트를 1로, `unset`은 0으로 만들고 `flip`은 값을 반전합니다. 위 예제에서는 인덱스가 0부터 9 사이이면 이미 원하는 값인 경우에도 `true`를 반환합니다. 범위를 벗어나면 상태를 유지하고 `false`를 반환합니다. `test`는 유효한 인덱스의 비트가 1일 때만 `true`를 반환합니다.
+- **저장 방식** — 0번 비트는 `words[0]`의 최하위 비트입니다. 배열을 직접 수정해도 마지막 워드의 미사용 상위 비트는 조회에서 제외됩니다. `clear`는 모든 비트를 0으로, `fill`은 유효한 비트를 1로, 미사용 비트를 0으로 만듭니다.
+- **상태 조회** — `get_capacity`는 선언한 비트 수를 반환합니다. `get_count`는 SWAR 방식으로 워드마다 1인 비트 수를 계산해 합산합니다. `is_empty`는 1인 비트를, `is_full`은 0인 비트를 발견하는 즉시 `false`를 반환합니다.
+- **시간 복잡도** — 개별 비트 연산과 `get_capacity`는 O(1)입니다. 워드가 w개일 때 나머지 연산은 최악의 경우 O(w)입니다.
 
 ### 메모리 풀
 

@@ -4,6 +4,7 @@
  */
 #include <lwc/arraylist.h>
 #include <lwc/avltree.h>
+#include <lwc/bitmap.h>
 #include <lwc/deque.h>
 #include <lwc/forwardlist.h>
 #include <lwc/hashmap.h>
@@ -69,6 +70,9 @@ struct item {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_ARRAYLIST(int_list, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_BITMAP(flags, 33)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_MEMPOOL(int_pool, int)
@@ -217,6 +221,16 @@ static void test_arraylist_initializer(void) {
 	assert(list.count == 0);
 }
 
+/* The bitmap starts with both words clear and its full capacity available. */
+static void test_bitmap_initializer(void) {
+	static flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+
+	assert(bits.words[0] == 0);
+	assert(bits.words[1] == 0);
+	assert(flags_get_count(&bits) == 0);
+	assert(flags_get_capacity(&bits) == 33);
+}
+
 /* Neither pool has a free block linked to its head. */
 static void test_mempool_initializer(void) {
 	static struct lwc_mempool base = LWC_MEMPOOL_INITIALIZER;
@@ -240,6 +254,7 @@ int main(void) {
 	test_ringbuffer_initializer();
 	test_deque_initializer();
 	test_arraylist_initializer();
+	test_bitmap_initializer();
 	test_mempool_initializer();
 	return 0;
 }

@@ -7,6 +7,7 @@
 #include <lwc/allocator.h>
 #include <lwc/arraylist.h>
 #include <lwc/avltree.h>
+#include <lwc/bitmap.h>
 #include <lwc/deque.h>
 #include <lwc/forwardlist.h>
 #include <lwc/hashmap.h>
@@ -86,6 +87,9 @@ struct record {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_ARRAYLIST(int_array, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_BITMAP(flags_65, 65)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_MEMPOOL(int_pool, int)
@@ -212,6 +216,14 @@ static void test_arraylist_object_and_slot_sizes(void) {
 	assert(sizeof(list.items[0]) == 4);
 }
 
+/* A 65-bit bitmap needs exactly three 32-bit words on both x86 targets. */
+static void test_bitmap_contains_only_the_word_array(void) {
+	flags_65 bits;
+
+	assert(sizeof(bits.words) == 12);
+	assert(sizeof(bits) == sizeof(bits.words));
+}
+
 /* A block shares storage between its item and the free link. */
 static void test_mempool_object_and_block_sizes(void) {
 	assert(sizeof(struct lwc_mempool) == (is_32_bit ? 4u : 8u));
@@ -278,6 +290,7 @@ int main(void) {
 	test_ringbuffer_object_and_slot_sizes();
 	test_deque_object_and_slot_sizes();
 	test_arraylist_object_and_slot_sizes();
+	test_bitmap_contains_only_the_word_array();
 	test_mempool_object_and_block_sizes();
 #ifdef LWC_ENABLE_ALLOCATOR
 	test_strintern_object_and_entry_sizes();
