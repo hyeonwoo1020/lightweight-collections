@@ -19,6 +19,26 @@ typedef struct LWC_NAME(_range) {
 	LWC_ITEM_TYPE last; /**< Largest included integer. */
 } LWC_NAME(_range);
 
+/* The options field selects the backing storage for this instantiation. */
+#define LWC_TMPL_RANGESET_BITMAP (LWC_OPTIONS == 1)
+
+#if !LWC_TMPL_RANGESET_BITMAP
+static inline bool LWC_NAME(_bitmap_bit)(const uint32_t* lwc_bitmap, size_t lwc_bit) {
+	return (lwc_bitmap[lwc_bit / 32] & (UINT32_C(1) << (lwc_bit % 32))) != 0;
+}
+
+/* The strict comparison keeps the addition safe at the integer maximum. */
+static inline bool LWC_NAME(_has_gap)(LWC_ITEM_TYPE lwc_left, LWC_ITEM_TYPE lwc_right) {
+	return lwc_left < lwc_right && lwc_left + 1 < lwc_right;
+}
+#endif
+
+#if LWC_TMPL_RANGESET_BITMAP
+#include "../internal/rangeset_bitmap.h"
+#elif LWC_OPTIONS == 2 || LWC_OPTIONS == 3
+#include "../internal/rangeset_tree.h"
+#else
+
 /** @brief A bounded set of integers stored in ascending, nonadjacent ranges. */
 typedef struct LWC_TYPE {
 	LWC_NAME(_range)* items; /**< Array of ranges. */
@@ -79,15 +99,6 @@ static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
 }
 
 /**
- * @brief Gets the current storage capacity.
- * @param[in] lwc_self Set to inspect.
- * @return The total number of range slots.
- */
-static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
-	return lwc_self->capacity;
-}
-
-/**
  * @brief Checks whether the set covers its entire configured interval.
  * @param[in] lwc_self Set to inspect.
  * @return true if every integer from first through last is present.
@@ -105,10 +116,11 @@ static inline size_t LWC_NAME(_lower_bound)(const LWC_TYPE* lwc_self, LWC_ITEM_T
 
 	while(lwc_low < lwc_high) {
 		lwc_mid = lwc_low + (lwc_high - lwc_low) / 2;
-		if(lwc_self->items[lwc_mid].last < lwc_value)
+		if(lwc_self->items[lwc_mid].last < lwc_value) {
 			lwc_low = lwc_mid + 1;
-		else
+		} else {
 			lwc_high = lwc_mid;
+		}
 	}
 
 	return lwc_low;
@@ -149,28 +161,19 @@ static inline void LWC_NAME(_erase_slots)(LWC_TYPE* lwc_self, size_t lwc_begin, 
 	lwc_self->count -= lwc_end - lwc_begin;
 }
 
-/**
- * @brief Inserts all integers in a closed interval.
- * @param[in,out] lwc_self Set to update.
- * @param[in] lwc_first First integer to insert.
- * @param[in] lwc_last Last integer to insert.
- * @return true on success, including when the entire interval is already present.
- * @note Merges adjacent and overlapping ranges. Reversed or out-of-bounds
- *       intervals and insufficient storage return false without changes.
- */
-static inline bool LWC_NAME(_insert_range)(LWC_TYPE* lwc_self,
+static inline const LWC_NAME(_range)* LWC_NAME(_lookup)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
+	size_t lwc_index = LWC_NAME(_lower_bound)(lwc_self, lwc_value);
+
+	if(lwc_index == lwc_self->count)
+		return NULL;
+
+	return &lwc_self->items[lwc_index];
+}
+
+static inline bool LWC_NAME(_add_interval)(LWC_TYPE* lwc_self,
 		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
 	size_t lwc_begin;
 	size_t lwc_end;
-
-	if(lwc_first > lwc_last)
-		return false;
-
-	if(lwc_first < lwc_self->first)
-		return false;
-
-	if(lwc_last > lwc_self->last)
-		return false;
 
 	/* The preceding range ends strictly below first, so adding one is safe. */
 	lwc_begin = LWC_NAME(_lower_bound)(lwc_self, lwc_first);
@@ -179,8 +182,7 @@ static inline bool LWC_NAME(_insert_range)(LWC_TYPE* lwc_self,
 
 	lwc_end = lwc_begin;
 	while(lwc_end < lwc_self->count) {
-		/* Only add one when a larger representable endpoint exists. */
-		if(lwc_last < lwc_self->items[lwc_end].first && lwc_last + 1 < lwc_self->items[lwc_end].first)
+		if(LWC_NAME(_has_gap)(lwc_last, lwc_self->items[lwc_end].first))
 			break;
 
 		lwc_end++;
@@ -198,25 +200,6 @@ static inline bool LWC_NAME(_insert_range)(LWC_TYPE* lwc_self,
 	lwc_self->items[lwc_begin].last = lwc_last;
 	LWC_NAME(_erase_slots)(lwc_self, lwc_begin + 1, lwc_end);
 	return true;
-}
-
-/**
- * @brief Inserts one integer.
- * @param[in,out] lwc_self Set to update.
- * @param[in] lwc_value Integer to insert.
- * @return true if already present or inserted, false on invalid input or insufficient storage.
- */
-static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
-	return LWC_NAME(_insert_range)(lwc_self, lwc_value, lwc_value);
-}
-
-static inline bool LWC_NAME(_bitmap_bit)(const uint32_t* lwc_bitmap, size_t lwc_bit) {
-	return (lwc_bitmap[lwc_bit / 32] & (UINT32_C(1) << (lwc_bit % 32))) != 0;
-}
-
-/* The strict comparison keeps the addition safe at the integer maximum. */
-static inline bool LWC_NAME(_has_gap)(LWC_ITEM_TYPE lwc_left, LWC_ITEM_TYPE lwc_right) {
-	return lwc_left < lwc_right && lwc_left + 1 < lwc_right;
 }
 
 /* Merge runs that touch existing ranges and count the separate runs as we go.
@@ -322,48 +305,13 @@ static inline void LWC_NAME(_fill_bitmap_runs)(LWC_TYPE* lwc_self, const uint32_
 	lwc_self->count = lwc_limit;
 }
 
-/**
- * @brief Inserts the integers selected by a bitmap.
- * @param[in,out] lwc_self Set to update.
- * @param[in] lwc_start Integer corresponding to bit zero.
- * @param[in] lwc_bitmap Array of 32-bit words, least significant bit first.
- * @param[in] lwc_capacity Number of valid bits.
- * @return true if all selected integers are present after a valid insertion,
- *         false for invalid input or insufficient storage.
- * @pre Supply at least ceil(lwc_capacity / 32) words separate from the set
- *      and its storage. Keep them unchanged during the call.
- * @note Bit i selects start + i. Zero bits and unused high bits are ignored.
- *       A NULL bitmap, zero bits or an out-of-bounds interval leaves the set unchanged.
- * @note Runs that touch existing ranges merge first. If storage runs out, including
- *       when growth fails, the set retains these merges and as many separate runs
- *       as fit in ascending order. A partial insertion invalidates iterators.
- */
-static inline bool LWC_NAME(_insert_bitmap)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_start,
+static inline bool LWC_NAME(_add_bitmap)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_start,
 		const uint32_t* lwc_bitmap, size_t lwc_capacity) {
 	LWC_ITEM_TYPE lwc_value = lwc_start;
 	size_t lwc_required;
 #if LWC_DYNAMIC
 	size_t lwc_next;
 #endif
-
-	if(lwc_self->capacity == 0)
-		return false;
-
-	if(lwc_bitmap == NULL)
-		return false;
-
-	if(lwc_capacity == 0)
-		return false;
-
-	if(lwc_start < lwc_self->first)
-		return false;
-
-	if(lwc_start > lwc_self->last)
-		return false;
-
-	/* Unsigned subtraction also gives the exact distance across signed zero. */
-	if(lwc_capacity - 1 > (uintmax_t)lwc_self->last - (uintmax_t)lwc_start)
-		return false;
 
 	lwc_required = LWC_NAME(_merge_bitmap)(lwc_self, lwc_bitmap, lwc_capacity, &lwc_value);
 #if LWC_DYNAMIC
@@ -382,28 +330,10 @@ static inline bool LWC_NAME(_insert_bitmap)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lw
 	return lwc_self->count == lwc_required;
 }
 
-/**
- * @brief Removes all integers in a closed interval.
- * @param[in,out] lwc_self Set to update.
- * @param[in] lwc_first First integer to remove.
- * @param[in] lwc_last Last integer to remove.
- * @return true on success, including when no integers in the interval are present.
- * @note A split needs one extra slot. Reversed or out-of-bounds intervals
- *       and insufficient storage return false without changes.
- */
-static inline bool LWC_NAME(_remove_range)(LWC_TYPE* lwc_self,
+static inline bool LWC_NAME(_erase_interval)(LWC_TYPE* lwc_self,
 		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
 	size_t lwc_begin;
 	size_t lwc_end;
-
-	if(lwc_first > lwc_last)
-		return false;
-
-	if(lwc_first < lwc_self->first)
-		return false;
-
-	if(lwc_last > lwc_self->last)
-		return false;
 
 	lwc_begin = LWC_NAME(_lower_bound)(lwc_self, lwc_first);
 	if(lwc_begin < lwc_self->count && lwc_self->items[lwc_begin].first < lwc_first) {
@@ -431,91 +361,6 @@ static inline bool LWC_NAME(_remove_range)(LWC_TYPE* lwc_self,
 }
 
 /**
- * @brief Removes one integer.
- * @param[in,out] lwc_self Set to update.
- * @param[in] lwc_value Integer to remove.
- * @return true if absent or removed, false on invalid input or insufficient storage for a split.
- */
-static inline bool LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
-	return LWC_NAME(_remove_range)(lwc_self, lwc_value, lwc_value);
-}
-
-/**
- * @brief Checks whether the set contains an entire closed interval.
- * @param[in] lwc_self Set to inspect.
- * @param[in] lwc_first First integer to check.
- * @param[in] lwc_last Last integer to check.
- * @return true if the interval is ordered and every integer in it is present.
- */
-static inline bool LWC_NAME(_contains_range)(const LWC_TYPE* lwc_self,
-		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
-	size_t lwc_index;
-
-	if(lwc_first > lwc_last)
-		return false;
-
-	lwc_index = LWC_NAME(_lower_bound)(lwc_self, lwc_first);
-	return lwc_index < lwc_self->count && lwc_self->items[lwc_index].first <= lwc_first
-			&& lwc_self->items[lwc_index].last >= lwc_last;
-}
-
-/**
- * @brief Checks whether the set contains one integer.
- * @param[in] lwc_self Set to inspect.
- * @param[in] lwc_value Integer to check.
- * @return true if the integer is present.
- */
-static inline bool LWC_NAME(_contains)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
-	return LWC_NAME(_contains_range)(lwc_self, lwc_value, lwc_value);
-}
-
-/**
- * @brief Checks for overlap with a closed interval.
- * @param[in] lwc_self Set to inspect.
- * @param[in] lwc_first First integer to check.
- * @param[in] lwc_last Last integer to check.
- * @return true if the interval is ordered and at least one integer in it is present.
- * @note The query may extend beyond the configured bounds.
- */
-static inline bool LWC_NAME(_intersects)(const LWC_TYPE* lwc_self,
-		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
-	size_t lwc_index;
-
-	if(lwc_first > lwc_last)
-		return false;
-
-	lwc_index = LWC_NAME(_lower_bound)(lwc_self, lwc_first);
-	return lwc_index < lwc_self->count && lwc_self->items[lwc_index].first <= lwc_last;
-}
-
-/**
- * @brief Copies the maximal range containing an integer.
- * @param[in] lwc_self Set to inspect.
- * @param[in] lwc_value Integer to locate.
- * @param[out] lwc_out Destination for the range.
- * @return true on success, false if the integer is absent or lwc_out is NULL.
- * @pre Use an output variable separate from the storage array.
- * @note Failure leaves the output unchanged.
- */
-static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value,
-		LWC_NAME(_range)* lwc_out) {
-	size_t lwc_index;
-
-	if(lwc_out == NULL)
-		return false;
-
-	lwc_index = LWC_NAME(_lower_bound)(lwc_self, lwc_value);
-	if(lwc_index == lwc_self->count)
-		return false;
-
-	if(lwc_self->items[lwc_index].first > lwc_value)
-		return false;
-
-	*lwc_out = lwc_self->items[lwc_index];
-	return true;
-}
-
-/**
  * @brief Initializes an iterator over the stored ranges.
  * @param[in] lwc_self Set to traverse.
  * @param[out] lwc_iter Iterator to initialize.
@@ -538,4 +383,222 @@ static inline const LWC_NAME(_range)* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_
 	return &lwc_iter->self->items[lwc_iter->next++];
 }
 
+#endif
+
+/* Reject invalid updates before touching any backing storage. */
+static inline bool LWC_NAME(_in_bounds)(const LWC_TYPE* lwc_self,
+		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
+#if LWC_TMPL_RANGESET_BITMAP
+	if(lwc_self->words == NULL)
+		return false;
+
+#endif
+	if(lwc_first > lwc_last)
+		return false;
+
+	if(lwc_first < lwc_self->first)
+		return false;
+
+	if(lwc_last > lwc_self->last)
+		return false;
+
+	return true;
+}
+
+/**
+ * @brief Inserts all integers in a closed interval.
+ * @param[in,out] lwc_self Set to update.
+ * @param[in] lwc_first First integer to insert.
+ * @param[in] lwc_last Last integer to insert.
+ * @return true on success, including when the entire interval is already present.
+ * @note Merges adjacent and overlapping ranges. Reversed or out-of-bounds
+ *       intervals and insufficient storage return false without changes.
+ */
+static inline bool LWC_NAME(_insert_range)(LWC_TYPE* lwc_self,
+		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
+	if(!LWC_NAME(_in_bounds)(lwc_self, lwc_first, lwc_last))
+		return false;
+
+	return LWC_NAME(_add_interval)(lwc_self, lwc_first, lwc_last);
+}
+
+/**
+ * @brief Inserts one integer.
+ * @param[in,out] lwc_self Set to update.
+ * @param[in] lwc_value Integer to insert.
+ * @return true if already present or inserted, false on invalid input or insufficient storage.
+ */
+static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
+	return LWC_NAME(_insert_range)(lwc_self, lwc_value, lwc_value);
+}
+
+/**
+ * @brief Inserts the integers selected by a bitmap.
+ * @param[in,out] lwc_self Set to update.
+ * @param[in] lwc_start Integer corresponding to bit zero.
+ * @param[in] lwc_bitmap Array of 32-bit words, least significant bit first.
+ * @param[in] lwc_capacity Number of valid bits.
+ * @return true if all selected integers are present after a valid insertion,
+ *         false for invalid input or insufficient storage.
+ * @pre Supply at least ceil(lwc_capacity / 32) words separate from the set
+ *      and its storage. Keep them unchanged during the call.
+ * @note Bit i selects start + i. Zero bits and unused high bits are ignored.
+ *       A NULL bitmap, zero bits or an out-of-bounds interval leaves the set unchanged.
+ * @note Runs that touch existing ranges merge first. If storage runs out, including
+ *       when growth fails, the set retains these merges and as many separate runs
+ *       as fit in ascending order. A partial insertion invalidates iterators.
+ */
+static inline bool LWC_NAME(_insert_bitmap)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_start,
+		const uint32_t* lwc_bitmap, size_t lwc_capacity) {
+#if LWC_OPTIONS == 0
+	if(lwc_self->capacity == 0)
+		return false;
+
+#endif
+	if(lwc_bitmap == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
+		return false;
+
+	if(!LWC_NAME(_in_bounds)(lwc_self, lwc_start, lwc_start))
+		return false;
+
+	/* Unsigned subtraction also gives the exact distance across signed zero. */
+	if(lwc_capacity - 1 > (uintmax_t)lwc_self->last - (uintmax_t)lwc_start)
+		return false;
+
+	return LWC_NAME(_add_bitmap)(lwc_self, lwc_start, lwc_bitmap, lwc_capacity);
+}
+
+/**
+ * @brief Removes all integers in a closed interval.
+ * @param[in,out] lwc_self Set to update.
+ * @param[in] lwc_first First integer to remove.
+ * @param[in] lwc_last Last integer to remove.
+ * @return true on success, including when no integers in the interval are present.
+ * @note A split needs one extra array slot or tree node. Reversed or out-of-bounds
+ *       intervals and insufficient storage return false without changes.
+ */
+static inline bool LWC_NAME(_remove_range)(LWC_TYPE* lwc_self,
+		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
+	if(!LWC_NAME(_in_bounds)(lwc_self, lwc_first, lwc_last))
+		return false;
+
+	return LWC_NAME(_erase_interval)(lwc_self, lwc_first, lwc_last);
+}
+
+/**
+ * @brief Removes one integer.
+ * @param[in,out] lwc_self Set to update.
+ * @param[in] lwc_value Integer to remove.
+ * @return true if absent or removed, false on invalid input or insufficient storage for a split.
+ */
+static inline bool LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
+	return LWC_NAME(_remove_range)(lwc_self, lwc_value, lwc_value);
+}
+
+/**
+ * @brief Checks whether the set contains an entire closed interval.
+ * @param[in] lwc_self Set to inspect.
+ * @param[in] lwc_first First integer to check.
+ * @param[in] lwc_last Last integer to check.
+ * @return true if the interval is ordered and every integer in it is present.
+ */
+static inline bool LWC_NAME(_contains_range)(const LWC_TYPE* lwc_self,
+		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
+#if !LWC_TMPL_RANGESET_BITMAP
+	const LWC_NAME(_range)* lwc_range;
+#endif
+
+	if(!LWC_NAME(_in_bounds)(lwc_self, lwc_first, lwc_last))
+		return false;
+
+#if LWC_TMPL_RANGESET_BITMAP
+	return LWC_NAME(_test_bits)(lwc_self, lwc_first, lwc_last, true);
+#else
+	lwc_range = LWC_NAME(_lookup)(lwc_self, lwc_first);
+	return lwc_range != NULL && lwc_range->first <= lwc_first && lwc_range->last >= lwc_last;
+#endif
+}
+
+/**
+ * @brief Checks whether the set contains one integer.
+ * @param[in] lwc_self Set to inspect.
+ * @param[in] lwc_value Integer to check.
+ * @return true if the integer is present.
+ */
+static inline bool LWC_NAME(_contains)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value) {
+	return LWC_NAME(_contains_range)(lwc_self, lwc_value, lwc_value);
+}
+
+/**
+ * @brief Checks for overlap with a closed interval.
+ * @param[in] lwc_self Set to inspect.
+ * @param[in] lwc_first First integer to check.
+ * @param[in] lwc_last Last integer to check.
+ * @return true if the interval is ordered and at least one integer in it is present.
+ * @note The query may extend beyond the configured bounds.
+ */
+static inline bool LWC_NAME(_intersects)(const LWC_TYPE* lwc_self,
+		LWC_ITEM_TYPE lwc_first, LWC_ITEM_TYPE lwc_last) {
+#if LWC_TMPL_RANGESET_BITMAP
+	if(lwc_first < lwc_self->first)
+		lwc_first = lwc_self->first;
+
+	if(lwc_last > lwc_self->last)
+		lwc_last = lwc_self->last;
+
+	if(!LWC_NAME(_in_bounds)(lwc_self, lwc_first, lwc_last))
+		return false;
+
+	return LWC_NAME(_test_bits)(lwc_self, lwc_first, lwc_last, false);
+#else
+	const LWC_NAME(_range)* lwc_range;
+
+	if(lwc_first > lwc_last)
+		return false;
+
+	lwc_range = LWC_NAME(_lookup)(lwc_self, lwc_first);
+	return lwc_range != NULL && lwc_range->first <= lwc_last;
+#endif
+}
+
+/**
+ * @brief Copies the maximal range containing an integer.
+ * @param[in] lwc_self Set to inspect.
+ * @param[in] lwc_value Integer to locate.
+ * @param[out] lwc_out Destination for the range.
+ * @return true on success, false if the integer is absent or lwc_out is NULL.
+ * @pre Use an output variable separate from the set and its storage.
+ * @note Failure leaves the output unchanged.
+ */
+static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE lwc_value,
+		LWC_NAME(_range)* lwc_out) {
+#if !LWC_TMPL_RANGESET_BITMAP
+	const LWC_NAME(_range)* lwc_range;
+#endif
+
+	if(lwc_out == NULL)
+		return false;
+
+#if LWC_TMPL_RANGESET_BITMAP
+	if(!LWC_NAME(_contains)(lwc_self, lwc_value))
+		return false;
+
+	LWC_NAME(_locate_run)(lwc_self, lwc_value, lwc_out);
+#else
+	lwc_range = LWC_NAME(_lookup)(lwc_self, lwc_value);
+	if(lwc_range == NULL)
+		return false;
+
+	if(lwc_range->first > lwc_value)
+		return false;
+
+	*lwc_out = *lwc_range;
+#endif
+	return true;
+}
+
+#undef LWC_TMPL_RANGESET_BITMAP
 #endif

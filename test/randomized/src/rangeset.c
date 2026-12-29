@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks a fixed-capacity range set against one flag per integer.
+ * @brief Checks each range set against one flag per integer.
  */
 #include <lwc/rangeset.h>
 
@@ -12,9 +12,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { VALUES = 24, SLOTS = 4 };
+enum { VALUES = 99, WORDS = (VALUES + 31) / 32 };
 
-#define LWC_TEMPLATE LWC_RANGESET(int_set, int)
+#if defined(TEST_RANGESET_BITMAP) || defined(TEST_RANGESET_DYNAMIC) || defined(TEST_RANGESET_DYNAMIC_BOUNDS)
+enum { SLOTS = (VALUES + 1) / 2 };
+#else
+enum { SLOTS = 4 };
+#endif
+
+#ifndef TEST_RANGESET
+#define TEST_RANGESET LWC_RANGESET
+#endif
+#define LWC_TEMPLATE TEST_RANGESET(int_set, int)
 #include <lwc/template.h>
 
 /* Count the starts of consecutive runs to predict whether an update fits. */
@@ -68,8 +77,11 @@ static void trim_bitmap_union(bool* next, const bool* present) {
 /* Compare membership, complete coverage and each maximal range in order. */
 static void check_set(const int_set* set, const bool* present) {
 	const int_set_range* range;
+	int_set_range found;
+	size_t count = 0;
 	int i;
 	bool complete = true;
+	bool success;
 
 	for(i = 0; i < VALUES; i++) {
 		assert(int_set_contains(set, i) == present[i]);
@@ -90,15 +102,26 @@ static void check_set(const int_set* set, const bool* present) {
 		}
 
 		assert(range->last == i - 1);
+		success = int_set_find(set, i - 1, &found);
+		assert(success);
+		assert(found.first == range->first && found.last == range->last);
+		assert(int_set_contains_range(set, range->first, range->last));
+		count++;
 	}
 
-	assert(set->count == count_ranges(present));
+	assert(count == count_ranges(present));
 }
 
-/* Only bitmap insertion may keep partial changes when the four slots run out. */
+/* Only bitmap insertion may keep partial changes when the slots run out. */
 int main(void) {
 	int_set set;
+#if defined(TEST_RANGESET_BITMAP)
+	uint32_t items[WORDS];
+#elif defined(TEST_RANGESET_RBTREE) || defined(TEST_RANGESET_AVLTREE)
+	int_set_node items[SLOTS];
+#elif !defined(TEST_RANGESET_DYNAMIC) && !defined(TEST_RANGESET_DYNAMIC_BOUNDS)
 	int_set_range items[SLOTS];
+#endif
 	bool present[VALUES] = { false };
 	bool next[VALUES];
 	int step;
@@ -106,11 +129,18 @@ int main(void) {
 	int last;
 	int i;
 	int operation;
-	uint32_t bitmap;
+	uint32_t bitmap[WORDS];
+	int bit;
 	bool fits;
 	bool success;
 
-	success = int_set_init(&set, items, SLOTS, 0, VALUES - 1);
+#if defined(TEST_RANGESET_DYNAMIC_BOUNDS)
+	success = int_set_init(&set, 0, VALUES - 1);
+#elif defined(TEST_RANGESET_DYNAMIC)
+	success = int_set_init(&set, 1, 0, VALUES - 1);
+#else
+	success = int_set_init(&set, items, sizeof(items) / sizeof(items[0]), 0, VALUES - 1);
+#endif
 	assert(success);
 
 	srand(42);
@@ -121,11 +151,15 @@ int main(void) {
 			last += rand() % (VALUES - first);
 
 		operation = rand() % 3;
-		bitmap = (uint32_t)rand();
+		for(i = 0; i < WORDS; i++) {
+			bitmap[i] = ((uint32_t)rand() << 16) ^ (uint32_t)rand();
+		}
+
 		memcpy(next, present, sizeof(next));
 		for(i = first; i <= last; i++) {
 			if(operation == 2) {
-				if(((bitmap >> (i - first)) & 1U) != 0)
+				bit = i - first;
+				if(((bitmap[bit / 32] >> (bit % 32)) & 1U) != 0)
 					next[i] = true;
 			} else {
 				next[i] = operation == 1;
@@ -134,7 +168,7 @@ int main(void) {
 
 		fits = count_ranges(next) <= SLOTS;
 		if(operation == 2) {
-			success = int_set_insert_bitmap(&set, first, &bitmap, (size_t)(last - first + 1));
+			success = int_set_insert_bitmap(&set, first, bitmap, (size_t)(last - first + 1));
 			if(!fits)
 				trim_bitmap_union(next, present);
 		} else if(operation == 1) {
@@ -150,5 +184,8 @@ int main(void) {
 		check_set(&set, present);
 	}
 
+#if defined(TEST_RANGESET_DYNAMIC) || defined(TEST_RANGESET_DYNAMIC_BOUNDS)
+	int_set_fini(&set);
+#endif
 	return 0;
 }

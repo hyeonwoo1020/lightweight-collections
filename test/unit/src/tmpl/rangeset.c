@@ -35,7 +35,7 @@ static void test_init_keeps_bounds_and_storage(void) {
 
 	assert(success);
 	assert(set.items == items);
-	assert(int_set_get_capacity(&set) == 2);
+	assert(set.capacity == 2);
 	assert(set.count == 0);
 	assert(set.first == -2 && set.last == 2);
 	assert(items[0].first == 7 && items[0].last == 8);
@@ -668,7 +668,7 @@ static void test_clear_preserves_bounds_and_storage(void) {
 	assert(!int_set_is_complete(&set));
 	assert(set.count == 0);
 	assert(set.items == items);
-	assert(int_set_get_capacity(&set) == 1);
+	assert(set.capacity == 1);
 
 	success = int_set_insert_range(&set, 1, 3);
 	assert(success);

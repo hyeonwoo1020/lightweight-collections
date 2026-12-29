@@ -1,15 +1,15 @@
 /**
  * @file
- * @brief Bounded integer sets stored as sorted, inclusive ranges.
+ * @brief Bounded integer sets with closed ranges in ascending order.
  *
- * @note Each slot holds one maximal range. Overlapping or adjacent ranges
- *       merge on insertion. Removing the middle of a range needs one more slot.
+ * @note Insertion merges overlapping or adjacent ranges. Removing an interior
+ *       interval splits the containing range in two. Arrays and trees need
+ *       one slot per range. Bitmaps need one bit per allowed integer.
  * @note When space runs out, insert_bitmap returns false but keeps all merges
  *       and as many separate runs as fit, starting with the lowest values.
- * @note With n stored ranges, searches take O(log n) time. Inserting b bitmap
- *       bits takes O(n + b) time. Other updates and traversal take O(n) time
- *       in the worst case. Checking for complete coverage, clearing the set
- *       and querying capacity take O(1) time.
+ * @note LWC_FOREACH visits read-only ranges. Copy the range before advancing
+ *       the iterator. Changes to the set invalidate iterators and range pointers.
+ * @note All variants check complete coverage in O(1) time.
  */
 #ifndef LWC_RANGESET_H
 #define LWC_RANGESET_H
@@ -24,10 +24,14 @@
  * @brief Zero-initializes a range set.
  * @note Call init to supply storage and set the inclusive bounds before use.
  */
-#define LWC_RANGESET_TMPL_INITIALIZER { NULL, 0, 0, 0, 0 }
+#ifdef __cplusplus
+#define LWC_RANGESET_TMPL_INITIALIZER {}
+#else
+#define LWC_RANGESET_TMPL_INITIALIZER { 0 }
+#endif
 
 /**
- * @brief Configures a fixed-capacity range set for lwc/template.h.
+ * @brief Configures a sorted array of ranges for lwc/template.h.
  * @param set_type Name of the set type and prefix for its functions.
  * @param integer_type Signed or unsigned integer type for both endpoints.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
@@ -42,7 +46,38 @@
  *       LWC_FOREACH visits read-only ranges in ascending order.
  */
 #define LWC_RANGESET(set_type, integer_type) \
-	("lwc/tmpl/rangeset.h", set_type, integer_type, (), (), 0)
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 0, 0)
+
+/**
+ * @brief Configures a range set backed by a bitmap.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param integer_type Signed or unsigned integer type for both endpoints.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Pass a uint32_t array and its word count to init. Each word covers
+ *       32 integers starting at the lower bound. Initialization clears the used words.
+ */
+#define LWC_RANGESET_BITMAP(set_type, integer_type) \
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 1, 0)
+
+/**
+ * @brief Configures a range set backed by a red-black tree.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param integer_type Signed or unsigned integer type for both endpoints.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Pass a caller-owned array of set_type_node and its length to init.
+ */
+#define LWC_RANGESET_RBTREE(set_type, integer_type) \
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 2, 0)
+
+/**
+ * @brief Configures a range set backed by an AVL tree.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param integer_type Signed or unsigned integer type for both endpoints.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Pass a caller-owned array of set_type_node and its length to init.
+ */
+#define LWC_RANGESET_AVLTREE(set_type, integer_type) \
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 3, 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -57,7 +92,40 @@
  *       Other operations preserve the set on failure.
  */
 #define LWC_RANGESET_DYNAMIC(set_type, integer_type) \
-	("lwc/tmpl/rangeset.h", set_type, integer_type, (), (), 1)
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 0, 1)
+
+/**
+ * @brief Configures a range set backed by a bitmap.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param integer_type Signed or unsigned integer type for both endpoints.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Use init(self, first, last) and fini(self). Initialization allocates all
+ *       words once. Updates never allocate.
+ */
+#define LWC_RANGESET_BITMAP_DYNAMIC(set_type, integer_type) \
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 1, 1)
+
+/**
+ * @brief Configures a range set backed by a red-black tree.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param integer_type Signed or unsigned integer type for both endpoints.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Use init(self, first, last) and fini(self). New ranges and splits
+ *       allocate one node each. Removal, merging and clear release unused nodes.
+ */
+#define LWC_RANGESET_RBTREE_DYNAMIC(set_type, integer_type) \
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 2, 1)
+
+/**
+ * @brief Configures a range set backed by an AVL tree.
+ * @param set_type Name of the set type and prefix for its functions.
+ * @param integer_type Signed or unsigned integer type for both endpoints.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ * @note Use init(self, first, last) and fini(self). New ranges and splits
+ *       allocate one node each. Removal, merging and clear release unused nodes.
+ */
+#define LWC_RANGESET_AVLTREE_DYNAMIC(set_type, integer_type) \
+	("lwc/tmpl/rangeset.h", set_type, integer_type, (), 3, 1)
 #endif
 
 #endif /* LWC_RANGESET_H */

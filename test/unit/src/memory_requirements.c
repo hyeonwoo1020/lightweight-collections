@@ -93,6 +93,23 @@ struct record {
 #define LWC_TEMPLATE LWC_RANGESET(id_set, uint32_t)
 #include <lwc/template.h>
 
+#define LWC_TEMPLATE LWC_RANGESET_BITMAP(id_bitmap_set, uint32_t)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET_RBTREE(id_rb_set, uint32_t)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET_AVLTREE(id_avl_set, uint32_t)
+#include <lwc/template.h>
+
+#ifdef LWC_ENABLE_ALLOCATOR
+#define LWC_TEMPLATE LWC_RANGESET_RBTREE_DYNAMIC(dynamic_id_rb_set, uint32_t)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET_AVLTREE_DYNAMIC(dynamic_id_avl_set, uint32_t)
+#include <lwc/template.h>
+#endif
+
 #define LWC_TEMPLATE LWC_BITMAP(flags_65, 65)
 #include <lwc/template.h>
 
@@ -226,6 +243,21 @@ static void test_rangeset_object_and_slot_sizes(void) {
 	assert(sizeof(id_set_range) == 8);
 }
 
+/* Fixed trees include a free list. Dynamic trees allocate only live nodes. */
+static void test_rangeset_bitmap_and_tree_sizes(void) {
+	assert(sizeof(id_bitmap_set) == (is_32_bit ? 20u : 32u));
+	assert(sizeof(id_rb_set) == (is_32_bit ? 20u : 32u));
+	assert(sizeof(id_avl_set) == sizeof(id_rb_set));
+	assert(sizeof(id_rb_set_node) == (is_32_bit ? 24u : 40u));
+	assert(sizeof(id_avl_set_node) == sizeof(id_rb_set_node));
+#ifdef LWC_ENABLE_ALLOCATOR
+	assert(sizeof(dynamic_id_rb_set) == (is_32_bit ? 16u : 24u));
+	assert(sizeof(dynamic_id_avl_set) == sizeof(dynamic_id_rb_set));
+	assert(sizeof(dynamic_id_rb_set_node) == sizeof(id_rb_set_node));
+	assert(sizeof(dynamic_id_avl_set_node) == sizeof(id_avl_set_node));
+#endif
+}
+
 /* A 65-bit bitmap needs exactly three 32-bit words on both x86 targets. */
 static void test_bitmap_contains_only_the_word_array(void) {
 	flags_65 bits;
@@ -301,6 +333,7 @@ int main(void) {
 	test_deque_object_and_slot_sizes();
 	test_arraylist_object_and_slot_sizes();
 	test_rangeset_object_and_slot_sizes();
+	test_rangeset_bitmap_and_tree_sizes();
 	test_bitmap_contains_only_the_word_array();
 	test_mempool_object_and_block_sizes();
 #ifdef LWC_ENABLE_ALLOCATOR

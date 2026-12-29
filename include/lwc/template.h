@@ -6,7 +6,8 @@
  * @note At file scope, define LWC_TEMPLATE as LWC_LINKEDLIST(...), LWC_FORWARDLIST(...), LWC_TREE(...),
  *       LWC_HASHSET(...), LWC_HASHMAP(...), LWC_RBTREE(...), LWC_AVLTREE(...), LWC_HEAP(...),
  *       LWC_QUEUE(...), LWC_STACK(...), LWC_RINGBUFFER(...), LWC_DEQUE(...),
- *       LWC_ARRAYLIST(...), LWC_RANGESET(...), LWC_BITMAP(...) or LWC_MEMPOOL(...)
+ *       LWC_ARRAYLIST(...), LWC_RANGESET(...), LWC_RANGESET_BITMAP(...),
+ *       LWC_RANGESET_RBTREE(...), LWC_RANGESET_AVLTREE(...), LWC_BITMAP(...) or LWC_MEMPOOL(...)
  *       and include this header once per collection type.
  * @note With LWC_ENABLE_ALLOCATOR, the hash set, hash map, heap, queue, stack,
  *       ring buffer, deque, array list and range set also support the _DYNAMIC suffix.
@@ -15,7 +16,7 @@
 
 /* Intentionally unguarded so each inclusion can generate a different type. */
 #ifndef LWC_TEMPLATE
-#error "Define LWC_TEMPLATE as LWC_LINKEDLIST(...), LWC_FORWARDLIST(...), LWC_TREE(...), LWC_HASHSET(...), LWC_HASHMAP(...), LWC_RBTREE(...), LWC_AVLTREE(...), LWC_HEAP(...), LWC_QUEUE(...), LWC_STACK(...), LWC_RINGBUFFER(...), LWC_DEQUE(...), LWC_ARRAYLIST(...), LWC_RANGESET(...), LWC_BITMAP(...) or LWC_MEMPOOL(...) before including <lwc/template.h>"
+#error "Define LWC_TEMPLATE as LWC_LINKEDLIST(...), LWC_FORWARDLIST(...), LWC_TREE(...), LWC_HASHSET(...), LWC_HASHMAP(...), LWC_RBTREE(...), LWC_AVLTREE(...), LWC_HEAP(...), LWC_QUEUE(...), LWC_STACK(...), LWC_RINGBUFFER(...), LWC_DEQUE(...), LWC_ARRAYLIST(...), LWC_RANGESET(...), LWC_RANGESET_BITMAP(...), LWC_RANGESET_RBTREE(...), LWC_RANGESET_AVLTREE(...), LWC_BITMAP(...) or LWC_MEMPOOL(...) before including <lwc/template.h>"
 #else
 
 /* Expand the collection definition before selecting one of its fields. */

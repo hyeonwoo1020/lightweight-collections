@@ -52,6 +52,15 @@ struct job {
 #define LWC_TEMPLATE LWC_RANGESET_DYNAMIC(int_set, int)
 #include <lwc/template.h>
 
+#define LWC_TEMPLATE LWC_RANGESET_BITMAP_DYNAMIC(bit_set, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET_RBTREE_DYNAMIC(rb_set, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_RANGESET_AVLTREE_DYNAMIC(avl_set, int)
+#include <lwc/template.h>
+
 #define LWC_TEMPLATE LWC_RINGBUFFER_DYNAMIC(int_buffer, int)
 #include <lwc/template.h>
 
@@ -820,7 +829,7 @@ static void test_rangeset_grows_for_separate_range(void) {
 
 	assert(success);
 	assert(last_size == 2 * sizeof(int_set_range));
-	assert(int_set_get_capacity(&set) == 2);
+	assert(set.capacity == 2);
 	assert(set.first == 1 && set.last == 5);
 	assert(set.items[0].first == 1 && set.items[0].last == 2);
 	assert(set.items[1].first == 4 && set.items[1].last == 5);
@@ -843,7 +852,7 @@ static void test_rangeset_grows_only_for_split(void) {
 
 	assert(success);
 	assert(requests == before + 1);
-	assert(int_set_get_capacity(&set) == 2);
+	assert(set.capacity == 2);
 	assert(set.items[0].first == -2 && set.items[0].last == -1);
 	assert(set.items[1].first == 1 && set.items[1].last == 2);
 
@@ -873,7 +882,7 @@ static void test_rangeset_failed_split_preserves_storage_and_bounds(void) {
 
 	assert(!success);
 	assert(set.items == items);
-	assert(int_set_get_capacity(&set) == 1);
+	assert(set.capacity == 1);
 	assert(int_set_is_complete(&set));
 	int_set_fini(&set);
 }
@@ -895,7 +904,7 @@ static void test_rangeset_bitmap_grows_beyond_double_in_one_allocation(void) {
 
 	assert(success);
 	assert(requests == before + 1);
-	assert(int_set_get_capacity(&set) == 4);
+	assert(set.capacity == 4);
 	assert(set.first == 1 && set.last == 7);
 	assert(set.count == 4);
 	assert(set.items[0].first == 1 && set.items[0].last == 1);
@@ -1009,6 +1018,182 @@ static void test_rangeset_fini_resets_bounds(void) {
 	assert(set.first == 0 && set.last == 0);
 }
 
+/* The 33-bit domain needs one allocation for two words, even after clear. */
+static void test_bitmap_rangeset_allocates_once(void) {
+	bit_set set = LWC_RANGESET_TMPL_INITIALIZER;
+	size_t before = requests;
+	size_t freed = releases;
+	bool success;
+
+	success = bit_set_init(&set, -16, 16);
+	assert(success);
+	assert(last_size == 2 * sizeof(uint32_t));
+
+	success = bit_set_insert_range(&set, -16, 16);
+	assert(success);
+	assert(bit_set_is_complete(&set));
+	success = bit_set_remove(&set, 0);
+	assert(success);
+	assert(!bit_set_is_complete(&set));
+	bit_set_clear(&set);
+	assert(requests == before + 1);
+	assert(releases == freed);
+
+	bit_set_fini(&set);
+	bit_set_fini(&set);
+	assert(releases == freed + 1);
+	assert(set.words == NULL && set.word_count == 0);
+	assert(set.first == 0 && set.last == 0);
+}
+
+/* Reversed bounds and allocation failure must leave the bitmap uninitialized. */
+static void test_bitmap_rangeset_rejects_invalid_bounds_and_failed_allocation(void) {
+	bit_set set = LWC_RANGESET_TMPL_INITIALIZER;
+	size_t before = requests;
+	bool success;
+
+	success = bit_set_init(&set, 2, 1);
+	assert(!success);
+	assert(requests == before);
+
+	fail_allocation = true;
+	success = bit_set_init(&set, 1, 2);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(requests == before + 1);
+	assert(set.words == NULL);
+	assert(set.first == 0 && set.last == 0);
+}
+
+/* [1, 1] [3, 3] -> [1, 3] frees one node. Trimming [1, 3] reuses the other. */
+static void test_rb_rangeset_allocates_only_for_separate_nodes(void) {
+	rb_set set = LWC_RANGESET_TMPL_INITIALIZER;
+	size_t before = requests;
+	size_t freed = releases;
+	bool success;
+
+	success = rb_set_init(&set, 3, 1);
+	assert(!success);
+	success = rb_set_init(&set, 1, 3);
+	assert(success);
+	assert(requests == before);
+	success = rb_set_insert(&set, 1);
+	assert(success);
+	assert(last_size == sizeof(rb_set_node));
+	success = rb_set_insert(&set, 3);
+	assert(success);
+
+	success = rb_set_insert(&set, 2);
+	assert(success);
+	assert(rb_set_is_complete(&set));
+	assert(requests == before + 2);
+	assert(releases == freed + 1);
+
+	success = rb_set_remove(&set, 1);
+	assert(success);
+	assert(rb_set_contains_range(&set, 2, 3));
+	assert(requests == before + 2);
+	assert(releases == freed + 1);
+	success = rb_set_remove_range(&set, 2, 3);
+	assert(success);
+	assert(releases == freed + 2);
+	rb_set_fini(&set);
+	assert(releases == freed + 2);
+}
+
+/* A failed split preserves [1, 5]. Retrying creates [1, 2] [4, 5] and 3 joins them again. */
+static void test_avl_rangeset_split_failure_preserves_range(void) {
+	avl_set set;
+	size_t before = requests;
+	size_t freed = releases;
+	bool success;
+
+	success = avl_set_init(&set, 1, 5);
+	assert(success);
+	success = avl_set_insert_range(&set, 1, 5);
+	assert(success);
+
+	fail_allocation = true;
+	success = avl_set_remove(&set, 3);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(avl_set_is_complete(&set));
+	assert(releases == freed);
+
+	success = avl_set_remove(&set, 3);
+	assert(success);
+	assert(requests == before + 3);
+	assert(last_size == sizeof(avl_set_node));
+	assert(avl_set_contains_range(&set, 1, 2));
+	assert(!avl_set_contains(&set, 3));
+	assert(avl_set_contains_range(&set, 4, 5));
+
+	success = avl_set_insert(&set, 3);
+	assert(success);
+	assert(avl_set_is_complete(&set));
+	assert(releases == freed + 1);
+	avl_set_fini(&set);
+	avl_set_fini(&set);
+	assert(releases == freed + 2);
+	assert(set.tree.root == NULL && set.tree.count == 0);
+	assert(set.first == 0 && set.last == 0);
+}
+
+/* A failed allocation at 1 still leaves [4, 6] merged. A retry adds [1, 1]. */
+static void test_rb_rangeset_bitmap_keeps_merges_on_allocation_failure(void) {
+	rb_set set;
+	const uint32_t bits[] = { 0x11 };
+	size_t freed = releases;
+	bool success;
+
+	success = rb_set_init(&set, 1, 6);
+	assert(success);
+	success = rb_set_insert(&set, 4);
+	assert(success);
+	success = rb_set_insert(&set, 6);
+	assert(success);
+
+	fail_allocation = true;
+	success = rb_set_insert_bitmap(&set, 1, bits, 6);
+	fail_allocation = false;
+
+	assert(!success);
+	assert(releases == freed + 1);
+	assert(!rb_set_contains(&set, 1));
+	assert(rb_set_contains_range(&set, 4, 6));
+
+	success = rb_set_insert_bitmap(&set, 1, bits, 6);
+	assert(success);
+	assert(rb_set_contains(&set, 1));
+	rb_set_fini(&set);
+	assert(releases == freed + 3);
+}
+
+/* Clear [1, 1] [3, 3] [5, 5], then reuse the original bounds for [1, 5]. */
+static void test_avl_rangeset_clear_releases_all_nodes_and_preserves_bounds(void) {
+	avl_set set;
+	const uint32_t bits[] = { 0x15 };
+	size_t freed = releases;
+	bool success;
+
+	success = avl_set_init(&set, 1, 5);
+	assert(success);
+	success = avl_set_insert_bitmap(&set, 1, bits, 5);
+	assert(success);
+
+	avl_set_clear(&set);
+
+	assert(releases == freed + 3);
+	assert(!avl_set_intersects(&set, 1, 5));
+	success = avl_set_insert_range(&set, 1, 5);
+	assert(success);
+	assert(avl_set_is_complete(&set));
+	avl_set_fini(&set);
+	assert(releases == freed + 4);
+}
+
 int main(void) {
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator custom = { allocate, deallocate };
@@ -1052,6 +1237,12 @@ int main(void) {
 	test_rangeset_bitmap_failed_growth_uses_freed_slot();
 	test_rangeset_bitmap_retry_completes_partial_insert();
 	test_rangeset_fini_resets_bounds();
+	test_bitmap_rangeset_allocates_once();
+	test_bitmap_rangeset_rejects_invalid_bounds_and_failed_allocation();
+	test_rb_rangeset_allocates_only_for_separate_nodes();
+	test_avl_rangeset_split_failure_preserves_range();
+	test_rb_rangeset_bitmap_keeps_merges_on_allocation_failure();
+	test_avl_rangeset_clear_releases_all_nodes_and_preserves_bounds();
 	test_ringbuffer_shrinks_to_live_count();
 	test_ringbuffer_shrinks_past_the_old_head();
 	test_ringbuffer_push_keeps_capacity();
