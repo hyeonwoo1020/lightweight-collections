@@ -27,7 +27,7 @@ extern "C" {
  * @return true on success, false if the pointer or either function is NULL.
  * @pre Set a custom allocator before the first allocation. Before changing
  *      it, call fini on all dynamic collections and release every outstanding
- *      allocation, including strings in all pools.
+ *      allocation, including all interned strings.
  * @note The caller must enforce this precondition and synchronize changes
  *       with all uses of the allocator. Failure leaves the current pair unchanged.
  */

@@ -1,4 +1,4 @@
-#include "lwc/strpool.h"
+#include "lwc/strintern.h"
 
 #include "lwc/allocator.h"
 
@@ -18,7 +18,7 @@
  */
 
 /* The node comes first. The string follows the complete header, including padding. */
-struct lwc_strpool_entry {
+struct lwc_strintern_entry {
 	struct lwc_avltree_node node;
 	size_t ref_count;
 	uint64_t key;
@@ -26,7 +26,7 @@ struct lwc_strpool_entry {
 
 /* The low 32 bits hold the hash, so release can find the bucket without
  * reading the string again. */
-static struct lwc_avltree* bucket_for_key(struct lwc_strpool* self, uint64_t key) {
+static struct lwc_avltree* bucket_for_key(struct lwc_strintern* self, uint64_t key) {
 	return &self->buckets[(uint32_t)key % self->bucket_count];
 }
 
@@ -54,11 +54,11 @@ static uint32_t hash_string(const char* value, size_t length) {
 	return hash;
 }
 
-static const char* intern_sized(struct lwc_strpool* self, const char* value, size_t length) {
+static const char* acquire_sized(struct lwc_strintern* self, const char* value, size_t length) {
 	struct lwc_avltree* bucket;
 	struct lwc_avltree_node** link;
 	struct lwc_avltree_node* parent = NULL;
-	struct lwc_strpool_entry* entry;
+	struct lwc_strintern_entry* entry;
 	uint64_t key;
 	char* stored;
 	int order;
@@ -113,7 +113,7 @@ static const char* intern_sized(struct lwc_strpool* self, const char* value, siz
 	return stored;
 }
 
-bool lwc_strpool_init(struct lwc_strpool* self, struct lwc_avltree* buckets, size_t bucket_count) {
+bool lwc_strintern_init(struct lwc_strintern* self, struct lwc_avltree* buckets, size_t bucket_count) {
 	size_t i;
 
 	if(buckets == NULL)
@@ -132,18 +132,18 @@ bool lwc_strpool_init(struct lwc_strpool* self, struct lwc_avltree* buckets, siz
 	return true;
 }
 
-const char* lwc_strpool_intern(struct lwc_strpool* self, const char* value) {
+const char* lwc_strintern_acquire(struct lwc_strintern* self, const char* value) {
 	if(value == NULL)
 		return NULL;
 
 	if(self->bucket_count == 0)
 		return NULL;
 
-	return intern_sized(self, value, strlen(value));
+	return acquire_sized(self, value, strlen(value));
 }
 
-void lwc_strpool_release(struct lwc_strpool* self, const char* value) {
-	struct lwc_strpool_entry* entry;
+void lwc_strintern_release(struct lwc_strintern* self, const char* value) {
+	struct lwc_strintern_entry* entry;
 
 	if(value == NULL)
 		return;
@@ -181,7 +181,7 @@ static void clear_bucket(struct lwc_avltree* bucket, const struct lwc_allocator*
 	}
 }
 
-void lwc_strpool_clear(struct lwc_strpool* self) {
+void lwc_strintern_clear(struct lwc_strintern* self) {
 	struct lwc_allocator allocator = lwc_get_allocator();
 	size_t i;
 
@@ -193,11 +193,11 @@ void lwc_strpool_clear(struct lwc_strpool* self) {
 	self->count = 0;
 }
 
-size_t lwc_strpool_get_count(const struct lwc_strpool* self) {
+size_t lwc_strintern_get_count(const struct lwc_strintern* self) {
 	return self->count;
 }
 
-bool lwc_strpool_is_empty(const struct lwc_strpool* self) {
+bool lwc_strintern_is_empty(const struct lwc_strintern* self) {
 	return self->count == 0;
 }
 

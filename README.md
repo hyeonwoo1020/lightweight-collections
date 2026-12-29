@@ -15,7 +15,7 @@
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
 - **Storage** — Callers supply storage by default. [Dynamic templates](#dynamic-storage) can manage the array for you.
-- **Insertion and removal** — The default build needs no dynamic allocation. Array-backed collections copy each supplied value into a slot. The optional string pool allocates one copy per distinct string.
+- **Insertion and removal** — The default build needs no dynamic allocation. Array-backed collections copy each supplied value into a slot. String interning allocates one copy per distinct string.
 - **License** — [MIT](LICENSE)
 
 | Collection | Public header | Examples |
@@ -34,7 +34,7 @@
 | [Double-ended queue](#deque-and-array-list) | [`<lwc/deque.h>`](include/lwc/deque.h) | [Job scheduling](examples/src/deque.c) |
 | [Array list](#deque-and-array-list) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [Device removal](examples/src/arraylist.c) |
 | [Fixed-size memory pool](#memory-pool) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [Block reuse](examples/src/mempool.c) |
-| [String interning](#string-interning) | [`<lwc/strpool.h>`](include/lwc/strpool.h) | [Shared topic names](examples/src/strpool.c) |
+| [String interning](#string-interning) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [Shared topic names](examples/src/strintern.c) |
 
 ### Quick start
 
@@ -167,7 +167,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 - **N** — Number of items with an embedded node, including the root of a tree.
 - **C** — Capacity in slots or blocks. The full array is required even when the collection is empty.
 - **E** — Bytes per array element, `sizeof(items[0])`.
-- **B** — Number of buckets in the hash set, hash map or string pool.
+- **B** — Number of buckets in the hash set, hash map or string intern table.
 - **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
 - **T** — Total bytes in the `N` distinct interned strings, including one terminator per string. Allocator overhead is excluded.
 
@@ -187,7 +187,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Deque | `16 + E × C` | `32 + E × C` |
 | Array list | `12 + E × C` | `24 + E × C` |
 | Memory pool | `4 + C × S` | `8 + C × S` |
-| String pool | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
+| String intern table | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
 To include the items themselves, count each object once. Allow extra space for any active iterators.
 
@@ -687,14 +687,14 @@ int main(void) {
 
 ### String interning
 
-Build with `-DLWC_ENABLE_ALLOCATOR=ON`, include [`<lwc/strpool.h>`](include/lwc/strpool.h) and link `lwc::lwc`. A pool stores one immutable copy of each distinct C string. Two callers can compare live pointers from the same pool for equality.
+Build with `-DLWC_ENABLE_ALLOCATOR=ON`, include [`<lwc/strintern.h>`](include/lwc/strintern.h) and link `lwc::lwc`. Each `struct lwc_strintern` stores one immutable copy of each distinct C string. Two callers can compare live pointers from the same table for equality.
 
-In the [shared topic example](examples/src/strpool.c), a writer and a reader both intern `"temperature"`. They get the same pointer. Releasing the writer's reference leaves the reader's string valid. Releasing the reader's reference frees the copy.
+In the [shared topic example](examples/src/strintern.c), a writer and a reader each call `lwc_strintern_acquire` with `"temperature"`. They get the same pointer and each holds one reference. Releasing the writer's reference leaves the reader's string valid. Releasing the reader's reference frees the copy.
 
-- **Initialization** — Call `lwc_strpool_init(&pool, buckets, bucket_count)` with a caller-owned array of `struct lwc_avltree`. Initialization allocates no memory and returns `false` for a `NULL` array or zero buckets. Keep the array dedicated to the pool at a stable address while in use. `LWC_STRPOOL_INITIALIZER` only zero-initializes the pool.
-- **Lookup** — The pool selects a bucket using `hash % bucket_count` with the 32-bit djb2 hash. Its AVL tree visits O(log M) nodes for M distinct strings in that bucket. Each key stores the byte length in its upper 32 bits and the hash in its lower 32 bits. Length ordering applies within each bucket. When both fields match, the pool compares the bytes to distinguish colliding strings.
-- **Sharing** — `lwc_strpool_intern` accepts empty strings and distinguishes case. A NULL input, a length above `UINT32_MAX` bytes before the terminator, allocation failure or overflow returns `NULL` without changing the pool. `lwc_strpool_get_count` counts distinct strings.
-- **Lifetime** — For each successful call, pass the returned pointer to `lwc_strpool_release` on the same pool. This takes O(1) time while other references remain. The last release uses the stored hash to remove the entry from its bucket in O(log M) time. `lwc_strpool_clear` visits all buckets, invalidates all references and keeps the bucket array for reuse.
+- **Initialization** — Call `lwc_strintern_init(&table, buckets, bucket_count)` with a caller-owned array of `struct lwc_avltree`. Initialization allocates no memory and returns `false` for a `NULL` array or zero buckets. Keep the array dedicated to the table at a stable address while in use. `LWC_STRINTERN_INITIALIZER` only zero-initializes the table.
+- **Lookup** — The table selects a bucket using `hash % bucket_count` with the 32-bit djb2 hash. Its AVL tree visits O(log M) nodes for M distinct strings in that bucket. Each key stores the byte length in its upper 32 bits and the hash in its lower 32 bits. Length ordering applies within each bucket. When both fields match, the table compares the bytes to distinguish colliding strings.
+- **Sharing** — `lwc_strintern_acquire` acquires one reference per successful call. It accepts empty strings and distinguishes case. A `NULL` input, a length above `UINT32_MAX` bytes before the terminator, allocation failure or overflow returns `NULL` without changing the table. `lwc_strintern_get_count` counts distinct strings.
+- **Lifetime** — For each successful `lwc_strintern_acquire` call, pass the returned pointer to `lwc_strintern_release` once on the same table. This takes O(1) time while other references remain. The last release uses the stored hash to remove the entry from its bucket in O(log M) time. `lwc_strintern_clear` visits all buckets, invalidates all references and keeps the bucket array for reuse.
 
 ### Build and test
 
@@ -716,7 +716,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | Build and register unit tests in standalone builds. |
 | `LWC_INSTALL` | `ON` standalone, `OFF` as a subdirectory | Install the library, headers, license and CMake package. |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
-| `LWC_ENABLE_ALLOCATOR` | `OFF` | Enable the [allocator API](include/lwc/allocator.h), [dynamic templates](#dynamic-storage) and [string pool](#string-interning). |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | Enable the [allocator API](include/lwc/allocator.h), [dynamic templates](#dynamic-storage) and [string interning](#string-interning). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the default collections](test/randomized/README.md) when `BUILD_TESTING=ON`. |
@@ -725,9 +725,9 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 #### Allocator configuration
 
-With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. Dynamic collections and string pools share the library-wide allocator, initially `malloc` and `free`. Custom allocators must provide suitable alignment for each stored type.
+With `-DLWC_ENABLE_ALLOCATOR=ON`, include `<lwc/allocator.h>` and link `lwc::lwc`. Dynamic collections and string intern tables share the library-wide allocator, initially `malloc` and `free`. Custom allocators must provide suitable alignment for each stored type.
 
-Set a custom allocator before the first allocation. **Keep it unchanged while any allocation is outstanding.** Before switching, call `fini` on every dynamic collection, empty all string pools and release any other blocks. The caller must enforce this rule and synchronize changes with all uses of the allocator.
+Set a custom allocator before the first allocation. **Keep it unchanged while any allocation is outstanding.** Before switching, call `fini` on every dynamic collection, empty all string intern tables and release any other blocks. The caller must enforce this rule and synchronize changes with all uses of the allocator.
 
 `lwc_set_allocator(&allocator)` copies both functions from a `struct lwc_allocator`. A NULL pointer or missing function returns `false` and preserves the current pair. `lwc_get_allocator()` returns a copy of the current pair.
 
@@ -767,7 +767,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
 - **저장 방식** — 기본적으로 호출자가 저장 공간을 준비합니다. [동적 템플릿](#동적-배열-관리)을 선택하면 자료구조가 내부 배열을 관리합니다.
-- **삽입 및 삭제** — 기본 빌드에서는 동적 메모리를 할당하지 않습니다. 배열형 자료구조는 전달받은 값을 슬롯에 복사합니다. 선택 기능인 문자열 풀은 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
+- **삽입 및 삭제** — 기본 빌드에서는 동적 메모리를 할당하지 않습니다. 배열형 자료구조는 전달받은 값을 슬롯에 복사합니다. 문자열 인터닝을 활성화하면 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
 - **라이선스** — [MIT](LICENSE)
 
 | 자료구조 | 공개 헤더 | 예제 |
@@ -786,7 +786,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 | [양방향 큐(덱)](#덱과-배열-리스트) | [`<lwc/deque.h>`](include/lwc/deque.h) | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](#덱과-배열-리스트) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | [장치 삭제](examples/src/arraylist.c) |
 | [고정 크기 메모리 풀](#메모리-풀) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [블록 재사용](examples/src/mempool.c) |
-| [문자열 인터닝](#문자열-인터닝) | [`<lwc/strpool.h>`](include/lwc/strpool.h) | [토픽 이름 공유](examples/src/strpool.c) |
+| [문자열 인터닝](#문자열-인터닝) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [토픽 이름 공유](examples/src/strintern.c) |
 
 ### 빠른 시작
 
@@ -919,9 +919,9 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 - **N** — 노드를 내장한 항목 수입니다. 트리는 루트도 포함합니다.
 - **C** — 슬롯 또는 블록 단위의 용량입니다. 자료구조가 비어 있어도 전체 용량만큼 공간이 필요합니다.
 - **E** — 배열 원소 하나의 바이트 수인 `sizeof(items[0])`입니다.
-- **B** — 해시 집합, 해시 맵 또는 문자열 풀의 버킷 수입니다.
+- **B** — 해시 집합, 해시 맵 또는 문자열 인터닝 테이블의 버킷 수입니다.
 - **S** — 블록 하나의 바이트 수입니다. 타입별 API에서는 `sizeof(job_pool_block)`처럼 생성된 블록 타입의 크기를, 기본 API에서는 `lwc_mempool_init`에 전달한 `block_size`를 사용합니다.
-- **T** — 풀에 저장된 서로 다른 문자열 `N`개의 전체 바이트 수입니다. 문자열마다 종료 문자 하나를 포함하며 할당자 자체의 관리 비용은 제외합니다.
+- **T** — 인터닝한 서로 다른 문자열 `N`개의 전체 바이트 수입니다. 문자열마다 종료 문자 하나를 포함하며 할당자 자체의 관리 비용은 제외합니다.
 
 | 자료구조 | 32비트 x86 (바이트) | x86-64 (바이트) |
 |---|---|---|
@@ -939,7 +939,7 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 덱 | `16 + E × C` | `32 + E × C` |
 | 배열 리스트 | `12 + E × C` | `24 + E × C` |
 | 메모리 풀 | `4 + C × S` | `8 + C × S` |
-| 문자열 풀 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
+| 문자열 인터닝 테이블 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
 항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
 
@@ -1439,14 +1439,14 @@ int main(void) {
 
 ### 문자열 인터닝
 
-`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 [`<lwc/strpool.h>`](include/lwc/strpool.h)를 포함한 뒤 `lwc::lwc`를 연결합니다. 문자열 풀은 내용이 같은 C 문자열의 복사본을 하나만 보관합니다. 같은 풀에서 얻은 유효한 포인터끼리는 주소를 비교해 문자열이 같은지 확인할 수 있습니다.
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 [`<lwc/strintern.h>`](include/lwc/strintern.h)를 포함한 뒤 `lwc::lwc`를 연결합니다. 문자열 인터닝 테이블(`struct lwc_strintern`)은 내용이 같은 C 문자열의 복사본을 하나만 보관합니다. 같은 테이블에서 얻은 유효한 포인터끼리는 주소를 비교해 문자열이 같은지 확인할 수 있습니다.
 
-[토픽 이름 공유 예제](examples/src/strpool.c)에서 송신자와 수신자가 각각 `"temperature"`를 등록하면 같은 포인터를 받습니다. 송신자가 참조를 반환해도 수신자는 문자열을 계속 읽을 수 있습니다. 수신자까지 참조를 반환하면 풀이 복사본을 해제합니다.
+[토픽 이름 공유 예제](examples/src/strintern.c)에서 송신자와 수신자가 각각 `"temperature"`로 `lwc_strintern_acquire`를 호출합니다. 둘은 같은 포인터를 받고 참조를 하나씩 갖습니다. 송신자가 참조를 반환해도 수신자는 문자열을 계속 읽을 수 있습니다. 수신자까지 참조를 반환하면 테이블이 복사본을 해제합니다.
 
-- **초기화** — 호출자가 `struct lwc_avltree` 배열을 준비하고 `lwc_strpool_init(&pool, buckets, bucket_count)`를 호출합니다. 초기화 시 동적 할당은 없으며 배열이 `NULL`이거나 버킷 수가 0이면 `false`를 반환합니다. 풀을 사용하는 동안 배열의 주소를 유지하고 해당 풀 전용으로 사용합니다. `LWC_STRPOOL_INITIALIZER`는 풀의 필드를 0으로만 초기화합니다.
+- **초기화** — 호출자가 `struct lwc_avltree` 배열을 준비하고 `lwc_strintern_init(&table, buckets, bucket_count)`를 호출합니다. 초기화 시 동적 할당은 없으며 배열이 `NULL`이거나 버킷 수가 0이면 `false`를 반환합니다. 테이블을 사용하는 동안 배열의 주소를 유지하고 해당 테이블 전용으로 사용합니다. `LWC_STRINTERN_INITIALIZER`는 테이블의 필드를 0으로만 초기화합니다.
 - **조회** — 32비트 djb2 해시값으로 `hash % bucket_count`를 계산해 버킷을 선택합니다. 해당 버킷에 서로 다른 문자열이 M개일 때 AVL 트리에서 O(log M)개의 노드를 방문합니다. 키의 상위 32비트에는 문자열의 바이트 길이, 하위 32비트에는 해시값을 저장합니다. 길이순 정렬은 각 버킷 안에서만 유지됩니다. 두 값이 모두 같으면 원본 바이트를 비교해 해시 충돌을 구분합니다.
-- **공유** — `lwc_strpool_intern`은 빈 문자열을 허용하고 대소문자를 구분합니다. 입력이 `NULL`이거나 종료 문자를 제외한 길이가 `UINT32_MAX`바이트를 초과할 때, 또는 할당 실패나 오버플로가 발생할 때는 풀을 변경하지 않고 `NULL`을 반환합니다. `lwc_strpool_get_count`는 서로 다른 문자열 수를 반환합니다.
-- **수명** — 등록에 성공할 때마다 반환받은 포인터를 같은 풀의 `lwc_strpool_release`에 한 번씩 전달합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환하면 저장된 해시값으로 버킷을 찾아 O(log M)에 항목을 삭제합니다. `lwc_strpool_clear`는 모든 버킷을 순회하며 참조를 무효화합니다. 같은 버킷 배열로 풀을 바로 재사용할 수 있습니다.
+- **공유** — `lwc_strintern_acquire`는 호출에 성공할 때마다 참조를 하나씩 획득합니다. 빈 문자열을 허용하고 대소문자를 구분합니다. 입력이 `NULL`이거나 종료 문자를 제외한 길이가 `UINT32_MAX`바이트를 초과할 때, 또는 할당 실패나 오버플로가 발생할 때는 테이블을 변경하지 않고 `NULL`을 반환합니다. `lwc_strintern_get_count`는 서로 다른 문자열 수를 반환합니다.
+- **수명** — 참조를 획득할 때마다 같은 테이블과 반환받은 포인터로 `lwc_strintern_release`를 한 번씩 호출합니다. 다른 참조가 남아 있으면 O(1), 마지막 참조를 반환하면 저장된 해시값으로 버킷을 찾아 O(log M)에 항목을 삭제합니다. `lwc_strintern_clear`는 모든 버킷을 순회하며 참조를 무효화합니다. 같은 버킷 배열로 테이블을 바로 재사용할 수 있습니다.
 
 ### 빌드 및 테스트
 
@@ -1468,7 +1468,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
 | `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
 | `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
-| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h), [동적 템플릿](#동적-배열-관리), [문자열 풀](#문자열-인터닝) 활성화 |
+| `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](include/lwc/allocator.h), [동적 템플릿](#동적-배열-관리), [문자열 인터닝](#문자열-인터닝) 활성화 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 무작위 테스트](test/randomized/README.md) 추가 |
@@ -1477,9 +1477,9 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 
 #### 할당자 설정
 
-`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 동적 자료구조와 문자열 풀은 전역 할당자를 공유하며 기본 함수 쌍은 `malloc`과 `free`입니다. 사용자 정의 할당자는 각 저장 타입에 필요한 정렬을 보장해야 합니다.
+`-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `<lwc/allocator.h>`를 포함한 뒤 `lwc::lwc`를 연결합니다. 동적 자료구조와 문자열 인터닝 테이블은 전역 할당자를 공유하며 기본 함수 쌍은 `malloc`과 `free`입니다. 사용자 정의 할당자는 각 저장 타입에 필요한 정렬을 보장해야 합니다.
 
-사용자 정의 할당자는 최초 할당 전에 설정합니다. **할당된 메모리가 남아 있는 동안에는 할당자를 변경하지 않습니다.** 변경하려면 모든 동적 자료구조에 `fini`를 호출하고 모든 문자열 풀을 비운 뒤 이 할당자로 할당한 나머지 메모리도 모두 해제합니다. 이 규약은 호출자가 지켜야 하며 여러 스레드에서 할당자 사용과 변경이 겹치지 않도록 동기화합니다.
+사용자 정의 할당자는 최초 할당 전에 설정합니다. **할당된 메모리가 남아 있는 동안에는 할당자를 변경하지 않습니다.** 변경하려면 모든 동적 자료구조에 `fini`를 호출하고 모든 문자열 인터닝 테이블을 비운 뒤 이 할당자로 할당한 나머지 메모리도 모두 해제합니다. 이 규약은 호출자가 지켜야 하며 여러 스레드에서 할당자 사용과 변경이 겹치지 않도록 동기화합니다.
 
 `lwc_set_allocator(&allocator)`는 `struct lwc_allocator`의 두 함수 포인터를 복사합니다. 인자나 함수 포인터 중 하나라도 `NULL`이면 기존 설정을 유지하고 `false`를 반환합니다. `lwc_get_allocator()`는 현재 함수 쌍의 복사본을 반환합니다.
 
