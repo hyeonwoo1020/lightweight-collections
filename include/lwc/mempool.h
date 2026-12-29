@@ -1,12 +1,12 @@
 /**
  * @file
- * @brief Fixed-size memory pool backed by a caller-owned buffer.
+ * @brief Fixed-size blocks in a caller-owned buffer or dynamically allocated chunks.
  *
  * @note Keep the buffer at a stable address for the lifetime of the pool.
  *       Each free block stores a link to the next free block. The caller
  *       can use the entire block while it is allocated.
- * @note Initialization takes O(capacity) time. All other operations take
- *       O(1) time. The pool uses O(1) extra space.
+ * @note A fixed pool uses O(1) extra space. Initialization takes O(capacity)
+ *       time and all other operations take O(1) time.
  */
 #ifndef LWC_MEMPOOL_H
 #define LWC_MEMPOOL_H
@@ -29,7 +29,11 @@ struct lwc_mempool {
  * @brief Zero-initializes a typed memory pool.
  * @note Call the generated init function to link the blocks before use.
  */
-#define LWC_MEMPOOL_TMPL_INITIALIZER { LWC_MEMPOOL_INITIALIZER }
+#ifdef __cplusplus
+#define LWC_MEMPOOL_TMPL_INITIALIZER {}
+#else
+#define LWC_MEMPOOL_TMPL_INITIALIZER { 0 }
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -105,5 +109,23 @@ bool lwc_mempool_is_full(const struct lwc_mempool* self);
  */
 #define LWC_MEMPOOL(pool_type, item_type) \
 	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 0)
+
+#ifdef LWC_ENABLE_ALLOCATOR
+/**
+ * @brief Configures a typed memory pool that grows in equal-sized chunks.
+ * @param pool_type Name of the pool type and prefix for its functions.
+ * @param item_type Complete, writable object type to allocate.
+ * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per pool type.
+ * @note init(self, blocks_per_chunk) allocates the first chunk. When is_full
+ *       is true, alloc adds another chunk without moving live items. Each
+ *       chunk takes O(blocks_per_chunk) time to initialize. Allocation takes
+ *       O(1) amortized time and returns NULL on overflow or allocation failure.
+ * @note get_capacity counts all blocks across all chunks. free returns a
+ *       block for reuse in O(1) time. Only fini releases chunks and invalidates
+ *       all outstanding items. Unlink them from other collections first.
+ */
+#define LWC_MEMPOOL_DYNAMIC(pool_type, item_type) \
+	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 1)
+#endif
 
 #endif /* LWC_MEMPOOL_H */

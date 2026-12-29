@@ -8,6 +8,13 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
+#if LWC_DYNAMIC
+#include "lwc/allocator.h"
+
+#include <stdint.h>
+#include <string.h>
+#endif
+
 typedef union LWC_NAME(_block) {
 	LWC_ITEM_TYPE item;
 	void* next;
@@ -15,13 +22,110 @@ typedef union LWC_NAME(_block) {
 
 typedef struct LWC_TYPE {
 	struct lwc_mempool pool;
+#if LWC_DYNAMIC
+	unsigned char* chunks;
+	size_t blocks_per_chunk;
+	size_t capacity;
+#endif
 } LWC_TYPE;
 
+#if LWC_DYNAMIC
+/* Grow only when the free list is empty. Each chunk starts with its aligned
+ * blocks and ends with a pointer to the previous chunk. Use memcpy so the
+ * trailing link needs no padding or alignment of its own. */
+static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
+	struct lwc_mempool lwc_free_blocks;
+	unsigned char* lwc_chunk;
+	size_t lwc_count = lwc_self->blocks_per_chunk;
+	size_t lwc_bytes;
+
+	if(lwc_count == 0)
+		return false;
+
+	if(lwc_count > SIZE_MAX - lwc_self->capacity)
+		return false;
+
+	lwc_bytes = lwc_count * sizeof(LWC_NAME(_block));
+	lwc_chunk = (unsigned char*)lwc_get_allocator().allocate(lwc_bytes + sizeof(lwc_chunk));
+	if(lwc_chunk == NULL)
+		return false;
+
+	/* The size is already checked. Build a fresh free list for the new blocks. */
+	lwc_mempool_init(&lwc_free_blocks, lwc_chunk, sizeof(LWC_NAME(_block)), lwc_count);
+	memcpy(lwc_chunk + lwc_bytes, &lwc_self->chunks, sizeof(lwc_self->chunks));
+	lwc_self->pool = lwc_free_blocks;
+	lwc_self->chunks = lwc_chunk;
+	lwc_self->capacity += lwc_count;
+	return true;
+}
+
+/**
+ * @brief Allocates the first chunk of a dynamic pool.
+ * @param[out] lwc_self Pool to initialize.
+ * @param[in] lwc_blocks_per_chunk Number of blocks in each chunk.
+ * @return true on success, false on zero size, overflow or allocation failure.
+ * @pre Call fini before reinitializing a pool that owns storage.
+ * @pre The allocator must provide storage aligned for the block type.
+ * @note Failure leaves the pool unchanged. Keep the allocator unchanged
+ *       until fini and do not make shallow copies of an owning pool.
+ */
+static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_blocks_per_chunk) {
+	LWC_TYPE lwc_pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+
+	if(lwc_blocks_per_chunk > (SIZE_MAX - sizeof(lwc_pool.chunks)) / sizeof(LWC_NAME(_block)))
+		return false;
+
+	lwc_pool.blocks_per_chunk = lwc_blocks_per_chunk;
+	if(!LWC_NAME(_grow)(&lwc_pool))
+		return false;
+
+	*lwc_self = lwc_pool;
+	return true;
+}
+
+/**
+ * @brief Releases every chunk and resets the pool.
+ * @param[in,out] lwc_self Pool to finalize.
+ * @pre The pool is initialized, zero-initialized or already finalized.
+ * @pre Unlink live items from all other collections before calling fini.
+ * @note All item pointers become invalid, including those still in use.
+ */
+static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
+	struct lwc_allocator lwc_alloc = lwc_get_allocator();
+	LWC_TYPE lwc_empty = LWC_MEMPOOL_TMPL_INITIALIZER;
+	unsigned char* lwc_chunk = lwc_self->chunks;
+	unsigned char* lwc_next;
+	size_t lwc_bytes = lwc_self->blocks_per_chunk * sizeof(LWC_NAME(_block));
+
+	while(lwc_chunk != NULL) {
+		memcpy(&lwc_next, lwc_chunk + lwc_bytes, sizeof(lwc_next));
+		lwc_alloc.deallocate(lwc_chunk);
+		lwc_chunk = lwc_next;
+	}
+
+	*lwc_self = lwc_empty;
+}
+
+/**
+ * @brief Gets the current pool capacity.
+ * @param[in] lwc_self Pool to inspect.
+ * @return Total number of blocks across all chunks.
+ */
+static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
+	return lwc_self->capacity;
+}
+#else
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_NAME(_block)* lwc_blocks, size_t lwc_capacity) {
 	return lwc_mempool_init(&lwc_self->pool, lwc_blocks, sizeof(*lwc_blocks), lwc_capacity);
 }
+#endif
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_alloc)(LWC_TYPE* lwc_self) {
+#if LWC_DYNAMIC
+	if(lwc_self->pool.head == NULL && !LWC_NAME(_grow)(lwc_self))
+		return NULL;
+
+#endif
 	return (LWC_ITEM_TYPE*)lwc_mempool_alloc(&lwc_self->pool);
 }
 

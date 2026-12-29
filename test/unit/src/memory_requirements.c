@@ -98,6 +98,11 @@ struct record {
 #define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
 #include <lwc/template.h>
 
+#ifdef LWC_ENABLE_ALLOCATOR
+#define LWC_TEMPLATE LWC_MEMPOOL_DYNAMIC(dynamic_int_pool, int)
+#include <lwc/template.h>
+#endif
+
 /* Check the fixed list object and the two links embedded in each item. */
 static void test_linkedlist_object_and_node_sizes(void) {
 	assert(sizeof(struct lwc_linkedlist) == (is_32_bit ? 12u : 24u));
@@ -233,6 +238,15 @@ static void test_mempool_object_and_block_sizes(void) {
 }
 
 #ifdef LWC_ENABLE_ALLOCATOR
+/* The dynamic pool holds two pointers and two counts. Each chunk adds one link. */
+static void test_dynamic_pool_object_and_link_sizes(void) {
+	dynamic_int_pool pool;
+
+	assert(sizeof(pool) == (is_32_bit ? 16u : 32u));
+	assert(sizeof(pool.chunks) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(dynamic_int_pool_block) == sizeof(int_pool_block));
+}
+
 static size_t allocation_size;
 
 static void* record_allocation_size(size_t size) {
@@ -293,6 +307,7 @@ int main(void) {
 	test_bitmap_contains_only_the_word_array();
 	test_mempool_object_and_block_sizes();
 #ifdef LWC_ENABLE_ALLOCATOR
+	test_dynamic_pool_object_and_link_sizes();
 	test_strintern_object_and_entry_sizes();
 #endif
 	return 0;

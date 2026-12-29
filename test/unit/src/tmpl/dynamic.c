@@ -6,6 +6,7 @@
 #include <lwc/arraylist.h>
 #include <lwc/deque.h>
 #include <lwc/heap.h>
+#include <lwc/mempool.h>
 #include <lwc/queue.h>
 #include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
@@ -49,6 +50,12 @@ struct job {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_RINGBUFFER_DYNAMIC(int_buffer, int)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_MEMPOOL_DYNAMIC(sample_pool, long double)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_MEMPOOL_DYNAMIC(flag_pool, unsigned char)
 #include <lwc/template.h>
 
 static size_t requests;
@@ -774,6 +781,218 @@ static void test_heap_growth_failure_preserves_indices(void) {
 	job_heap_fini(&heap);
 }
 
+/* Two aligned blocks and the trailing chunk link share one allocation. */
+static void test_pool_init_allocates_one_chunk(void) {
+	sample_pool pool;
+	size_t before = requests;
+	bool initialized;
+
+	initialized = sample_pool_init(&pool, 2);
+
+	assert(initialized);
+	assert(requests == before + 1);
+	assert(last_size == 2 * sizeof(sample_pool_block) + sizeof(pool.chunks));
+	assert(sample_pool_get_capacity(&pool) == 2);
+	assert(!sample_pool_is_full(&pool));
+	sample_pool_fini(&pool);
+}
+
+/* A zero-sized chunk cannot supply a block, even on the first allocation. */
+static void test_pool_init_rejects_zero_blocks(void) {
+	sample_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	size_t before = requests;
+	bool initialized;
+
+	initialized = sample_pool_init(&pool, 0);
+
+	assert(!initialized);
+	assert(requests == before);
+	assert(sample_pool_get_capacity(&pool) == 0);
+}
+
+/* The block array alone fits in size_t but adding the chunk link would overflow. */
+static void test_pool_init_checks_chunk_link_size(void) {
+	flag_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	size_t before = requests;
+	bool initialized;
+
+	initialized = flag_pool_init(&pool, SIZE_MAX / sizeof(flag_pool_block));
+
+	assert(!initialized);
+	assert(requests == before);
+	assert(pool.chunks == NULL);
+}
+
+/* A failed first allocation must leave the zero-initialized pool untouched. */
+static void test_pool_init_preserves_state_on_failure(void) {
+	sample_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	bool initialized;
+
+	fail_allocation = true;
+	initialized = sample_pool_init(&pool, 2);
+	fail_allocation = false;
+
+	assert(!initialized);
+	assert(pool.pool.head == NULL);
+	assert(pool.chunks == NULL);
+	assert(pool.blocks_per_chunk == 0);
+	assert(sample_pool_get_capacity(&pool) == 0);
+}
+
+/* Growing from [A B] to [A B][C D][E _] keeps every earlier address and value live. */
+static void test_pool_growth_adds_equal_chunks_without_moving_items(void) {
+	sample_pool pool;
+	long double* a;
+	long double* b;
+	long double* c;
+	long double* d;
+	long double* e;
+	size_t before = requests;
+	size_t freed = releases;
+	bool initialized;
+
+	initialized = sample_pool_init(&pool, 2);
+	assert(initialized);
+	a = sample_pool_alloc(&pool);
+	b = sample_pool_alloc(&pool);
+	assert(a != NULL && b != NULL);
+	*a = 1.5L;
+	*b = 2.5L;
+	assert(sample_pool_is_full(&pool));
+	assert(requests == before + 1);
+
+	c = sample_pool_alloc(&pool);
+	d = sample_pool_alloc(&pool);
+	assert(c != NULL && d != NULL);
+	*c = 3.5L;
+	*d = 4.5L;
+	assert(sample_pool_get_capacity(&pool) == 4);
+	assert(sample_pool_is_full(&pool));
+
+	e = sample_pool_alloc(&pool);
+
+	assert(e != NULL);
+	*e = 5.5L;
+	assert(requests == before + 3);
+	assert(releases == freed);
+	assert(sample_pool_get_capacity(&pool) == 6);
+	assert(!sample_pool_is_full(&pool));
+	assert(*a == 1.5L && *b == 2.5L);
+	assert(*c == 3.5L && *d == 4.5L);
+	sample_pool_fini(&pool);
+}
+
+/* Returning C then A from [A B][C _] makes the free list A -> C -> D. */
+static void test_pool_free_reuses_blocks_across_chunks_before_growing(void) {
+	flag_pool pool;
+	unsigned char* a;
+	unsigned char* b;
+	unsigned char* c;
+	unsigned char* item;
+	size_t before;
+	size_t freed = releases;
+	bool initialized;
+
+	initialized = flag_pool_init(&pool, 2);
+	assert(initialized);
+	a = flag_pool_alloc(&pool);
+	b = flag_pool_alloc(&pool);
+	c = flag_pool_alloc(&pool);
+	assert(a != NULL && b != NULL && c != NULL);
+	*b = 7;
+	before = requests;
+
+	flag_pool_free(&pool, c);
+	flag_pool_free(&pool, a);
+	flag_pool_free(&pool, NULL);
+
+	item = flag_pool_alloc(&pool);
+	assert(item == a);
+	item = flag_pool_alloc(&pool);
+	assert(item == c);
+	item = flag_pool_alloc(&pool);
+	assert(item != NULL && item != a && item != b && item != c);
+	assert(*b == 7);
+	assert(flag_pool_is_full(&pool));
+	assert(flag_pool_get_capacity(&pool) == 4);
+	assert(requests == before);
+	assert(releases == freed);
+	flag_pool_fini(&pool);
+}
+
+/* A failed transition from [A] to [A][B] leaves A usable and allows a retry. */
+static void test_pool_growth_failure_keeps_live_items_and_allows_retry(void) {
+	sample_pool pool;
+	long double* first;
+	long double* second;
+	bool initialized;
+
+	initialized = sample_pool_init(&pool, 1);
+	assert(initialized);
+	first = sample_pool_alloc(&pool);
+	assert(first != NULL);
+	*first = 7.5L;
+
+	fail_allocation = true;
+	second = sample_pool_alloc(&pool);
+	fail_allocation = false;
+
+	assert(second == NULL);
+	assert(sample_pool_is_full(&pool));
+	assert(sample_pool_get_capacity(&pool) == 1);
+	assert(*first == 7.5L);
+	second = sample_pool_alloc(&pool);
+	assert(second != NULL && second != first);
+	assert(sample_pool_get_capacity(&pool) == 2);
+	assert(*first == 7.5L);
+	sample_pool_free(&pool, first);
+	sample_pool_fini(&pool);
+}
+
+/* Simulate a full pool whose next two blocks would wrap the total capacity. */
+static void test_pool_capacity_overflow_skips_allocation(void) {
+	flag_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	size_t before = requests;
+	unsigned char* item;
+
+	pool.blocks_per_chunk = 2;
+	pool.capacity = SIZE_MAX - 1;
+
+	item = flag_pool_alloc(&pool);
+
+	assert(item == NULL);
+	assert(requests == before);
+	assert(flag_pool_get_capacity(&pool) == SIZE_MAX - 1);
+}
+
+/* Release both [A] and [B] exactly once, even with A still live and B returned. */
+static void test_pool_fini_releases_all_chunks_and_resets_the_pool(void) {
+	flag_pool pool;
+	unsigned char* a;
+	unsigned char* b;
+	size_t freed = releases;
+	bool initialized;
+
+	initialized = flag_pool_init(&pool, 1);
+	assert(initialized);
+	a = flag_pool_alloc(&pool);
+	b = flag_pool_alloc(&pool);
+	assert(a != NULL && b != NULL);
+	flag_pool_free(&pool, b);
+	assert(releases == freed);
+
+	flag_pool_fini(&pool);
+	flag_pool_fini(&pool);
+
+	assert(releases == freed + 2);
+	assert(pool.chunks == NULL);
+	assert(pool.pool.head == NULL);
+	assert(pool.blocks_per_chunk == 0);
+	assert(flag_pool_get_capacity(&pool) == 0);
+	a = flag_pool_alloc(&pool);
+	assert(a == NULL);
+}
+
 int main(void) {
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator custom = { allocate, deallocate };
@@ -813,6 +1032,15 @@ int main(void) {
 	test_ringbuffer_resize_after_overwrite();
 	test_heap_growth_preserves_node_indices_and_order();
 	test_heap_growth_failure_preserves_indices();
+	test_pool_init_allocates_one_chunk();
+	test_pool_init_rejects_zero_blocks();
+	test_pool_init_checks_chunk_link_size();
+	test_pool_init_preserves_state_on_failure();
+	test_pool_growth_adds_equal_chunks_without_moving_items();
+	test_pool_free_reuses_blocks_across_chunks_before_growing();
+	test_pool_growth_failure_keeps_live_items_and_allows_retry();
+	test_pool_capacity_overflow_skips_allocation();
+	test_pool_fini_releases_all_chunks_and_resets_the_pool();
 
 	success = lwc_set_allocator(&original);
 	assert(success);

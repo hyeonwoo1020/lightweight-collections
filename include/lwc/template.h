@@ -9,7 +9,7 @@
  *       LWC_ARRAYLIST(...), LWC_BITMAP(...) or LWC_MEMPOOL(...)
  *       and include this header once per collection type.
  * @note With LWC_ENABLE_ALLOCATOR, the hash set, hash map, heap, queue, stack,
- *       ring buffer, deque and array list also support the _DYNAMIC suffix.
+ *       ring buffer, deque, array list and memory pool also support the _DYNAMIC suffix.
  *       Each inclusion undefines LWC_TEMPLATE and the temporary helpers.
  */
 

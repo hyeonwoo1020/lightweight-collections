@@ -14,7 +14,7 @@
 - **Library** — `lwc`, lightweight data structures for C
 - **Target platforms** — Embedded systems, Linux, Windows
 - **Requirements** — C99 or later and standard C headers, including `<stdint.h>`
-- **Storage** — Callers supply storage by default. [Dynamic templates](#dynamic-storage) can manage the array for you.
+- **Storage** — Callers supply storage by default. [Dynamic templates](#dynamic-storage) can manage arrays or pool chunks for you.
 - **Insertion and removal** — The default build needs no dynamic allocation. Array-backed collections copy each supplied value into a slot. String interning allocates one copy per distinct string.
 - **License** — [MIT](LICENSE)
 
@@ -152,13 +152,14 @@ Call `init(self, initial_capacity)` with a positive size.
 | `LWC_HEAP_DYNAMIC` | `insert` doubles the node pointer array and preserves item addresses. |
 | `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
 | `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
+| [`LWC_MEMPOOL_DYNAMIC`](#memory-pool) | `alloc` adds another chunk of `initial_capacity` blocks. Live item addresses stay valid. |
 | `LWC_RINGBUFFER_DYNAMIC` | `push` returns `false` and `push_force` overwrites the oldest entry. Only this type provides `resize(self, capacity)`. |
 
 - **Migration** — Remove explicit `resize` calls for queues, stacks, deques, array lists and heaps. Check the insertion result. Where available, `is_full` reports whether all current slots are occupied. A growing collection can still accept another entry.
-- **Failure** — Initialization and insertion return `false` on size overflow or allocation failure without changing the collection. Duplicate keys and invalid insertion indices fail before allocation.
-- **Growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
+- **Failure** — Size overflow or allocation failure leaves the collection unchanged. Initialization and insertion return `false`. Pool allocation returns `NULL`. Duplicate keys and invalid insertion indices fail before allocation.
+- **Array growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
 - **Ring buffer** — Explicit resizing preserves count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, a size below the count, overflow or allocation failure returns `false` without changes.
-- **Ownership** — The caller retains the collection object, intrusive items and objects referenced by pointers. The object size is unchanged. Keep the [allocator](#allocator-configuration) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays and restores the zero initializer. Repeated calls are safe.
+- **Ownership** — The caller manages the collection object, caller-supplied intrusive items and objects referenced by stored pointers. Keep the [allocator](#allocator-configuration) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays or pool chunks and restores the zero initializer. Repeated calls are safe.
 
 Dynamic hash sets and maps use `initial_capacity` as the initial bucket count. Both expose `get_bucket_count`. A dynamic map's entry capacity equals its bucket count. Multiple keys can share a bucket.
 
@@ -189,7 +190,8 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Deque | `16 + E × C` | `32 + E × C` |
 | Array list | `12 + E × C` | `24 + E × C` |
 | Bitmap | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
-| Memory pool | `4 + C × S` | `8 + C × S` |
+| Fixed memory pool | `4 + C × S` | `8 + C × S` |
+| Dynamic memory pool (K chunks) | `16 + C × S + 4 × K` | `32 + C × S + 8 × K` |
 | String intern table | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
 To include the items themselves, count each object once. Allow extra space for any active iterators.
@@ -674,7 +676,7 @@ int main(void) {
 
 ### Memory pool
 
-A pool hands out equal-sized blocks from a caller-owned buffer. The pool stores just one pointer to the first free block. For n blocks, `init` takes O(n) time. `alloc`, `free` and `is_full` each take O(1) time.
+A fixed pool hands out equal-sized blocks from a caller-owned buffer. The pool stores just one pointer to the first free block. For n blocks, `init` takes O(n) time. `alloc`, `free` and `is_full` each take O(1) time.
 
 ```c
 #include <lwc/mempool.h>
@@ -714,6 +716,14 @@ int main(void) {
 - **Status** — `is_full` returns true when the free list is empty. Keep any allocation counts you need in the caller.
 
 **[Block reuse example](examples/src/mempool.c)** — Allocate both blocks for `sample` and `log`. A third allocation returns `NULL`. Return the `sample` block and check that `send` gets the same address. Returning `log` and `send` makes both blocks available again.
+
+#### Dynamic memory pool
+
+[`LWC_MEMPOOL_DYNAMIC`](#dynamic-storage) owns its storage. `init(self, blocks_per_chunk)` allocates the first chunk and sets the number of blocks in each subsequent chunk. `get_capacity` returns the total number of blocks across all chunks.
+
+- **Allocation** — `alloc` reuses returned blocks across all chunks, most recent first. When `is_full` is true, the next `alloc` adds a chunk without moving live items. If growth fails, `alloc` returns `NULL` and keeps the pool unchanged.
+- **Lifetime** — `free` retains all chunks. Unlink live items from other collections before calling `fini`. This releases every chunk and invalidates all item pointers. Call `fini` before reinitializing the pool.
+- **Cost** — Initializing a chunk of n blocks takes O(n) time. Allocation takes O(1) amortized time, `free` takes O(1) time and `fini` visits each chunk once.
 
 ### String interning
 
@@ -796,7 +806,7 @@ To use the same `find_package()` call before installation, build lwc with `LWC_I
 - **라이브러리** — `lwc` (C용 경량 자료구조)
 - **대상 환경** — 임베디드 시스템, Linux, Windows
 - **요구 사항** — C99 이상을 지원하는 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더
-- **저장 방식** — 기본적으로 호출자가 저장 공간을 준비합니다. [동적 템플릿](#동적-배열-관리)을 선택하면 자료구조가 내부 배열을 관리합니다.
+- **저장 방식** — 기본적으로 호출자가 저장 공간을 준비합니다. [동적 템플릿](#동적-배열-관리)을 선택하면 자료구조가 내부 배열이나 메모리 풀의 청크를 관리합니다.
 - **삽입 및 삭제** — 기본 빌드에서는 동적 메모리를 할당하지 않습니다. 배열형 자료구조는 전달받은 값을 슬롯에 복사합니다. 문자열 인터닝을 활성화하면 서로 다른 문자열마다 복사본을 하나씩 할당합니다.
 - **라이선스** — [MIT](LICENSE)
 
@@ -934,13 +944,14 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | `LWC_HEAP_DYNAMIC` | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
 | `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
 | `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
+| [`LWC_MEMPOOL_DYNAMIC`](#메모리-풀) | `alloc`이 블록 `initial_capacity`개를 담은 청크를 추가합니다. 사용 중인 항목의 주소는 유지합니다. |
 | `LWC_RINGBUFFER_DYNAMIC` | `push`는 `false`를 반환하고 `push_force`는 가장 오래된 항목을 덮어씁니다. 이 타입만 `resize(self, capacity)`를 제공합니다. |
 
 - **기존 코드 변경** — 큐, 스택, 덱, 배열 리스트, 힙에서 명시적인 `resize` 호출을 제거하고 삽입 결과를 확인합니다. `is_full`을 제공하는 타입에서는 현재 할당된 슬롯을 모두 사용 중인지 알려 줍니다. 자동 확장 타입은 이때도 새 항목을 삽입할 수 있습니다.
-- **실패** — 초기화나 삽입 중 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지하고 `false`를 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
-- **확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
+- **실패** — 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지합니다. 초기화와 삽입은 `false`를, 메모리 풀의 `alloc`은 `NULL`을 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
+- **배열 확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
 - **링 버퍼** — 용량을 직접 변경할 때 항목 수와 순서를 유지합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다.
-- **소유권** — 자료구조 본체, 내장 노드가 있는 항목, 포인터가 가리키는 객체는 호출자가 관리합니다. 본체 크기는 기존과 같습니다. 배열을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열을 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
+- **소유권** — 자료구조 본체, 호출자가 제공한 내장 노드가 있는 항목, 저장된 포인터가 가리키는 객체는 호출자가 관리합니다. 저장 공간을 사용하는 동안 [할당자](#할당자-설정)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열이나 메모리 풀의 청크를 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
 
 동적 해시 집합과 맵은 `initial_capacity`를 초기 버킷 수로 사용합니다. 두 타입 모두 `get_bucket_count`로 현재 버킷 수를 확인합니다. 동적 맵의 엔트리 용량은 버킷 수와 같으며 여러 키가 같은 버킷에 연결될 수 있습니다.
 
@@ -971,7 +982,8 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 | 덱 | `16 + E × C` | `32 + E × C` |
 | 배열 리스트 | `12 + E × C` | `24 + E × C` |
 | 비트맵 | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
-| 메모리 풀 | `4 + C × S` | `8 + C × S` |
+| 고정 용량 메모리 풀 | `4 + C × S` | `8 + C × S` |
+| 동적 메모리 풀(청크 K개) | `16 + C × S + 4 × K` | `32 + C × S + 8 × K` |
 | 문자열 인터닝 테이블 | `12 + 8 × B + 28 × N + T` | `24 + 16 × B + 48 × N + T` |
 
 항목을 포함한 전체 메모리를 계산할 때는 같은 객체를 한 번만 셉니다. 순회할 때는 사용 중인 반복자만큼 공간이 추가로 필요합니다.
@@ -1456,7 +1468,7 @@ int main(void) {
 
 ### 메모리 풀
 
-호출자가 준비한 버퍼를 같은 크기의 블록으로 나누어 할당합니다. 풀에는 첫 번째 빈 블록을 가리키는 포인터 하나만 저장합니다. 블록이 n개이면 `init`은 O(n), `alloc`, `free`, `is_full`은 각각 O(1)입니다.
+고정 용량 풀은 호출자가 준비한 버퍼를 같은 크기의 블록으로 나누어 할당합니다. 풀에는 첫 번째 빈 블록을 가리키는 포인터 하나만 저장합니다. 블록이 n개이면 `init`은 O(n), `alloc`, `free`, `is_full`은 각각 O(1)입니다.
 
 ```c
 #include <lwc/mempool.h>
@@ -1496,6 +1508,14 @@ int main(void) {
 - **상태 조회** — 빈 블록이 없으면 `is_full`이 참입니다. 할당 개수가 필요하면 호출자가 직접 관리합니다.
 
 **[블록 재사용 예제](examples/src/mempool.c)** — `sample`과 `log`에 두 블록을 모두 할당하면 세 번째 할당은 `NULL`을 반환합니다. `sample`의 블록을 반환한 뒤 `send`에 같은 주소가 할당되는지 확인합니다. `log`와 `send`의 블록을 반환하면 두 블록을 다시 사용할 수 있습니다.
+
+#### 동적 메모리 풀
+
+[`LWC_MEMPOOL_DYNAMIC`](#동적-배열-관리)은 저장 공간을 직접 관리합니다. `init(self, blocks_per_chunk)`은 첫 청크를 할당하고 이후에 추가할 청크의 블록 수도 같은 값으로 설정합니다. `get_capacity`는 모든 청크의 블록 수를 합한 값을 반환합니다.
+
+- **할당** — `alloc`은 청크에 관계없이 가장 최근에 반환한 블록부터 재사용합니다. `is_full`이 참이면 다음 `alloc`이 청크를 추가합니다. 사용 중인 항목의 주소는 유지됩니다. 확장에 실패하면 기존 상태를 유지하고 `NULL`을 반환합니다.
+- **수명** — `free`는 모든 청크를 유지합니다. 사용 중인 항목을 다른 자료구조에서 제거한 뒤 `fini`를 호출하면 모든 청크가 해제되고 항목 포인터가 무효화됩니다. 재초기화하기 전에도 `fini`를 호출합니다.
+- **비용** — 블록 n개를 담은 청크 하나를 초기화하는 데 O(n) 시간이 걸립니다. `alloc`의 분할 상환 시간은 O(1)이고 `free`는 O(1)입니다. `fini`는 각 청크를 한 번씩 방문합니다.
 
 ### 문자열 인터닝
 
