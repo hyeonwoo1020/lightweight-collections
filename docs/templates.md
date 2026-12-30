@@ -68,7 +68,7 @@ We compiled a function that returns the result of `int_stack_push(stack, value)`
 
 Link-time optimization (`-flto`) removed the call in this example, but the `SIZE_MAX` check remained. The compiler decides whether to inline a function. Code size varies with the target, compiler options and how many types and call sites the program uses.
 
-The [dynamic variants](#dynamic-storage) also implement [array growth](../include/lwc/internal/dynamic.h) in a header. When building directly, define `LWC_ENABLE_ALLOCATOR` and compile [`src/allocator.c`](../src/allocator.c) once for the shared allocator.
+The [dynamic variants](#dynamic-storage) also implement [array growth](../include/lwc/internal/dynamic.h) in a header. When building directly, define `LWC_ENABLE_ALLOCATOR` and compile [`src/lwc_allocator.c`](../src/lwc_allocator.c) once for the shared allocator.
 
 ## Dynamic storage
 
@@ -131,6 +131,6 @@ int main(void) {
 ```
 
 ```sh
-cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR queue_demo.c src/allocator.c -o queue_demo
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR queue_demo.c src/lwc_allocator.c -o queue_demo
 ./queue_demo
 ```

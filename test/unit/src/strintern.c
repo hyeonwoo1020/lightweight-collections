@@ -3,7 +3,7 @@
  * @brief Checks string identity, reference lifetimes and table allocations.
  */
 /* Check the private hash, entry layout and overflow guards. */
-#include "../../../src/strintern.c"
+#include "../../../src/lwc_strintern.c"
 
 #include <lwc/allocator.h>
 #include <lwc/strintern.h>

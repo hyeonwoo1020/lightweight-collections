@@ -41,11 +41,11 @@ cc -std=c99 -Iinclude examples/src/queue.c -o queue
 String interning uses AVL trees for its buckets and the library allocator for its strings. Define `LWC_ENABLE_ALLOCATOR` when compiling both the application and the library sources.
 
 ```sh
-cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/src/strintern.c src/strintern.c src/avltree.c src/allocator.c -o strintern
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/src/strintern.c src/lwc_strintern.c src/lwc_avltree.c src/lwc_allocator.c -o strintern
 ./strintern
 ```
 
-For a [dynamic queue](templates.md#dynamic-queue-example), the only required implementation file is `src/allocator.c`.
+For a [dynamic queue](templates.md#dynamic-queue-example), the only required implementation file is `src/lwc_allocator.c`.
 
 ## Using lwc in another CMake project
 

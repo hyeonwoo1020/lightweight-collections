@@ -41,11 +41,11 @@ cc -std=c99 -Iinclude examples/src/queue.c -o queue
 문자열 인터닝은 버킷에 AVL 트리를 사용하고 문자열 복사본을 저장할 때 라이브러리의 할당자를 사용합니다. 애플리케이션과 라이브러리 소스를 컴파일할 때 모두 `LWC_ENABLE_ALLOCATOR`를 정의합니다.
 
 ```sh
-cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/src/strintern.c src/strintern.c src/avltree.c src/allocator.c -o strintern
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/src/strintern.c src/lwc_strintern.c src/lwc_avltree.c src/lwc_allocator.c -o strintern
 ./strintern
 ```
 
-[동적 큐](templates.md#동적-큐-예제)에 필요한 구현 파일은 `src/allocator.c` 하나입니다.
+[동적 큐](templates.md#동적-큐-예제)에 필요한 구현 파일은 `src/lwc_allocator.c` 하나입니다.
 
 ## 다른 CMake 프로젝트에서 lwc 사용하기
 

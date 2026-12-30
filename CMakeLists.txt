@@ -63,15 +63,15 @@ if(LWC_ENABLE_SANITIZERS)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
 endif()
 
-add_library(lwc src/linkedlist.c src/forwardlist.c src/tree.c src/hashset.c src/rbtree.c src/avltree.c
-    src/heap.c src/mempool.c)
+add_library(lwc src/lwc_linkedlist.c src/lwc_forwardlist.c src/lwc_tree.c src/lwc_hashset.c
+    src/lwc_rbtree.c src/lwc_avltree.c src/lwc_heap.c src/lwc_mempool.c)
 add_library(lwc::lwc ALIAS lwc)
 target_compile_features(lwc PUBLIC c_std_99)
 target_include_directories(lwc PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 lwc_enable_warnings(lwc)
 
 if(LWC_ENABLE_ALLOCATOR)
-    target_sources(lwc PRIVATE src/allocator.c src/strintern.c)
+    target_sources(lwc PRIVATE src/lwc_allocator.c src/lwc_strintern.c)
     target_compile_definitions(lwc PUBLIC LWC_ENABLE_ALLOCATOR)
 endif()
 

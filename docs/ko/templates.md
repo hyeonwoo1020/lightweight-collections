@@ -68,7 +68,7 @@
 
 이 예에서는 링크 시 최적화(`-flto`)를 켜면 함수 호출이 사라졌지만 `SIZE_MAX` 검사는 남았습니다. 인라인 적용 여부는 컴파일러가 결정합니다. 코드 크기는 대상 환경, 컴파일 옵션, 사용하는 타입과 호출 지점의 수에 따라 달라집니다.
 
-[동적 템플릿](#동적-저장-공간)의 [배열 확장 로직](../../include/lwc/internal/dynamic.h)도 헤더에 있습니다. 직접 빌드할 때는 `LWC_ENABLE_ALLOCATOR`를 정의하고 공용 할당자를 제공하는 [`src/allocator.c`](../../src/allocator.c)를 한 번만 컴파일합니다.
+[동적 템플릿](#동적-저장-공간)의 [배열 확장 로직](../../include/lwc/internal/dynamic.h)도 헤더에 있습니다. 직접 빌드할 때는 `LWC_ENABLE_ALLOCATOR`를 정의하고 공용 할당자를 제공하는 [`src/lwc_allocator.c`](../../src/lwc_allocator.c)를 한 번만 컴파일합니다.
 
 ## 동적 저장 공간
 
@@ -131,6 +131,6 @@ int main(void) {
 ```
 
 ```sh
-cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR queue_demo.c src/allocator.c -o queue_demo
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR queue_demo.c src/lwc_allocator.c -o queue_demo
 ./queue_demo
 ```
