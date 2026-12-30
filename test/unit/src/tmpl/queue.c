@@ -19,6 +19,10 @@ struct event {
 #error "lwc/template.h must undefine LWC_TEMPLATE after generating a queue"
 #endif
 
+#if defined(LWC_TMPL_PUSH_BACK) || defined(LWC_TMPL_POP_FRONT)
+#error "Circular array helpers leaked from the queue template"
+#endif
+
 #define LWC_TEMPLATE LWC_QUEUE(const_event_queue, const struct event*)
 #include <lwc/template.h>
 

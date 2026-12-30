@@ -19,6 +19,10 @@ struct event {
 #error "lwc/template.h must undefine LWC_TEMPLATE after generating a deque"
 #endif
 
+#if defined(LWC_TMPL_PUSH_BACK) || defined(LWC_TMPL_POP_FRONT)
+#error "Circular array helpers leaked from the deque template"
+#endif
+
 /* The deque must reject a missing array. */
 static void test_init_rejects_null_array(void) {
 	event_deque deque;

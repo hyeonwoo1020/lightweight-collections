@@ -55,7 +55,7 @@ Use a separate output variable of type `T` for lookups and removals. The example
 
 ## Why array-backed collections use headers
 
-The queue, stack, deque and array list templates generate `static inline` functions for each element type. The compiler can see the entire operation at the call site. For example, a [fixed-capacity stack push](../include/lwc/tmpl/stack.h) checks capacity, stores the value in `items[count]` and increments `count`. The compiler can keep `count` in a register across all three steps. Queues and deques also share [circular index calculations](../include/lwc/internal/circular.h) in a header.
+The queue, stack, deque and array list templates generate `static inline` functions for each element type. The compiler can see the entire operation at the call site. For example, a [fixed-capacity stack push](../include/lwc/tmpl/stack.h) checks capacity, stores the value in `items[count]` and increments `count`. The compiler can keep `count` in a register across all three steps. The [shared circular array implementation](../include/lwc/internal/circular.h) generates both the queue’s `push` and the deque’s `push_last` from the same function body.
 
 For such short operations, calling a shared function can take more code than it saves. We tested a version that moved the capacity check and count update into a separate `.c` file. The function returned the slot index on success or `SIZE_MAX` on failure. The caller had to preserve the address of the stack object and the value across the call, check the result and store the value.
 
