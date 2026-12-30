@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed intrusive binary heap for lwc/template.h.
+ * @note Uses shared helpers for node conversion and dynamic growth of the node pointer array.
+ * @see common/from_node.h, common/dynamic.h
  */
 #include "lwc/heap.h"
 
@@ -29,7 +31,7 @@ typedef struct LWC_NAME(_iter) {
 #include "../internal/key_begin.h"
 
 #define LWC_TMPL_NODE_TYPE struct lwc_heap_node
-#include "../internal/from_node.h"
+#include "common/from_node.h"
 #undef LWC_TMPL_NODE_TYPE
 
 static inline int LWC_NAME(_compare_nodes)(const struct lwc_heap_node* lwc_a,
@@ -44,7 +46,7 @@ static inline int LWC_NAME(_compare_nodes)(const struct lwc_heap_node* lwc_a,
 
 #if LWC_DYNAMIC
 #define LWC_TMPL_HEAP
-#include "../internal/dynamic.h"
+#include "common/dynamic.h"
 #undef LWC_TMPL_HEAP
 #else
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self,

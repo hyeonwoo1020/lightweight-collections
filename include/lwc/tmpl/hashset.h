@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed intrusive hash set for lwc/template.h.
+ * @note Uses shared helpers for node conversion and dynamic hash table storage.
+ * @see common/from_node.h, common/hash_dynamic.h
  */
 #include "lwc/hashset.h"
 
@@ -30,11 +32,11 @@ typedef struct LWC_NAME(_iter) {
 #include "../internal/key_begin.h"
 
 #define LWC_TMPL_NODE_TYPE struct lwc_hashset_node
-#include "../internal/from_node.h"
+#include "common/from_node.h"
 #undef LWC_TMPL_NODE_TYPE
 
 #if LWC_DYNAMIC
-#include "../internal/hash_dynamic.h"
+#include "common/hash_dynamic.h"
 #else
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self,
 		struct lwc_hashset_node** lwc_buckets, size_t lwc_bucket_count) {

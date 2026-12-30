@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed intrusive red-black tree for lwc/template.h.
+ * @note Shares binary search tree operations with the AVL tree.
+ * @see common/binary_tree.h
  */
 #include "lwc/rbtree.h"
 
@@ -17,7 +19,7 @@
 #else
 
 #define LWC_TMPL_TREE_PREFIX lwc_rbtree
-#include "../internal/binary_tree.h"
+#include "common/binary_tree.h"
 #undef LWC_TMPL_TREE_PREFIX
 
 #endif

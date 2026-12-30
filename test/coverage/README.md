@@ -13,8 +13,8 @@ gcovr --config test/coverage/gcovr.cfg
 Open `build/index.html` to view the coverage report. The optional
 [randomized tests](../randomized/README.md) are disabled by default.
 
-GCC attributes generated functions to their definitions in `include/lwc/tmpl/` and `include/lwc/internal/`.
-For example, shared queue and deque operations appear in `include/lwc/internal/circular.h`.
+GCC attributes generated functions to their definitions in `include/lwc/tmpl/` and `include/lwc/tmpl/common/`.
+For example, shared queue and deque operations appear in `include/lwc/tmpl/common/circular.h`.
 The default report includes these headers.
 Types generated from the same template share source lines, so check function
 and branch coverage alongside line coverage.

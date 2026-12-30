@@ -1,6 +1,6 @@
 # Collection templates
 
-[All collections](../README.md#collections) · [Dynamic storage](#dynamic-storage) · [Allocator configuration](allocator.md) · [한국어](ko/templates.md)
+[All collections](../README.md#collections) · [Finding a generated function](#finding-a-generated-function) · [Dynamic storage](#dynamic-storage) · [Allocator configuration](allocator.md) · [한국어](ko/templates.md)
 
 1. Include the collection's public header.
 2. Define the item type, or choose the bit count for a bitmap. Only intrusive collections require an embedded node.
@@ -32,10 +32,16 @@ For collections that take a key definition, choose a [built-in key](collections/
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
 - **Array-backed collections** — Fixed-capacity queues, stacks, deques and array lists are [header-only](#why-array-backed-collections-use-headers). The second template argument specifies the [element type](#array-element-types) stored in each slot.
-- **Balanced trees** — AVL and red-black trees share the [typed API implementation](../include/lwc/internal/binary_tree.h). Each tree uses its own node type and balancing code in [`lwc_avltree.c`](../src/lwc_avltree.c) or [`lwc_rbtree.c`](../src/lwc_rbtree.c).
+- **Balanced trees** — AVL and red-black trees share the [typed API implementation](../include/lwc/tmpl/common/binary_tree.h). Each tree uses its own node type and balancing code in [`lwc_avltree.c`](../src/lwc_avltree.c) or [`lwc_rbtree.c`](../src/lwc_rbtree.c).
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
 - **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
+
+## Finding a generated function
+
+In application code, include the collection's public header and `<lwc/template.h>`. To read the implementation, start with the header of the same name under [`tmpl/`](../include/lwc/tmpl/). Its `@see` references point to shared operations in [`tmpl/common/`](../include/lwc/tmpl/common/). The headers in [`internal/`](../include/lwc/internal/) handle key setup, cleanup and template diagnostics.
+
+In the [queue example](../examples/src/queue.c), `LWC_QUEUE(int_queue, int)` from [`queue.h`](../include/lwc/queue.h) tells [`template.h`](../include/lwc/template.h) to include [`tmpl/queue.h`](../include/lwc/tmpl/queue.h). That header defines `LWC_TMPL_PUSH_BACK` as `LWC_NAME(_push)`, which expands to `int_queue_push`. Search for `LWC_TMPL_PUSH_BACK` in [`tmpl/common/circular.h`](../include/lwc/tmpl/common/circular.h) to find the function body.
 
 ## Array element types
 
@@ -56,7 +62,7 @@ Use a separate output variable of type `T` for lookups and removals. The example
 
 ## Why array-backed collections use headers
 
-The queue, stack, deque and array list templates generate `static inline` functions for each element type. The compiler can see the entire operation at the call site. For example, a [fixed-capacity stack push](../include/lwc/tmpl/stack.h) checks capacity, stores the value in `items[count]` and increments `count`. The compiler can keep `count` in a register across all three steps. The [shared circular array implementation](../include/lwc/internal/circular.h) generates both the queue’s `push` and the deque’s `push_last` from the same function body.
+The queue, stack, deque and array list templates generate `static inline` functions for each element type. The compiler can see the entire operation at the call site. For example, a [fixed-capacity stack push](../include/lwc/tmpl/stack.h) checks capacity, stores the value in `items[count]` and increments `count`. The compiler can keep `count` in a register across all three steps. The [shared circular array implementation](../include/lwc/tmpl/common/circular.h) generates both the queue’s `push` and the deque’s `push_last` from the same function body.
 
 For such short operations, calling a shared function can take more code than it saves. We tested a version that moved the capacity check and count update into a separate `.c` file. The function returned the slot index on success or `SIZE_MAX` on failure. The caller had to preserve the address of the stack object and the value across the call, check the result and store the value.
 
@@ -69,7 +75,7 @@ We compiled a function that returns the result of `int_stack_push(stack, value)`
 
 Link-time optimization (`-flto`) removed the call in this example, but the `SIZE_MAX` check remained. The compiler decides whether to inline a function. Code size varies with the target, compiler options and how many types and call sites the program uses.
 
-The [dynamic variants](#dynamic-storage) also implement [array growth](../include/lwc/internal/dynamic.h) in a header. When building directly, define `LWC_ENABLE_ALLOCATOR` and compile [`src/lwc_allocator.c`](../src/lwc_allocator.c) once for the shared allocator.
+The [dynamic variants](#dynamic-storage) also implement [array growth](../include/lwc/tmpl/common/dynamic.h) in a header. When building directly, define `LWC_ENABLE_ALLOCATOR` and compile [`src/lwc_allocator.c`](../src/lwc_allocator.c) once for the shared allocator.
 
 ## Dynamic storage
 

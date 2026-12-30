@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed intrusive N-ary tree for lwc/template.h.
+ * @note Uses the shared conversion from an embedded node to its item.
+ * @see common/from_node.h
  */
 #include "lwc/tree.h"
 
@@ -17,7 +19,7 @@ typedef struct LWC_NAME(_iter) {
 } LWC_NAME(_iter);
 
 #define LWC_TMPL_NODE_TYPE struct lwc_tree_node
-#include "../internal/from_node.h"
+#include "common/from_node.h"
 #undef LWC_TMPL_NODE_TYPE
 
 static inline void LWC_NAME(_init)(LWC_TYPE* lwc_self) {

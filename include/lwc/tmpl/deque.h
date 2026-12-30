@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed double-ended queue for lwc/template.h.
+ * @note Shares the circular array implementation with the queue.
+ * @see common/circular.h
  */
 #include "lwc/deque.h"
 
@@ -10,7 +12,7 @@
 
 #define LWC_TMPL_PUSH_BACK LWC_NAME(_push_last)
 #define LWC_TMPL_POP_FRONT LWC_NAME(_pop_first)
-#include "../internal/circular.h"
+#include "common/circular.h"
 #undef LWC_TMPL_POP_FRONT
 #undef LWC_TMPL_PUSH_BACK
 

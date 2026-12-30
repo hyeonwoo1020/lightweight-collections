@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed LIFO stack for lwc/template.h.
+ * @note Dynamic stacks use the shared array storage operations.
+ * @see common/dynamic.h
  */
 #include "lwc/stack.h"
 
@@ -22,7 +24,7 @@ typedef struct LWC_NAME(_iter) {
 } LWC_NAME(_iter);
 
 #if LWC_DYNAMIC
-#include "../internal/dynamic.h"
+#include "common/dynamic.h"
 #else
 /**
  * @brief Initializes an empty stack.

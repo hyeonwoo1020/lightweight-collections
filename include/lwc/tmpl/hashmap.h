@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed hash map for lwc/template.h.
+ * @note Dynamic hash maps share storage operations with dynamic hash sets.
+ * @see common/hash_dynamic.h
  */
 #include "lwc/hashmap.h"
 
@@ -45,7 +47,7 @@ typedef struct LWC_NAME(_iter) {
 } LWC_NAME(_iter);
 
 #if LWC_DYNAMIC
-#include "../internal/hash_dynamic.h"
+#include "common/hash_dynamic.h"
 #else
 /**
  * @brief Initializes an empty map.

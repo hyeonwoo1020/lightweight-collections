@@ -1,6 +1,8 @@
 /**
  * @file
  * @brief Generates a typed array list for lwc/template.h.
+ * @note Dynamic array lists use the shared array storage operations.
+ * @see common/dynamic.h
  */
 #include "lwc/arraylist.h"
 
@@ -24,7 +26,7 @@ typedef struct LWC_NAME(_iter) {
 } LWC_NAME(_iter);
 
 #if LWC_DYNAMIC
-#include "../internal/dynamic.h"
+#include "common/dynamic.h"
 #else
 /**
  * @brief Initializes an empty list.
