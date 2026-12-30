@@ -554,6 +554,37 @@ static void test_iterator_visits_wrapped_duplicates_from_front_to_back(void) {
 	assert(item == &two);
 }
 
+/* Change [1, 2] to [NULL, 1] through the iterator as it wraps to slot zero. */
+static void test_iterator_wraps_after_writing_null_to_front_slot(void) {
+	int one = 1;
+	int two = 2;
+	void* items[2] = { &two, &one };
+	pointer_deque deque = { .items = items, .capacity = 2, .count = 2, .head = 1 };
+	pointer_deque_iter iter;
+	void** slot;
+	void* item;
+	bool found;
+
+	pointer_deque_get_iter(&deque, &iter);
+	slot = pointer_deque_iter_next(&iter);
+	assert(slot == &items[1]);
+
+	*slot = NULL;
+	slot = pointer_deque_iter_next(&iter);
+	assert(slot == &items[0]);
+	*slot = &one;
+
+	slot = pointer_deque_iter_next(&iter);
+	assert(slot == NULL);
+	assert(pointer_deque_get_count(&deque) == 2);
+	found = pointer_deque_get_first(&deque, &item);
+	assert(found);
+	assert(item == NULL);
+	found = pointer_deque_get_last(&deque, &item);
+	assert(found);
+	assert(item == &one);
+}
+
 /* Slots [2, 1, 1] with head 2 must yield [1, 2, 1], including both copies of 1. */
 static void test_foreach_visits_wrapped_duplicates_from_front_to_back(void) {
 	struct event one = { .id = 1 };
@@ -598,6 +629,7 @@ int main(void) {
 	test_clear_preserves_storage_and_capacity();
 	test_clear_allows_reuse();
 	test_iterator_visits_wrapped_duplicates_from_front_to_back();
+	test_iterator_wraps_after_writing_null_to_front_slot();
 	test_foreach_visits_wrapped_duplicates_from_front_to_back();
 
 	return 0;

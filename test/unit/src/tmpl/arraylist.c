@@ -694,6 +694,58 @@ static void test_iterator_preserves_duplicates_and_stays_exhausted(void) {
 	assert(entry == NULL);
 }
 
+/* Replacing the first pointer in [1, 1] leaves the second slot pointing to 1. */
+static void test_iterator_replaces_one_of_two_equal_pointers(void) {
+	int one = 1;
+	int two = 2;
+	void* items[2] = { &one, &one };
+	pointer_list list = { .items = items, .capacity = 2, .count = 2 };
+	pointer_list_iter iter;
+	void** slot;
+	void* item;
+	bool found;
+
+	pointer_list_get_iter(&list, &iter);
+	slot = pointer_list_iter_next(&iter);
+	assert(slot == &items[0]);
+
+	*slot = &two;
+
+	slot = pointer_list_iter_next(&iter);
+	assert(slot == &items[1]);
+	assert(*slot == &one);
+	slot = pointer_list_iter_next(&iter);
+	assert(slot == NULL);
+	assert(pointer_list_get_count(&list) == 2);
+	found = pointer_list_get_at(&list, 0, &item);
+	assert(found);
+	assert(item == &two);
+}
+
+/* After visiting 1 in [1, 2], set_at replaces 2 with 3 for the same iterator. */
+static void test_set_at_updates_the_next_slot_of_an_active_iterator(void) {
+	struct event items[2] = { { 1 }, { 2 } };
+	event_list list = { .items = items, .capacity = 2, .count = 2 };
+	struct event three = { .id = 3 };
+	event_list_iter iter;
+	struct event* slot;
+	bool replaced;
+
+	event_list_get_iter(&list, &iter);
+	slot = event_list_iter_next(&iter);
+	assert(slot == &items[0]);
+
+	replaced = event_list_set_at(&list, 1, three);
+
+	assert(replaced);
+	assert(event_list_get_count(&list) == 2);
+	slot = event_list_iter_next(&iter);
+	assert(slot == &items[1]);
+	assert(slot->id == 3);
+	slot = event_list_iter_next(&iter);
+	assert(slot == NULL);
+}
+
 /* Insert 2 between two copies of 1 and visit [1, 2, 1] in index order. */
 static void test_foreach_visits_all_entries_after_middle_insertion(void) {
 	struct event one = { .id = 1 };
@@ -751,6 +803,8 @@ int main(void) {
 	test_clear_preserves_slots_and_capacity();
 	test_clear_preserves_capacity_for_reuse();
 	test_iterator_preserves_duplicates_and_stays_exhausted();
+	test_iterator_replaces_one_of_two_equal_pointers();
+	test_set_at_updates_the_next_slot_of_an_active_iterator();
 	test_foreach_visits_all_entries_after_middle_insertion();
 
 	return 0;

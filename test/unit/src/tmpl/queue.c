@@ -515,6 +515,31 @@ static void test_queue_foreach_visits_wrapped_entries_oldest_first(void) {
 	assert(item.id == 3);
 }
 
+/* Update wrapped [1, 2] through its slots and pop [10, 20] in FIFO order. */
+static void test_foreach_updates_wrapped_slots_in_fifo_order(void) {
+	struct event items[2] = { { 2 }, { 1 } };
+	event_queue queue = { .items = items, .capacity = 2, .count = 2, .head = 1 };
+	const int new_ids[2] = { 10, 20 };
+	size_t count = 0;
+	struct event* slot;
+	struct event item;
+	bool popped;
+
+	LWC_FOREACH(event_queue, &queue, slot) {
+		assert(count < 2);
+		slot->id = new_ids[count++];
+	}
+
+	assert(count == 2);
+	assert(event_queue_get_count(&queue) == 2);
+	popped = event_queue_pop(&queue, &item);
+	assert(popped);
+	assert(item.id == 10);
+	popped = event_queue_pop(&queue, &item);
+	assert(popped);
+	assert(item.id == 20);
+}
+
 int main(void) {
 	test_init_starts_empty_without_writing_slots();
 	test_init_rejects_null_array();
@@ -533,6 +558,7 @@ int main(void) {
 	test_iterator_visits_wrapped_duplicates_in_pop_order();
 	test_foreach_continues_after_null_pointer();
 	test_queue_foreach_visits_wrapped_entries_oldest_first();
+	test_foreach_updates_wrapped_slots_in_fifo_order();
 
 	return 0;
 }

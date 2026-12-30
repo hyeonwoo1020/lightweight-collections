@@ -420,6 +420,31 @@ static void test_stack_foreach_visits_full_stack_newest_first(void) {
 	assert(item == 1);
 }
 
+/* Update [1, 2] through its slots and pop 20 before 10. */
+static void test_foreach_updates_slots_without_changing_pop_order(void) {
+	int items[2] = { 1, 2 };
+	int_stack stack = { .items = items, .capacity = 2, .count = 2 };
+	const int replacements[2] = { 20, 10 };
+	size_t count = 0;
+	int* slot;
+	int value;
+	bool popped;
+
+	LWC_FOREACH(int_stack, &stack, slot) {
+		assert(count < 2);
+		*slot = replacements[count++];
+	}
+
+	assert(count == 2);
+	assert(int_stack_get_count(&stack) == 2);
+	popped = int_stack_pop(&stack, &value);
+	assert(popped);
+	assert(value == 20);
+	popped = int_stack_pop(&stack, &value);
+	assert(popped);
+	assert(value == 10);
+}
+
 int main(void) {
 	test_init_starts_empty_without_writing_slots();
 	test_init_rejects_null_array();
@@ -435,6 +460,7 @@ int main(void) {
 	test_clear_drops_all_occurrences_without_changing_the_slots();
 	test_iterator_visits_duplicates_in_pop_order();
 	test_stack_foreach_visits_full_stack_newest_first();
+	test_foreach_updates_slots_without_changing_pop_order();
 
 	return 0;
 }
