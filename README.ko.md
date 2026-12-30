@@ -1,6 +1,6 @@
 # lightweight-collections
 
-[English](README.md) · [빠른 시작](#빠른-시작) · [자료구조 목록](#자료구조-목록) · [템플릿](docs/ko/templates.md) · [저장 공간](#저장-공간) · [CMake](#cmake)
+[English](README.md) · [빠른 시작](#빠른-시작) · [자료구조 목록](#자료구조-목록) · [템플릿](docs/ko/templates.md) · [내부 구조](docs/ko/architecture.md) · [저장 공간](#저장-공간) · [CMake](#cmake)
 
 `lwc`는 임베디드 시스템, Linux, Windows에서 사용할 수 있는 **C99** 자료구조 라이브러리입니다.
 기본 설정에서는 호출자가 저장 공간을 준비하며 라이브러리가 동적으로 메모리를 할당하지 않습니다.

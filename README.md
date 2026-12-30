@@ -1,6 +1,6 @@
 # lightweight-collections
 
-[한국어](README.ko.md) · [Quick start](#quick-start) · [Collections](#collections) · [Templates](docs/templates.md) · [Storage](#storage) · [CMake](#cmake)
+[한국어](README.ko.md) · [Quick start](#quick-start) · [Collections](#collections) · [Templates](docs/templates.md) · [Architecture](docs/architecture.md) · [Storage](#storage) · [CMake](#cmake)
 
 `lwc` provides type-specific collections for **C99** on embedded systems, Linux and Windows.
 By default, you supply the storage and the library makes no dynamic allocations.
