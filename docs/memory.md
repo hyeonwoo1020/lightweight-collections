@@ -23,7 +23,6 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 | Binary heap | `12 + 4 × N + 4 × C` | `24 + 8 × N + 8 × C` |
 | Queue | `16 + E × C` | `32 + E × C` |
 | Stack | `12 + E × C` | `24 + E × C` |
-| Ring buffer | `16 + E × C` | `32 + E × C` |
 | Deque | `16 + E × C` | `32 + E × C` |
 | Array list | `12 + E × C` | `24 + E × C` |
 | Bitmap | `4 × ⌈C / 32⌉` | `4 × ⌈C / 32⌉` |
@@ -35,7 +34,7 @@ To include the items themselves, count each object once. Allow extra space for a
 
 - **Intrusive collections** — Replace the term containing `N` with `N × sizeof(your_item_type)` to include the node, payload and padding. Keep the bucket array term for hash sets and the node pointer array term for heaps.
 - **Hash maps** — The entry array takes `C × sizeof(item_map_entry)` bytes, including both keys and values. For pointer keys or values, add the size of each distinct object they reference.
-- **Queues, stacks, ring buffers, deques and array lists** — The array already includes the values. For pointers, add the size of each distinct object they reference.
+- **Queues, stacks, deques and array lists** — The array already includes the values. For pointers, add the size of each distinct object they reference.
 - **Memory pools** — The blocks already include space for the items.
 
 **Examples on x86-64**

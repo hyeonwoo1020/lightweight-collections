@@ -55,63 +55,13 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	return true;
 }
 
-/* The requested capacity must hold every live entry. Allocate before moving any data. */
-static inline bool LWC_NAME(_replace_storage)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
+/* Double a full array before insertion. The byte size is checked in init. */
+static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
 	LWC_TYPE lwc_next;
-	size_t lwc_count = lwc_self->LWC_TMPL_COUNT;
+	size_t lwc_capacity = lwc_self->LWC_TMPL_CAPACITY;
 #ifdef LWC_TMPL_CIRCULAR
 	size_t lwc_first;
 #endif
-
-	if(!LWC_NAME(_init)(&lwc_next, lwc_capacity))
-		return false;
-
-#ifdef LWC_TMPL_CIRCULAR
-	/* Copy from the head to the end, then any wrapped entries, starting at slot zero. */
-	lwc_first = lwc_self->capacity - lwc_self->head;
-	if(lwc_first > lwc_count)
-		lwc_first = lwc_count;
-
-	memcpy(lwc_next.items, lwc_self->items + lwc_self->head, lwc_first * sizeof(*lwc_self->items));
-	if(lwc_first < lwc_count)
-		memcpy(lwc_next.items + lwc_first, lwc_self->items, (lwc_count - lwc_first) * sizeof(*lwc_self->items));
-
-#else
-	memcpy(lwc_next.LWC_TMPL_ARRAY, lwc_self->LWC_TMPL_ARRAY, lwc_count * sizeof(*lwc_self->LWC_TMPL_ARRAY));
-#endif
-	lwc_next.LWC_TMPL_COUNT = lwc_count;
-	lwc_get_allocator().deallocate(lwc_self->LWC_TMPL_ARRAY);
-	*lwc_self = lwc_next;
-	return true;
-}
-
-#ifdef LWC_TMPL_RINGBUFFER
-/**
- * @brief Changes the capacity while preserving the entries and their order.
- * @param[in,out] lwc_self Collection to resize.
- * @param[in] lwc_capacity New number of usable slots.
- * @return true on success, false for missing storage, zero capacity, capacity
- *         below the entry count, size overflow or allocation failure.
- * @note Failure and equal capacity leave the collection untouched. Changing
- *       capacity copies the live entries in O(n) time and invalidates slot
- *       addresses and iterators. Both arrays coexist during the copy.
- */
-static inline bool LWC_NAME(_resize)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
-	if(lwc_self->LWC_TMPL_ARRAY == NULL)
-		return false;
-
-	if(lwc_capacity < lwc_self->count)
-		return false;
-
-	if(lwc_capacity == lwc_self->LWC_TMPL_CAPACITY)
-		return true;
-
-	return LWC_NAME(_replace_storage)(lwc_self, lwc_capacity);
-}
-#else
-/* Called before insertion. Check both doubling here and the byte size in init. */
-static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
-	size_t lwc_capacity = lwc_self->LWC_TMPL_CAPACITY;
 
 	if(lwc_self->LWC_TMPL_COUNT < lwc_capacity)
 		return true;
@@ -119,9 +69,24 @@ static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
 	if(lwc_capacity > SIZE_MAX / 2)
 		return false;
 
-	return LWC_NAME(_replace_storage)(lwc_self, lwc_capacity * 2);
-}
+	if(!LWC_NAME(_init)(&lwc_next, lwc_capacity * 2))
+		return false;
+
+#ifdef LWC_TMPL_CIRCULAR
+	/* Copy from the head to the end, then any wrapped entries, starting at slot zero. */
+	lwc_first = lwc_capacity - lwc_self->head;
+	memcpy(lwc_next.items, lwc_self->items + lwc_self->head, lwc_first * sizeof(*lwc_self->items));
+	if(lwc_self->head > 0)
+		memcpy(lwc_next.items + lwc_first, lwc_self->items, lwc_self->head * sizeof(*lwc_self->items));
+
+#else
+	memcpy(lwc_next.LWC_TMPL_ARRAY, lwc_self->LWC_TMPL_ARRAY, lwc_capacity * sizeof(*lwc_self->LWC_TMPL_ARRAY));
 #endif
+	lwc_next.LWC_TMPL_COUNT = lwc_capacity;
+	lwc_get_allocator().deallocate(lwc_self->LWC_TMPL_ARRAY);
+	*lwc_self = lwc_next;
+	return true;
+}
 
 /**
  * @brief Releases the owned array and resets the collection to its initial state.

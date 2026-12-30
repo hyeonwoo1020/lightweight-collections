@@ -23,7 +23,6 @@
 | [`LWC_HEAP`](collections/heap.md) | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
 | [`LWC_QUEUE`](collections/queue-stack.md) | 큐 타입, 항목 타입 |
 | [`LWC_STACK`](collections/queue-stack.md) | 스택 타입, 항목 타입 |
-| [`LWC_RINGBUFFER`](collections/ringbuffer.md) | 버퍼 타입, 항목 타입 |
 | [`LWC_DEQUE`](collections/deque-arraylist.md) | 덱 타입, 항목 타입 |
 | [`LWC_ARRAYLIST`](collections/deque-arraylist.md) | 리스트 타입, 항목 타입 |
 | [`LWC_BITMAP`](collections/bitmap.md) | 비트맵 타입, 비트 수 |
@@ -32,14 +31,14 @@
 - **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. [빠른 시작](../../README.ko.md#빠른-시작)의 `item_list_*` 함수는 `struct item*`를 다룹니다.
-- **배열형 자료구조** — 고정 용량 큐, 스택, 링 버퍼, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
+- **배열형 자료구조** — 고정 용량 큐, 스택, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 - **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
 - **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트, 트리, 비트맵은 선언 시 초기값만으로도 유효한 빈 상태입니다. 별도의 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
 
 ## 배열 원소 타입
 
-다섯 배열형 자료구조의 예제 파일은 각각 정수형을 사용하는 `examples_int()`와 구조체 포인터를 사용하는 `examples_struct_pointer()`를 차례로 실행합니다.
+네 가지 배열형 자료구조의 예제 파일은 각각 정수형을 사용하는 `examples_int()`와 구조체 포인터를 사용하는 `examples_struct_pointer()`를 차례로 실행합니다.
 
 고정 용량 템플릿에 대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
 
@@ -68,12 +67,10 @@ CMake에서 `-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결�
 | `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
 | `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
 | [`LWC_MEMPOOL_DYNAMIC`](collections/mempool.md) | `alloc`이 블록 `initial_capacity`개를 담은 청크를 추가합니다. 사용 중인 항목의 주소는 유지합니다. |
-| `LWC_RINGBUFFER_DYNAMIC` | `push`가 가장 오래된 항목을 덮어씁니다. 이 타입만 `resize(self, capacity)`를 제공합니다. |
 
 - **실패** — 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지합니다. 초기화와 삽입은 `false`를, 메모리 풀의 `alloc`은 `NULL`을 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
 - **배열 확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
 - **용량** — `is_full`을 제공하는 타입에서는 현재 할당된 슬롯을 모두 사용 중인지 알려 줍니다. 자동 확장 타입은 이때도 새 항목을 삽입할 수 있습니다.
-- **링 버퍼** — 용량을 직접 변경할 때 항목 수와 순서를 유지합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다.
 - **소유권** — 자료구조 본체, 호출자가 제공한 내장 노드가 있는 항목, 저장된 포인터가 가리키는 객체는 호출자가 관리합니다. 저장 공간을 사용하는 동안 [할당자](allocator.md)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열이나 메모리 풀의 청크를 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
 
 동적 해시 집합과 맵은 `initial_capacity`를 초기 버킷 수로 사용합니다. 두 타입 모두 `get_bucket_count`로 현재 버킷 수를 확인합니다. 동적 맵의 엔트리 용량은 버킷 수와 같으며 여러 키가 같은 버킷에 연결될 수 있습니다.

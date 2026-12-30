@@ -8,7 +8,6 @@
 #include <lwc/heap.h>
 #include <lwc/mempool.h>
 #include <lwc/queue.h>
-#include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
 
 #undef NDEBUG
@@ -47,9 +46,6 @@ struct job {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_ARRAYLIST_DYNAMIC(pointer_list, const int*)
-#include <lwc/template.h>
-
-#define LWC_TEMPLATE LWC_RINGBUFFER_DYNAMIC(int_buffer, int)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_MEMPOOL_DYNAMIC(sample_pool, long double)
@@ -204,115 +200,6 @@ static void test_clear_keeps_storage(void) {
 	assert(success);
 	assert(items[0] == 2);
 	int_queue_fini(&queue);
-}
-
-/* A zero-initialized collection has no owned array to resize. */
-static void test_resize_requires_initialized_storage(void) {
-	int_buffer buffer = LWC_RINGBUFFER_TMPL_INITIALIZER;
-	size_t before = requests;
-	bool resized;
-
-	resized = int_buffer_resize(&buffer, 2);
-
-	assert(!resized);
-	assert(requests == before);
-	assert(buffer.items == NULL);
-}
-
-/* Even an empty collection must keep at least one slot. */
-static void test_resize_rejects_zero_capacity_when_empty(void) {
-	int_buffer buffer;
-	int* items;
-	bool success;
-
-	success = int_buffer_init(&buffer, 1);
-	assert(success);
-	items = buffer.items;
-
-	success = int_buffer_resize(&buffer, 0);
-
-	assert(!success);
-	assert(buffer.items == items);
-	assert(buffer.capacity == 1);
-	int_buffer_fini(&buffer);
-}
-
-/* Shrinking [1, 2] to one slot would discard a live element. */
-static void test_resize_rejects_capacity_below_count(void) {
-	int_buffer buffer;
-	size_t before;
-	bool success;
-	bool overwritten;
-
-	success = int_buffer_init(&buffer, 2);
-	assert(success);
-	overwritten = int_buffer_push(&buffer, 1, NULL);
-	assert(!overwritten);
-	overwritten = int_buffer_push(&buffer, 2, NULL);
-	assert(!overwritten);
-	before = requests;
-
-	success = int_buffer_resize(&buffer, 1);
-
-	assert(!success);
-	assert(requests == before);
-	assert(buffer.capacity == 2);
-	assert(buffer.count == 2);
-	assert(buffer.items[0] == 1);
-	assert(buffer.items[1] == 2);
-	int_buffer_fini(&buffer);
-}
-
-/* Keeping the same capacity preserves the allocation and every slot address. */
-static void test_resize_equal_capacity_skips_allocation(void) {
-	int_buffer buffer;
-	int* items;
-	size_t before;
-	bool success;
-
-	success = int_buffer_init(&buffer, 2);
-	assert(success);
-	items = buffer.items;
-	before = requests;
-
-	success = int_buffer_resize(&buffer, 2);
-
-	assert(success);
-	assert(requests == before);
-	assert(buffer.items == items);
-	int_buffer_fini(&buffer);
-}
-
-/* Allocation failure leaves [2] in the second slot and keeps the original array. */
-static void test_resize_failure_preserves_old_array_and_head(void) {
-	int_buffer buffer;
-	int* items;
-	size_t before = releases;
-	bool success;
-	bool overwritten;
-
-	success = int_buffer_init(&buffer, 2);
-	assert(success);
-	overwritten = int_buffer_push(&buffer, 1, NULL);
-	assert(!overwritten);
-	overwritten = int_buffer_push(&buffer, 2, NULL);
-	assert(!overwritten);
-	success = int_buffer_pop(&buffer, NULL);
-	assert(success);
-	items = buffer.items;
-
-	fail_allocation = true;
-	success = int_buffer_resize(&buffer, 3);
-	fail_allocation = false;
-
-	assert(!success);
-	assert(releases == before);
-	assert(buffer.items == items);
-	assert(buffer.capacity == 2);
-	assert(buffer.count == 1);
-	assert(buffer.head == 1);
-	assert(buffer.items[1] == 2);
-	int_buffer_fini(&buffer);
 }
 
 /* Pushing 4 into the wrapped slots [3, 2] gives [2, 3, 4, _]. */
@@ -636,99 +523,6 @@ static void test_arraylist_growth_failure_does_not_shift_entries(void) {
 	pointer_list_fini(&list);
 }
 
-/* Explicitly shrink [1, _, _] to [1] while the buffer is only partially occupied. */
-static void test_ringbuffer_shrinks_to_live_count(void) {
-	int_buffer buffer;
-	bool success;
-	bool overwritten;
-
-	success = int_buffer_init(&buffer, 3);
-	assert(success);
-	overwritten = int_buffer_push(&buffer, 1, NULL);
-	assert(!overwritten);
-
-	success = int_buffer_resize(&buffer, 1);
-
-	assert(success);
-	assert(buffer.capacity == 1);
-	assert(buffer.count == 1);
-	assert(buffer.items[0] == 1);
-	int_buffer_fini(&buffer);
-}
-
-/* Shrinking physical slots [2, _, _, 1] to [1, 2] moves the head from 3 to 0. */
-static void test_ringbuffer_shrinks_past_the_old_head(void) {
-	int_buffer buffer;
-	bool success;
-
-	success = int_buffer_init(&buffer, 4);
-	assert(success);
-	buffer.items[3] = 1;
-	buffer.items[0] = 2;
-	buffer.head = 3;
-	buffer.count = 2;
-
-	success = int_buffer_resize(&buffer, 2);
-
-	assert(success);
-	assert(buffer.head == 0);
-	assert(int_buffer_is_full(&buffer));
-	assert(buffer.items[0] == 1);
-	assert(buffer.items[1] == 2);
-	int_buffer_fini(&buffer);
-}
-
-/* Pushing 2 replaces [1] with [2] without allocating more space. */
-static void test_ringbuffer_push_keeps_capacity(void) {
-	int_buffer buffer;
-	int evicted = 0;
-	size_t before;
-	bool success;
-	bool overwritten;
-
-	success = int_buffer_init(&buffer, 1);
-	assert(success);
-	overwritten = int_buffer_push(&buffer, 1, NULL);
-	assert(!overwritten);
-	before = requests;
-
-	overwritten = int_buffer_push(&buffer, 2, &evicted);
-
-	assert(overwritten);
-	assert(evicted == 1);
-	assert(requests == before);
-	assert(buffer.capacity == 1);
-	assert(buffer.count == 1);
-	assert(buffer.items[0] == 2);
-	int_buffer_fini(&buffer);
-}
-
-/* Push 3 into [1, 2] to get [2, 3], grow, then append 4 without overwriting 2. */
-static void test_ringbuffer_resize_after_overwrite(void) {
-	int_buffer buffer;
-	bool success;
-	bool overwritten;
-
-	success = int_buffer_init(&buffer, 2);
-	assert(success);
-	overwritten = int_buffer_push(&buffer, 1, NULL);
-	assert(!overwritten);
-	overwritten = int_buffer_push(&buffer, 2, NULL);
-	assert(!overwritten);
-	overwritten = int_buffer_push(&buffer, 3, NULL);
-	assert(overwritten);
-
-	success = int_buffer_resize(&buffer, 3);
-
-	assert(success);
-	overwritten = int_buffer_push(&buffer, 4, NULL);
-	assert(!overwritten);
-	assert(buffer.items[0] == 2);
-	assert(buffer.items[1] == 3);
-	assert(buffer.items[2] == 4);
-	int_buffer_fini(&buffer);
-}
-
 /* Grow the max-heap [2, 1] to [2, 1, 0, _] without moving jobs or changing their indices. */
 static void test_heap_growth_preserves_node_indices_and_order(void) {
 	job_heap heap = LWC_HEAP_TMPL_INITIALIZER;
@@ -1016,11 +810,6 @@ int main(void) {
 	test_init_preserves_state_on_allocation_failure();
 	test_push_doubles_a_full_queue();
 	test_clear_keeps_storage();
-	test_resize_requires_initialized_storage();
-	test_resize_rejects_zero_capacity_when_empty();
-	test_resize_rejects_capacity_below_count();
-	test_resize_equal_capacity_skips_allocation();
-	test_resize_failure_preserves_old_array_and_head();
 	test_push_grows_wrapped_queue_in_fifo_order();
 	test_fini_resets_state_and_allows_repeated_calls();
 	test_failed_push_preserves_wrapped_queue();
@@ -1034,10 +823,6 @@ int main(void) {
 	test_arraylist_grows_before_inserting_in_middle();
 	test_arraylist_invalid_insertion_does_not_grow();
 	test_arraylist_growth_failure_does_not_shift_entries();
-	test_ringbuffer_shrinks_to_live_count();
-	test_ringbuffer_shrinks_past_the_old_head();
-	test_ringbuffer_push_keeps_capacity();
-	test_ringbuffer_resize_after_overwrite();
 	test_heap_growth_preserves_node_indices_and_order();
 	test_heap_growth_failure_preserves_indices();
 	test_pool_init_allocates_one_chunk();

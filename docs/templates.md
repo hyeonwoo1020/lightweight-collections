@@ -23,7 +23,6 @@ For collections that take a key definition, choose a [built-in key](collections/
 | [`LWC_HEAP`](collections/heap.md) | Heap type, item type, node member, key definition |
 | [`LWC_QUEUE`](collections/queue-stack.md) | Queue type, item type |
 | [`LWC_STACK`](collections/queue-stack.md) | Stack type, item type |
-| [`LWC_RINGBUFFER`](collections/ringbuffer.md) | Buffer type, item type |
 | [`LWC_DEQUE`](collections/deque-arraylist.md) | Deque type, item type |
 | [`LWC_ARRAYLIST`](collections/deque-arraylist.md) | List type, item type |
 | [`LWC_BITMAP`](collections/bitmap.md) | Bitmap type, number of bits |
@@ -32,14 +31,14 @@ For collections that take a key definition, choose a [built-in key](collections/
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
-- **Array-backed collections** — The fixed-capacity queues, stacks, ring buffers, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
+- **Array-backed collections** — The fixed-capacity queues, stacks, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
 - **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
 
 ## Array element types
 
-The queue, stack, ring buffer, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`.
+The queue, stack, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`.
 
 For the fixed-capacity templates with an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
 
@@ -68,12 +67,10 @@ Call `init(self, initial_capacity)` with a positive size.
 | `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
 | `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
 | [`LWC_MEMPOOL_DYNAMIC`](collections/mempool.md) | `alloc` adds another chunk of `initial_capacity` blocks. Live item addresses stay valid. |
-| `LWC_RINGBUFFER_DYNAMIC` | `push` overwrites the oldest entry. Only this type provides `resize(self, capacity)`. |
 
 - **Failure** — Size overflow or allocation failure leaves the collection unchanged. Initialization and insertion return `false`. Pool allocation returns `NULL`. Duplicate keys and invalid insertion indices fail before allocation.
 - **Array growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
 - **Capacity** — Where available, `is_full` reports whether all current slots are occupied. A growing collection can still accept another entry.
-- **Ring buffer** — Explicit resizing preserves count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, a size below the count, overflow or allocation failure returns `false` without changes.
 - **Ownership** — The caller manages the collection object, caller-supplied intrusive items and objects referenced by stored pointers. Keep the [allocator](allocator.md) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays or pool chunks and restores the zero initializer. Repeated calls are safe.
 
 Dynamic hash sets and maps use `initial_capacity` as the initial bucket count. Both expose `get_bucket_count`. A dynamic map's entry capacity equals its bucket count. Multiple keys can share a bucket.

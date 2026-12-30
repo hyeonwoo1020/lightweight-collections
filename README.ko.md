@@ -64,7 +64,6 @@ cc -std=c99 -Iinclude main.c src/linkedlist.c -o demo
 |---|---|---|---|
 | [FIFO 큐](docs/ko/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | 헤더만 사용 | [이벤트 처리](examples/src/queue.c) |
 | [LIFO 스택](docs/ko/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | 헤더만 사용 | [실행 취소](examples/src/stack.c) |
-| [링 버퍼](docs/ko/collections/ringbuffer.md) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | 헤더만 사용 | [최근 이벤트 기록](examples/src/ringbuffer.c) |
 | [양방향 큐(덱)](docs/ko/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | 헤더만 사용 | [작업 처리 순서](examples/src/deque.c) |
 | [배열 리스트](docs/ko/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | 헤더만 사용 | [장치 삭제](examples/src/arraylist.c) |
 | [고정 크기 비트맵](docs/ko/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | 헤더만 사용 | [채널 상태 저장](examples/src/bitmap.c) |
@@ -101,7 +100,7 @@ cc -std=c99 -Iinclude examples/src/hashmap.c src/hashset.c -o hashmap
 
 `_DYNAMIC` 템플릿이나 문자열 인터닝을 사용하려면 CMake 구성 시 `-DLWC_ENABLE_ALLOCATOR=ON`을 지정합니다. 직접 빌드할 때는 모든 소스 파일에 `-DLWC_ENABLE_ALLOCATOR`를 지정하고 `src/allocator.c`를 한 번만 컴파일합니다.
 
-최근 항목 N개를 유지하려면 [링 버퍼](docs/ko/collections/ringbuffer.md)를 사용하세요. `push`는 항상 새 항목을 삽입하고 가장 오래된 항목을 덮어썼을 때만 `true`를 반환합니다. 동적 링 버퍼도 `resize`를 호출해야 용량을 늘릴 수 있습니다.
+최근 항목 N개를 유지하려면 용량이 N인 [고정 용량 큐](docs/ko/collections/queue-stack.md)를 사용하세요. 큐가 가득 차면 `pop`으로 가장 오래된 항목을 꺼낸 뒤 `push`로 새 항목을 추가합니다.
 
 [동적 큐 예제](docs/ko/templates.md#동적-큐-예제) · [자료구조별 확장 규칙](docs/ko/templates.md#동적-저장-공간) · [할당자 설정](docs/ko/allocator.md)
 

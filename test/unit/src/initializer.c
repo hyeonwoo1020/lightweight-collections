@@ -14,7 +14,6 @@
 #include <lwc/mempool.h>
 #include <lwc/queue.h>
 #include <lwc/rbtree.h>
-#include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
 #include <lwc/tree.h>
 
@@ -61,9 +60,6 @@ struct item {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_STACK(int_stack, int)
-#include <lwc/template.h>
-
-#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_DEQUE(int_deque, int)
@@ -192,16 +188,6 @@ static void test_stack_initializer(void) {
 	assert(stack.count == 0);
 }
 
-/* The ring buffer starts at index zero without storage or entries. */
-static void test_ringbuffer_initializer(void) {
-	static int_buffer buffer = LWC_RINGBUFFER_TMPL_INITIALIZER;
-
-	assert(buffer.items == NULL);
-	assert(buffer.capacity == 0);
-	assert(buffer.count == 0);
-	assert(buffer.head == 0);
-}
-
 /* The deque starts at index zero without storage or entries. */
 static void test_deque_initializer(void) {
 	static int_deque deque = LWC_DEQUE_TMPL_INITIALIZER;
@@ -251,7 +237,6 @@ int main(void) {
 	test_heap_initializer();
 	test_queue_initializer();
 	test_stack_initializer();
-	test_ringbuffer_initializer();
 	test_deque_initializer();
 	test_arraylist_initializer();
 	test_bitmap_initializer();

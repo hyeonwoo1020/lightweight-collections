@@ -17,7 +17,6 @@
 #include <lwc/mempool.h>
 #include <lwc/queue.h>
 #include <lwc/rbtree.h>
-#include <lwc/ringbuffer.h>
 #include <lwc/stack.h>
 #include <lwc/strintern.h>
 #include <lwc/tree.h>
@@ -78,9 +77,6 @@ struct record {
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_STACK(int_stack, int)
-#include <lwc/template.h>
-
-#define LWC_TEMPLATE LWC_RINGBUFFER(int_buffer, int)
 #include <lwc/template.h>
 
 #define LWC_TEMPLATE LWC_DEQUE(int_deque, int)
@@ -197,14 +193,6 @@ static void test_stack_object_and_slot_sizes(void) {
 	assert(sizeof(stack.items[0]) == 4);
 }
 
-/* Check the circular buffer object and the integer stored in each slot. */
-static void test_ringbuffer_object_and_slot_sizes(void) {
-	int_buffer buffer;
-
-	assert(sizeof(buffer) == (is_32_bit ? 16u : 32u));
-	assert(sizeof(buffer.items[0]) == 4);
-}
-
 /* Check the deque object and the integer stored in each slot. */
 static void test_deque_object_and_slot_sizes(void) {
 	int_deque deque;
@@ -301,7 +289,6 @@ int main(void) {
 	test_queue_with_one_hundred_slots();
 	test_pointer_queue_with_one_hundred_slots();
 	test_stack_object_and_slot_sizes();
-	test_ringbuffer_object_and_slot_sizes();
 	test_deque_object_and_slot_sizes();
 	test_arraylist_object_and_slot_sizes();
 	test_bitmap_contains_only_the_word_array();

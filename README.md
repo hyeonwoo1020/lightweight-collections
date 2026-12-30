@@ -64,7 +64,6 @@ With [CMake](#cmake), link `lwc::lwc` once.
 |---|---|---|---|
 | [FIFO queue](docs/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | Header only | [Event processing](examples/src/queue.c) |
 | [LIFO stack](docs/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | Header only | [Undo history](examples/src/stack.c) |
-| [Ring buffer](docs/collections/ringbuffer.md) | [`<lwc/ringbuffer.h>`](include/lwc/ringbuffer.h) | Header only | [Recent events](examples/src/ringbuffer.c) |
 | [Double-ended queue](docs/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | Header only | [Job scheduling](examples/src/deque.c) |
 | [Array list](docs/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | Header only | [Device removal](examples/src/arraylist.c) |
 | [Fixed-size bitmap](docs/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | Header only | [Channel flags](examples/src/bitmap.c) |
@@ -101,7 +100,7 @@ Array-backed collections copy each value into a slot. Intrusive collections link
 
 To use `_DYNAMIC` templates or string interning, configure CMake with `-DLWC_ENABLE_ALLOCATOR=ON`. If you compile directly, pass `-DLWC_ENABLE_ALLOCATOR` to each compilation and compile `src/allocator.c` once.
 
-If you need the latest N entries, use a [ring buffer](docs/collections/ringbuffer.md). Its `push` always inserts and returns `true` only when it overwrites the oldest entry. Even a dynamic ring buffer grows only when you call `resize`.
+To keep the latest N entries, use a [fixed-capacity queue](docs/collections/queue-stack.md) with N slots. When the queue is full, call `pop` to remove the oldest entry before calling `push`.
 
 [Dynamic queue example](docs/templates.md#dynamic-queue-example) · [Growth rules](docs/templates.md#dynamic-storage) · [Custom allocator](docs/allocator.md)
 

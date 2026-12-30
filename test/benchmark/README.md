@@ -51,7 +51,6 @@ build flags. Disable sanitizers and coverage when measuring performance.
 | Hash set, hash map, red-black tree and AVL tree | In the `default` scenario, insert shuffled even keys, look up each stored key and look up each adjacent odd key. Remove by key in the map and by known node in the other collections. The set and map use `n / 2 + 1` buckets. |
 | Binary heap | Insert shuffled priorities, pop in ascending order. |
 | Queue and stack | Push to capacity, then pop in FIFO or LIFO order. |
-| Ring buffer | Use `push` to fill the buffer and then overwrite every slot. Pop the replacements in FIFO order. |
 | Deque | Push at the front, pop at the back. |
 | Array list | Append, read shuffled indices, repeatedly swap-remove at index zero. |
 | Memory pool and C allocator | Allocate all blocks, then free them in reverse order. Each `malloc` requests `sizeof(int_pool_block)` bytes. Pool initialization is excluded. |
