@@ -11,7 +11,7 @@ Selected collections can grow automatically when you enable the [allocator](docs
 
 ## Quick start
 
-Save this as `main.c` in the repository root. Each item contains its own list node, so the list can link the two items directly. The program prints each value and removes the item as it goes.
+Save this as `main.c` in the repository root. Each item contains its own list node, so the list can link the two items directly. The program prints each value and [removes the current item](docs/templates.md#iterator-invalidation) as it goes.
 
 ```c
 #include <lwc/linkedlist.h>

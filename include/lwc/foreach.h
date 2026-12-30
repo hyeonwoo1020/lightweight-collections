@@ -26,9 +26,11 @@
  *       pointer is NULL after normal completion. Both `break` and `continue`
  *       work as in a regular for loop.
  * @note Place nested invocations on separate lines and use distinct item variables.
- * @note Follow the collection's iterator rules when modifying it. A linked
- *       list permits removing the current element if its successor stays
- *       linked and alive. Unlink an item from all lists before freeing it.
+ * @note Writing through a returned slot preserves the iterator. Structural
+ *       changes invalidate it unless the collection explicitly permits them.
+ *       After invalidation, use `break` to exit before the next `prefix_iter_next` call.
+ * @note A linked list permits removing the current element if its successor
+ *       stays linked and alive. Unlink an item from all lists before freeing it.
  */
 #define LWC_FOREACH(prefix, self, item) \
 	LWC_FOREACH_EXPAND(prefix, (self), (item), __LINE__)

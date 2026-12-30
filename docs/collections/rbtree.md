@@ -18,7 +18,7 @@ struct item {
 - **Keys** — All [built-in keys](hashset.md#built-in-keys) work with trees. Remove an item before changing its key, then reinsert it.
 - **Custom order** — Use `LWC_KEY_ORDERED(type, member, compare_fn)` for a tree alone or [`LWC_KEY_CUSTOM`](hashset.md#custom-keys) to share a key definition with a hash set.
 - **Search order** — The key comparator defines “less” and “greater”. In descending numeric order, `find_less` returns the nearest larger number.
-- **Traversal** — `LWC_FOREACH` visits items in key order. You may remove the current item. Other changes invalidate the iterator.
+- **Traversal** — `LWC_FOREACH` visits items in key order. You may remove the current item. Other structural changes [invalidate the iterator](../templates.md#iterator-invalidation).
 
 | Call | Behavior |
 |---|---|

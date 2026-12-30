@@ -120,8 +120,8 @@ void lwc_hashset_get_iter(const struct lwc_hashset* self, struct lwc_hashset_ite
  * @brief Returns the next node and advances the iterator.
  * @param[in,out] iter Iterator initialized by lwc_hashset_get_iter().
  * @return The next node, or NULL when exhausted.
- * @note You may remove the returned node before advancing. Other changes to
- *       the set invalidate the iterator.
+ * @note You may remove the returned node before advancing. Other structural
+ *       changes invalidate the iterator.
  */
 struct lwc_hashset_node* lwc_hashset_iter_next(struct lwc_hashset_iter* iter);
 

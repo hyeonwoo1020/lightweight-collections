@@ -141,7 +141,7 @@ void lwc_avltree_get_iter(const struct lwc_avltree* self, struct lwc_avltree_ite
  * @param[in,out] iter Iterator initialized by lwc_avltree_get_iter().
  * @return The next node, or NULL when exhausted.
  * @note The iterator saves the successor before returning. You may remove
- *       the returned node. Other changes to the tree invalidate the iterator.
+ *       the returned node. Other structural changes invalidate the iterator.
  */
 struct lwc_avltree_node* lwc_avltree_iter_next(struct lwc_avltree_iter* iter);
 

@@ -172,8 +172,8 @@ void lwc_heap_get_iter(const struct lwc_heap* self, struct lwc_heap_iter* iter);
  * @brief Returns the next node and advances the iterator.
  * @param[in,out] iter Iterator initialized by lwc_heap_get_iter().
  * @return The next node or NULL when exhausted.
- * @note Any change to the heap invalidates its iterators, including removal
- *       of the current node.
+ * @note Insertion, removal (even of the current node), clearing the heap
+ *       and calling lwc_heap_update() invalidate all iterators.
  */
 struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
 
@@ -206,8 +206,8 @@ struct lwc_heap_node* lwc_heap_iter_next(struct lwc_heap_iter* iter);
  *       item_heap_get_top and item_heap_pop return an item pointer or NULL.
  *       Pass a linked item to item_heap_remove or item_heap_update. Call
  *       item_heap_update immediately after changing that item's priority.
- * @note LWC_FOREACH visits items in array order. Keep the heap unchanged
- *       during traversal.
+ * @note LWC_FOREACH visits items in array order. Insertion, removal, clear
+ *       and priority updates invalidate iterators.
  */
 #define LWC_HEAP(heap_type, item_type, node_member, key) \
 	("lwc/tmpl/heap.h", heap_type, item_type, node_member, key, 0)

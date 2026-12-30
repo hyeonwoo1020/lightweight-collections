@@ -139,7 +139,7 @@ void lwc_rbtree_get_iter(const struct lwc_rbtree* self, struct lwc_rbtree_iter* 
  * @param[in,out] iter Iterator initialized by lwc_rbtree_get_iter().
  * @return The next node, or NULL when exhausted.
  * @note The iterator saves the successor before returning. You may remove
- *       the returned node. Other changes to the tree invalidate the iterator.
+ *       the returned node. Other structural changes invalidate the iterator.
  */
 struct lwc_rbtree_node* lwc_rbtree_iter_next(struct lwc_rbtree_iter* iter);
 

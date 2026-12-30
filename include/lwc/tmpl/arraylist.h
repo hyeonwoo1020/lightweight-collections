@@ -310,7 +310,8 @@ static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)
  * @brief Returns the next entry and advances the iterator.
  * @param[in,out] lwc_iter Iterator initialized by the generated get_iter function.
  * @return The next slot address or NULL when exhausted.
- * @note Any change to the list invalidates its iterators.
+ * @note You may write through the returned slot or call set_at and continue
+ *       iterating. Insertion, removal and clear invalidate all iterators.
  */
 static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
 	const LWC_TYPE* lwc_self = lwc_iter->self;

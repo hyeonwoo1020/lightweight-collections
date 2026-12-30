@@ -1,6 +1,6 @@
 # Collection templates
 
-[All collections](../README.md#collections) · [Finding a generated function](#finding-a-generated-function) · [Dynamic storage](#dynamic-storage) · [Allocator configuration](allocator.md) · [한국어](ko/templates.md)
+[All collections](../README.md#collections) · [Finding a generated function](#finding-a-generated-function) · [Iterator invalidation](#iterator-invalidation) · [Dynamic storage](#dynamic-storage) · [Allocator configuration](allocator.md) · [한국어](ko/templates.md)
 
 1. Include the collection's public header.
 2. Define the item type, or choose the bit count for a bitmap. Only intrusive collections require an embedded node.
@@ -58,7 +58,22 @@ Use a separate output variable of type `T` for lookups and removals. The example
 
 - **Lookup** — `get_first`, `get_last`, `get_top` and `get_at` copy the stored value to the output and return `true` without removing the entry. A stored `0` or `NULL` is a valid result. If the entry is missing or the output argument is `NULL`, the call returns `false` and leaves any supplied output unchanged.
 - **Removal** — `pop` and `remove` operations return `true` on success and copy the removed value to the output. Pass `NULL` to discard the value. Failure returns `false` and leaves the collection and output unchanged.
-- **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct item**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
+- **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct item**`. You can write through it and continue iterating. After insertion or removal, the slot may be unused or hold a different value.
+
+## Iterator invalidation
+
+The same rules apply to [`LWC_FOREACH`](../include/lwc/foreach.h) and direct calls to `*_iter_next`.
+
+- **Value changes** — You can keep iterating after writing to an occupied slot, calling `set_at` on an array list or calling `update` on a hash map. In intrusive collections, you can change an item's data as long as its embedded node, key and priority stay unchanged.
+- **Structural changes** — Insertion, removal, `clear`, storage growth and rehashing invalidate iterators. A heap's `update` also invalidates iterators because it can move items. Reinitializing the collection or calling `fini` invalidates all existing iterators.
+
+| Collection | Removal and detachment allowed during traversal |
+|---|---|
+| [Doubly linked list](collections/linkedlist.md), [singly linked list](collections/forwardlist.md) | Remove the current item and keep its successor linked and alive. |
+| [Hash set](collections/hashset.md), [hash map](collections/hashmap.md), [AVL tree](collections/avltree.md), [red-black tree](collections/rbtree.md) | Remove only the current item. In a hash map, remove the current entry by key. |
+| [N-ary tree](collections/tree.md) | Detach the current item only in postorder. `LWC_FOREACH` uses preorder. |
+
+Once an iterator is invalid, do not call `*_iter_next` on it again. Exit `LWC_FOREACH` with `break` and start a new traversal if needed.
 
 ## Why array-backed collections use headers
 

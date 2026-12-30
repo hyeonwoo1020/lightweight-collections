@@ -30,7 +30,7 @@ The queue uses a circular array. The stack stores entries in consecutive slots s
 - **Ownership** — Keep the array available. For the pointer examples, keep each object alive while referenced. Duplicate and null pointers are allowed.
 - **Boundary cases** — `push` returns `false` when full. On an empty collection, `pop` and all element getters return `false` and leave the output unchanged.
 - **State** — Both collections provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
-- **Traversal** — Changes invalidate iterators. Traversal takes O(n) time. Each individual operation takes O(1).
+- **Traversal** — You can write through a slot and keep iterating. A successful `push` or `pop`, or a call to `clear`, [invalidates iterators](../templates.md#iterator-invalidation). Traversal takes O(n) time. Each individual operation takes O(1).
 
 **[Retrying a push](../../examples/basic/src/queue.c)** — With `1` and `2` in a two-slot queue, pushing `3` fails. Pop `1` and retry the push. The next two calls to `pop` return `2` and `3`.
 

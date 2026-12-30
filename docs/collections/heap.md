@@ -16,7 +16,7 @@ struct item {
 
 - **Storage** — Supply an array such as `struct lwc_heap_node* nodes[3]`. Its length limits the number of items. Keep the array alive at a fixed address. Each embedded node tracks its array index.
 - **Order** — `LWC_KEY_UINT_ASC(key)` creates a min-heap that pops the smallest key first. `LWC_KEY_UINT_DESC(key)` creates a max-heap that pops the largest key first. Equal keys are allowed, with no guarantee of insertion order.
-- **Traversal** — `LWC_FOREACH` visits occupied slots in array order. Any change to the heap invalidates the iterator. To process items in priority order, call `pop` repeatedly.
+- **Traversal** — `LWC_FOREACH` visits occupied slots in array order. Insertion, removal, `clear` and priority changes via `update` [invalidate iterators](../templates.md#iterator-invalidation). To process items in priority order, call `pop` repeatedly.
 
 | Call | Behavior |
 |---|---|

@@ -24,7 +24,7 @@ The deque stores entries in a circular array. The array list keeps the first `co
 - **Insertion and replacement** — Return `true` on success. An invalid index or insertion into a full list or deque returns `false` and preserves all entries.
 - **Lookup and removal** — With `struct item* item`, both `item_list_get_at(&list, 1, &item)` and `item_list_remove_at(&list, 1, &item)` copy the pointer at index 1 to `item` and return `true`. Only `remove_at` removes the entry. Both return `false` if the index is out of range.
 - **State** — Both provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` empties the collection without writing to the array.
-- **Traversal** — `LWC_FOREACH` visits entries from first to last in O(n) time. Changes invalidate iterators.
+- **Traversal** — `LWC_FOREACH` visits entries from first to last in O(n) time. You can write through a slot or call `set_at` on an array list and keep iterating. Insertion, removal and `clear` [invalidate iterators](../templates.md#iterator-invalidation).
 
 | Operation | Deque | Array list | Worst-case time |
 |---|---|---|---|

@@ -7,7 +7,7 @@
 - **Collisions** — Separate chaining allows multiple items per bucket.
 - **Keys** — Equal keys must have the same hash. Remove an item before changing its key, then reinsert it.
 - **Traversal** — `LWC_FOREACH` visits buckets in ascending index order, newest item first within each bucket.
-- **Removal during traversal** — You may remove the current item. Other changes to the set invalidate the iterator.
+- **Removal during traversal** — You may remove the current item. Other structural changes [invalidate the iterator](../templates.md#iterator-invalidation).
 
 ## Typed API
 
