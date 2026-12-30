@@ -30,7 +30,7 @@
 
 static const bool is_32_bit = sizeof(void*) == 4;
 
-/* Keep the quick-start item separate so its padding is part of the example. */
+/* Match the linked list example so the item size includes its padding. */
 struct item {
 	int value;
 	struct lwc_linkedlist_node node;
@@ -105,8 +105,8 @@ static void test_linkedlist_object_and_node_sizes(void) {
 	assert(sizeof(struct lwc_linkedlist_node) == (is_32_bit ? 8u : 16u));
 }
 
-/* The two quick-start items already include their nodes and alignment padding. */
-static void test_quick_start_list_with_two_items(void) {
+/* The two list items already include their nodes and alignment padding. */
+static void test_linkedlist_with_two_items(void) {
 	assert(sizeof(struct item) == (is_32_bit ? 12u : 24u));
 	assert(sizeof(item_list) + sizeof(struct item[2]) == (is_32_bit ? 36u : 72u));
 }
@@ -156,7 +156,15 @@ static void test_heap_object_node_and_slot_sizes(void) {
 	assert(sizeof(struct lwc_heap_node*) == (is_32_bit ? 4u : 8u));
 }
 
-/* Count all 100 integer slots in the README queue example, even when empty. */
+/* The quick start reserves all four slots even though it pushes only two values. */
+static void test_quick_start_queue_with_four_slots(void) {
+	int_queue queue;
+	int buffer[4];
+
+	assert(sizeof(queue) + sizeof(buffer) == (is_32_bit ? 32u : 48u));
+}
+
+/* Count all 100 integer slots in the memory guide example, even when empty. */
 static void test_queue_with_one_hundred_slots(void) {
 	int_queue queue;
 
@@ -266,7 +274,7 @@ static void test_strintern_object_and_entry_sizes(void) {
 
 int main(void) {
 	test_linkedlist_object_and_node_sizes();
-	test_quick_start_list_with_two_items();
+	test_linkedlist_with_two_items();
 	test_forwardlist_object_and_node_sizes();
 	test_tree_object_and_node_sizes();
 	test_hashset_object_node_and_bucket_sizes();
@@ -274,6 +282,7 @@ int main(void) {
 	test_rbtree_object_and_node_sizes();
 	test_avltree_object_and_node_sizes();
 	test_heap_object_node_and_slot_sizes();
+	test_quick_start_queue_with_four_slots();
 	test_queue_with_one_hundred_slots();
 	test_pointer_queue_with_one_hundred_slots();
 	test_stack_object_and_slot_sizes();

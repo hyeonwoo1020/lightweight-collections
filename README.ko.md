@@ -8,52 +8,48 @@
 
 > [!IMPORTANT]
 > 아직 정식 릴리스 전입니다. 개발 과정에서 공개 API가 변경될 수 있으며, 하위 호환성을 보장하지 않습니다.
-> 컬렉션은 [템플릿](docs/ko/templates.md)으로 선언해 사용합니다. 생성된 함수에는 항목 포인터를 전달하고 메모리 풀에는 템플릿이 생성한 블록 배열을 사용합니다.
 
 ## 빠른 시작
 
-저장소 루트에 다음 코드를 `main.c`로 저장합니다. 각 항목에 노드를 내장해 리스트가 두 항목을 직접 연결합니다. 프로그램은 리스트를 순회하면서 값을 출력하고 [현재 항목을 삭제합니다](docs/ko/templates.md#반복자-무효화).
+저장소 루트에 다음 코드를 `main.c`로 저장합니다. 정수 네 개를 담을 수 있는 배열을 큐의 저장 공간으로 사용합니다.
 
 ```c
-#include <lwc/linkedlist.h>
+#include <lwc/queue.h>
 
 #include <stdio.h>
 
-struct item {
-	int value;
-	struct lwc_linkedlist_node node;
-};
-
-#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
+#define LWC_TEMPLATE LWC_QUEUE(int_queue, int)
 #include <lwc/template.h>
 
 int main(void) {
-	item_list list;
-	struct item one = { .value = 1 };
-	struct item two = { .value = 2 };
-	struct item* item;
+	int_queue queue;
+	int buffer[4];
+	int value;
 
-	item_list_init(&list);
-	item_list_add_last(&list, &one);
-	item_list_add_last(&list, &two);
+	int_queue_init(&queue, buffer, 4);
+	int_queue_push(&queue, 10);
+	int_queue_push(&queue, 20);
 
-	LWC_FOREACH(item_list, &list, item) {
-		printf("%d\n", item->value);
-		item_list_remove(&list, item);
+	while(int_queue_pop(&queue, &value)) {
+		printf("%d\n", value);
 	}
 
 	return 0;
 }
 ```
 
-C99 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더가 필요합니다. 다음 명령을 실행하면 `1`과 `2`가 한 줄씩 출력됩니다.
+고정 용량 큐는 헤더만 있으면 됩니다. C99 컴파일러로 다음 명령을 실행하면 `10`과 `20`이 넣은 순서대로 한 줄씩 출력됩니다.
 
 ```sh
 cc -std=c99 -Iinclude main.c -o demo
 ./demo
 ```
 
-`LWC_LINKEDLIST`에 리스트 타입 이름, 항목 타입, 노드 멤버 이름을 차례로 지정합니다. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 `item_list` 타입과 `item_list_*` 함수가 생성됩니다. [다른 타입을 선언할 때](docs/ko/templates.md)도 `#define`과 `#include`를 한 쌍으로 작성합니다.
+`LWC_QUEUE(int_queue, int)`의 첫 번째 인자는 큐 타입의 이름이고 두 번째 인자는 저장할 값의 타입입니다. [`<lwc/template.h>`](include/lwc/template.h)를 포함하면 `int_queue` 타입과 `int_queue_*` 함수가 생성됩니다.
+
+`int_queue_push`는 큐의 뒤에 값을 추가합니다. 큐가 가득 차면 `false`를 반환합니다. `int_queue_pop`은 맨 앞의 값을 꺼내 `value`에 저장합니다. 빈 큐에서 호출하면 `false`를 반환하므로 반복문이 끝납니다.
+
+[템플릿 사용법](docs/ko/templates.md) · [큐가 가득 찼을 때 처리하기](examples/basic/src/queue.c) · [연결 리스트 예제](docs/ko/collections/linkedlist.md)
 
 ## 자료구조 목록
 

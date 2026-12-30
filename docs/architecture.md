@@ -2,7 +2,7 @@
 
 [Quick start](../README.md#quick-start) · [Using templates](templates.md) · [Linked list](#appending-an-item-to-a-linked-list) · [Queue](#how-queues-and-deques-share-a-circular-array) · [Key operations](#selecting-key-operations) · [한국어](ko/architecture.md)
 
-Search the repository for `item_list_add_last` from the [quick start](../README.md#quick-start) and you will find calls to it. Where is the definition? The example supplies the name `item_list`, and the preprocessor appends `_add_last` to form the function name.
+Search the repository for `int_queue_push` from the [quick start](../README.md#quick-start) and you will find calls to it. Where is the definition? The example supplies the name `int_queue`, and the preprocessor appends `_push` to form the function name.
 
 The **linked list** and **queue** examples show how two collections can share a template implementation. The **hash set** shows how generated functions call separately compiled code.
 

@@ -8,52 +8,48 @@ Selected collections can grow automatically when you enable the [allocator](docs
 
 > [!IMPORTANT]
 > This project is still in development. The public API may change before the first release, and backward compatibility is not guaranteed.
-> Use [templates](docs/templates.md) to declare collections. Pass item pointers to the generated functions and use the generated block type for pool storage.
 
 ## Quick start
 
-Save this as `main.c` in the repository root. Each item contains its own list node, so the list can link the two items directly. The program prints each value and [removes the current item](docs/templates.md#iterator-invalidation) as it goes.
+Save this as `main.c` in the repository root. The queue uses an array you provide to store up to four integers.
 
 ```c
-#include <lwc/linkedlist.h>
+#include <lwc/queue.h>
 
 #include <stdio.h>
 
-struct item {
-	int value;
-	struct lwc_linkedlist_node node;
-};
-
-#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct item, node)
+#define LWC_TEMPLATE LWC_QUEUE(int_queue, int)
 #include <lwc/template.h>
 
 int main(void) {
-	item_list list;
-	struct item one = { .value = 1 };
-	struct item two = { .value = 2 };
-	struct item* item;
+	int_queue queue;
+	int buffer[4];
+	int value;
 
-	item_list_init(&list);
-	item_list_add_last(&list, &one);
-	item_list_add_last(&list, &two);
+	int_queue_init(&queue, buffer, 4);
+	int_queue_push(&queue, 10);
+	int_queue_push(&queue, 20);
 
-	LWC_FOREACH(item_list, &list, item) {
-		printf("%d\n", item->value);
-		item_list_remove(&list, item);
+	while(int_queue_pop(&queue, &value)) {
+		printf("%d\n", value);
 	}
 
 	return 0;
 }
 ```
 
-Run these commands with a C99 compiler and standard C headers, including `<stdint.h>`. The program prints `1` and `2` on separate lines.
+The fixed-capacity queue needs only the headers. Run these commands with a C99 compiler. The program prints `10` and `20` on separate lines, in the order they entered the queue.
 
 ```sh
 cc -std=c99 -Iinclude main.c -o demo
 ./demo
 ```
 
-`LWC_LINKEDLIST` names the list type, the item type and the node member. Including [`<lwc/template.h>`](include/lwc/template.h) generates `item_list` and its `item_list_*` functions. Repeat the `#define` and `#include` pair for each [typed collection](docs/templates.md).
+In `LWC_QUEUE(int_queue, int)`, `int_queue` names the queue type and `int` specifies the type of each value. Including [`<lwc/template.h>`](include/lwc/template.h) generates the `int_queue` type and its `int_queue_*` functions.
+
+`int_queue_push` adds a value at the back of the queue and returns `false` if the queue is full. `int_queue_pop` removes the front value and stores it in `value`. Calling it on an empty queue returns `false` and ends the loop.
+
+[Using templates](docs/templates.md) · [Handling a full queue](examples/basic/src/queue.c) · [Linked list example](docs/collections/linkedlist.md)
 
 ## Collections
 

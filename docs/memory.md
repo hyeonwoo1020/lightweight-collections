@@ -39,7 +39,8 @@ To include the items themselves, count each object once. Allow extra space for a
 
 **Examples on x86-64**
 
-- The [quick start](../README.md#quick-start) uses 24 bytes for `item_list` and 24 bytes for each `struct item`. The list and its two items total 72 bytes. Each item already includes its 16-byte node.
+- In the [quick start](../README.md#quick-start), `int_queue` and `int buffer[4]` together use `32 + 4 × 4 = 48` bytes.
+- The [linked list example](collections/linkedlist.md) uses 24 bytes for `item_list` and 24 bytes for each `struct item`. The list and its two items total 72 bytes. Each item already includes its 16-byte node.
 - A 100-slot queue of `int` values needs `32 + 4 × 100 = 432` bytes. For `int*`, the queue and array need `32 + 8 × 100 = 832` bytes, plus the referenced integers.
 
 ## Node lifetime

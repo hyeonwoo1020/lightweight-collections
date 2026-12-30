@@ -30,7 +30,7 @@ For collections that take a key definition, choose a [built-in key](collections/
 
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion. Each example is a separate program, so several examples reuse names such as `item_list`. Give each generated type a distinct name when combining examples in one file.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
-- **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
+- **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `int_queue_push` takes an `int` value.
 - **Array-backed collections** — Fixed-capacity queues, stacks, deques and array lists are [header-only](#why-array-backed-collections-use-headers). The second template argument specifies the [element type](#array-element-types) stored in each slot.
 - **Linked lists, heaps and memory pools** — Both linked lists, fixed-capacity heaps and fixed pools need only the headers. Dynamic heaps and pools also require `src/lwc_allocator.c`.
 - **Balanced trees** — AVL and red-black trees share the [typed API implementation](../include/lwc/internal/binary_tree.h). Each tree uses its own node type and balancing code in [`lwc_avltree.c`](../src/lwc_avltree.c) or [`lwc_rbtree.c`](../src/lwc_rbtree.c).
