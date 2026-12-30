@@ -42,7 +42,7 @@ static bool examples_int(void) {
 }
 
 struct item {
-	const char* name;
+	int value;
 };
 
 #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
@@ -52,8 +52,8 @@ static bool examples_struct_pointer(void) {
 	item_map map;
 	item_map_bucket buckets[3];
 	item_map_entry entries[2];
-	struct item sensor = { "sensor" };
-	struct item motor = { "motor" };
+	struct item one = { .value = 1 };
+	struct item two = { .value = 2 };
 	struct item* item;
 	const item_map_entry* entry;
 
@@ -61,28 +61,29 @@ static bool examples_struct_pointer(void) {
 		return false;
 
 	/* Two keys in bucket 0 refer to the same object. */
-	if(!item_map_insert(&map, 42, &sensor))
+	if(!item_map_insert(&map, 42, &one))
 		return false;
 
-	if(!item_map_insert(&map, 45, &sensor))
+	if(!item_map_insert(&map, 45, &one))
 		return false;
 
-	/* Discard one mapping and reuse its slot. The other key still refers to the sensor. */
+	/* Remove key 42 and reuse its slot. Key 45 still points to one. */
 	if(!item_map_remove(&map, 42, NULL))
 		return false;
 
 	if(!item_map_insert(&map, 7, NULL))
 		return false;
 
-	/* Assign the motor to the key reserved with a NULL value. */
-	if(!item_map_update(&map, 7, &motor))
+	/* Replace the NULL value at key 7 with a pointer to two. */
+	if(!item_map_update(&map, 7, &two))
 		return false;
 
 	if(item_map_find(&map, 45, &item) && item != NULL)
-		printf("Found %s for key 45\n", item->name);
+		printf("Found %d for key 45\n", item->value);
 
 	LWC_FOREACH(item_map, &map, entry) {
-		printf("%u -> %s\n", entry->key, entry->value->name);
+		item = entry->value;
+		printf("%u -> %d\n", entry->key, item->value);
 	}
 
 	return true;

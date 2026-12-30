@@ -22,17 +22,17 @@ struct item {
 
 | Call | Behavior |
 |---|---|
-| `item_tree_insert(&tree, &item)` | Returns `true` on insertion. Equal keys return `false` and leave the original item in place. |
-| `item_tree_remove(&tree, &item)` | Unlinks the specified item and rebalances the tree. |
+| `item_tree_insert(&tree, &one)` | Returns `true` on insertion. Equal keys return `false` and leave the original item in place. |
+| `item_tree_remove(&tree, &one)` | Unlinks the specified item and rebalances the tree. |
 | `item_tree_find(&tree, key)` | Returns the matching item or `NULL`. |
 | `item_tree_find_less(&tree, key)` | Returns the last item with a key < `key`, or `NULL`. |
 | `item_tree_find_less_equal(&tree, key)` | Returns the last item with a key ≤ `key`, or `NULL`. |
 | `item_tree_find_greater_equal(&tree, key)` | Returns the first item with a key ≥ `key`, or `NULL`. |
 | `item_tree_find_greater(&tree, key)` | Returns the first item with a key > `key`, or `NULL`. |
 | `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | Return the first or last item, or `NULL` if empty. |
-| `item_tree_get_prev(&item)`, `item_tree_get_next(&item)` | Return the previous or next item, or `NULL` at the boundary. |
+| `item_tree_get_prev(&one)`, `item_tree_get_next(&one)` | Return the previous or next item, or `NULL` at the boundary. |
 
-**[Range example](../../examples/src/rbtree.c)** — Insert `30, 10, 40, 20`. To visit keys in `[15, 30]`, start at `find_greater_equal(15)` and follow `get_next` until reaching `find_greater(30)`. This visits `20` and `30` and stops before `40`. In descending order, start at `find_greater_equal(30)` and stop before `find_greater(15)` to visit `30` then `20`.
+**[Range search](../../examples/src/rbtree.c)** — Insert `3, 1, 4, 2`. To visit keys in `[2, 3]`, start at `find_greater_equal(2)` and follow `get_next` until reaching `find_greater(3)`. This visits `2` and `3` and stops before `4`. In descending order, start at `find_greater_equal(3)` and stop before `find_greater(2)` to visit `3` then `2`.
 
 **Base API** — Start with `parent = NULL` and `link = &tree.root`. While `*link` is non-NULL, set `parent = *link`, compare keys, reject duplicates and choose `&parent->left` or `&parent->right` as the next link. At the empty link, call `lwc_rbtree_insert(&tree, parent, link, node)`.
 

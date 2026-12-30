@@ -29,7 +29,7 @@
  * @code{.c}
  * #include <lwc/hashmap.h>
  *
- * struct item { int data; };
+ * struct item { int value; };
  *
  * #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
  * #include <lwc/template.h>

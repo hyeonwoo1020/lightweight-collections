@@ -2,50 +2,50 @@
 
 #include <stdio.h>
 
-struct job {
-	const char* name;
+struct item {
+	int value;
 };
 
-#define LWC_TEMPLATE LWC_MEMPOOL(job_pool, struct job)
+#define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
 #include <lwc/template.h>
 
 int main(void) {
-	job_pool pool;
-	job_pool_block blocks[2];
-	struct job* sample;
-	struct job* log;
-	struct job* send;
+	item_pool pool;
+	item_pool_block blocks[2];
+	struct item* one;
+	struct item* two;
+	struct item* three;
 
-	if(!job_pool_init(&pool, blocks, 2))
+	if(!item_pool_init(&pool, blocks, 2))
 		return 1;
 
-	sample = job_pool_alloc(&pool);
-	log = job_pool_alloc(&pool);
-	if(sample == NULL)
+	one = item_pool_alloc(&pool);
+	two = item_pool_alloc(&pool);
+	if(one == NULL)
 		return 1;
 
-	if(log == NULL)
+	if(two == NULL)
 		return 1;
 
-	sample->name = "sample";
-	log->name = "log";
-	printf("allocated: %s, %s\n", sample->name, log->name);
+	one->value = 1;
+	two->value = 2;
+	printf("Allocated: %d, %d\n", one->value, two->value);
 
-	send = job_pool_alloc(&pool);
-	if(send != NULL)
+	three = item_pool_alloc(&pool);
+	if(three != NULL)
 		return 1;
 
-	printf("third allocation: NULL (pool empty)\n");
-	job_pool_free(&pool, sample);
-	send = job_pool_alloc(&pool);
-	if(send == NULL)
+	printf("Third allocation: NULL (pool empty)\n");
+	item_pool_free(&pool, one);
+	three = item_pool_alloc(&pool);
+	if(three == NULL)
 		return 1;
 
-	send->name = "send";
-	printf("%s reused the sample block: %s\n", send->name, send == sample ? "yes" : "no");
+	three->value = 3;
+	printf("Item %d reused the first block: %s\n", three->value, three == one ? "yes" : "no");
 
-	job_pool_free(&pool, log);
-	job_pool_free(&pool, send);
-	printf("pool empty after returning both blocks: %s\n", job_pool_is_empty(&pool) ? "yes" : "no");
+	item_pool_free(&pool, two);
+	item_pool_free(&pool, three);
+	printf("Pool empty after returning both blocks: %s\n", item_pool_is_empty(&pool) ? "yes" : "no");
 	return 0;
 }

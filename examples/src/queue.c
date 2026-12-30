@@ -26,36 +26,36 @@ static void examples_int(void) {
 	}
 }
 
-struct event {
-	const char* name;
+struct item {
+	int value;
 };
 
-#define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event*)
+#define LWC_TEMPLATE LWC_QUEUE(item_queue, struct item*)
 #include <lwc/template.h>
 
 static void examples_struct_pointer(void) {
-	event_queue queue;
-	struct event* items[2];
-	struct event connect = { .name = "connect" };
-	struct event send = { .name = "send" };
-	struct event close = { .name = "close" };
-	struct event* event;
+	item_queue queue;
+	struct item* items[2];
+	struct item one = { .value = 1 };
+	struct item two = { .value = 2 };
+	struct item three = { .value = 3 };
+	struct item* item;
 
-	event_queue_init(&queue, items, 2);
-	event_queue_push(&queue, &connect);
-	event_queue_push(&queue, &send);
+	item_queue_init(&queue, items, 2);
+	item_queue_push(&queue, &one);
+	item_queue_push(&queue, &two);
 
-	/* Process the oldest event to free a slot, then retry the new event. */
-	if(!event_queue_push(&queue, &close)) {
-		if(!event_queue_pop(&queue, &event))
+	/* The queue is full. Pop 1 and retry pushing 3 to get [2, 3]. */
+	if(!item_queue_push(&queue, &three)) {
+		if(!item_queue_pop(&queue, &item))
 			return;
 
-		printf("%s\n", event->name);
-		event_queue_push(&queue, &close);
+		printf("%d\n", item->value);
+		item_queue_push(&queue, &three);
 	}
 
-	while(event_queue_pop(&queue, &event)) {
-		printf("%s\n", event->name);
+	while(item_queue_pop(&queue, &item)) {
+		printf("%d\n", item->value);
 	}
 }
 

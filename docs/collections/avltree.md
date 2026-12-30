@@ -18,4 +18,4 @@ struct item {
 - **Balance** — Each node stores its parent, children and a signed balance factor (right subtree height minus left subtree height). After insertion or removal, the factor is −1, 0 or 1 at every node.
 - **Cost** — With constant-time comparisons, insertion, removal and lookup take O(log n) worst-case time. Updates follow parent links and use O(1) extra space. A full traversal takes O(n) time.
 
-**[Score thresholds](../../examples/src/avltree.c)** — Insert Bronze at 0, Silver at 100 and Gold at 200. For a score of 150, `find_less_equal` returns Silver and `find_greater` returns Gold, 50 points away. In descending order, `find_greater_equal(150)` finds Silver and traversal visits Gold, Silver and Bronze.
+**[Finding neighboring keys](../../examples/src/avltree.c)** — Insert `1`, `2` and `4`. In ascending order, `find_less_equal(3)` finds `2` and `find_greater(3)` finds `4`. In descending order, traversal visits `4 → 2 → 1`, so `find_greater_equal(3)` finds `2`, the first key at or below `3`.

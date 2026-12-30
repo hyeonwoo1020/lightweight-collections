@@ -35,12 +35,12 @@
  * @code{.c}
  * #include <lwc/arraylist.h>
  *
- * struct event { int id; };
+ * struct item { int value; };
  *
- * #define LWC_TEMPLATE LWC_ARRAYLIST(event_list, struct event)
+ * #define LWC_TEMPLATE LWC_ARRAYLIST(item_list, struct item*)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event values to event_list_init.
+ * @note Pass an array of struct item pointers to item_list_init.
  *       LWC_FOREACH visits entries in index order.
  */
 #define LWC_ARRAYLIST(list_type, item_type) \

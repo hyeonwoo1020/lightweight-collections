@@ -2,36 +2,36 @@
 
 #include <stdio.h>
 
-struct job {
-	const char* name;
+struct item {
+	int value;
 	struct lwc_forwardlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_FORWARDLIST(job_queue, struct job, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 
 int main(void) {
-	job_queue queue;
-	struct job sample = { .name = "sample" };
-	struct job log = { .name = "log" };
-	struct job encode = { .name = "encode" };
-	struct job send = { .name = "send" };
-	struct job* job;
+	item_list list;
+	struct item one = { .value = 1 };
+	struct item two = { .value = 2 };
+	struct item three = { .value = 3 };
+	struct item four = { .value = 4 };
+	struct item* item;
 
-	job_queue_init(&queue);
-	job_queue_add_last(&queue, &sample);
-	job_queue_add_last(&queue, &log);
-	job_queue_add_last(&queue, &send);
+	item_list_init(&list);
+	item_list_add_last(&list, &one);
+	item_list_add_last(&list, &two);
+	item_list_add_last(&list, &four);
 
-	/* Replace log with encode while keeping send at the end of the queue. */
-	job = job_queue_remove_after(&queue, &sample);
-	if(job != NULL)
-		printf("Cancelled %s\n", job->name);
+	/* Remove 2 from [1, 2, 4], then insert 3 after 1 to get [1, 3, 4]. */
+	item = item_list_remove_after(&list, &one);
+	if(item != NULL)
+		printf("Removed %d\n", item->value);
 
-	job_queue_insert_after(&queue, &sample, &encode);
+	item_list_insert_after(&list, &one, &three);
 
-	while((job = job_queue_remove_first(&queue)) != NULL) {
-		printf("Running %s\n", job->name);
+	while((item = item_list_remove_first(&list)) != NULL) {
+		printf("%d\n", item->value);
 	}
 
 	return 0;

@@ -28,14 +28,14 @@ For collections that take a key definition, choose a [built-in key](collections/
 | [`LWC_BITMAP`](collections/bitmap.md) | Bitmap type, number of bits |
 | [`LWC_MEMPOOL`](collections/mempool.md) | Pool type, item type |
 
-- **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
+- **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion. Each example is a separate program, so several examples reuse names such as `item_list`. Give each generated type a distinct name when combining examples in one file.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
 - **Array-backed collections** — Fixed-capacity queues, stacks, deques and array lists are [header-only](#why-array-backed-collections-use-headers). The second template argument specifies the [element type](#array-element-types) stored in each slot.
 - **Balanced trees** — AVL and red-black trees share the [typed API implementation](../include/lwc/tmpl/common/binary_tree.h). Each tree uses its own node type and balancing code in [`lwc_avltree.c`](../src/lwc_avltree.c) or [`lwc_rbtree.c`](../src/lwc_rbtree.c).
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
-- **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
+- **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `item_queue_init(&queue, items, 2)` supplies two slots.
 
 ## Finding a generated function
 
@@ -45,20 +45,20 @@ In the [queue example](../examples/src/queue.c), `LWC_QUEUE(int_queue, int)` fro
 
 ## Array element types
 
-The queue, stack, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`.
+The queue, stack, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`. The pointer examples declare `struct item one = { .value = 1 };`, store `&one` in the array and use `struct item* item` for lookups.
 
 For the fixed-capacity templates with an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
 
 | Queue template | Storage | Push | Lookup | Pop |
 |---|---|---|---|---|
 | [`LWC_QUEUE(int_queue, int)`](../examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
-| [`LWC_QUEUE(event_queue, struct event*)`](../examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `event_queue_get_first(&queue, &item)` | `event_queue_pop(&queue, &item)` |
+| [`LWC_QUEUE(item_queue, struct item*)`](../examples/src/queue.c) | `struct item* items[2]` | `item_queue_push(&queue, &one)` | `item_queue_get_first(&queue, &item)` | `item_queue_pop(&queue, &item)` |
 
-Use a separate output variable of type `T` for lookups and removals. The examples above use `int value` and `struct event* item`.
+Use a separate output variable of type `T` for lookups and removals. The examples above use `int value` and `struct item* item`.
 
 - **Lookup** — `get_first`, `get_last`, `get_top` and `get_at` copy the stored value to the output and return `true` without removing the entry. A stored `0` or `NULL` is a valid result. If the entry is missing or the output argument is `NULL`, the call returns `false` and leaves any supplied output unchanged.
 - **Removal** — `pop` and `remove` operations return `true` on success and copy the removed value to the output. Pass `NULL` to discard the value. Failure returns `false` and leaves the collection and output unchanged.
-- **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct event**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
+- **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct item**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
 
 ## Why array-backed collections use headers
 

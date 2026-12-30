@@ -25,46 +25,46 @@ static void examples_int(void) {
 		printf("Now at index 1: %d\n", value);
 }
 
-struct device {
-	const char* name;
+struct item {
+	int value;
 };
 
-#define LWC_TEMPLATE LWC_ARRAYLIST(device_list, struct device*)
+#define LWC_TEMPLATE LWC_ARRAYLIST(item_list, struct item*)
 #include <lwc/template.h>
 
 static void examples_struct_pointer(void) {
-	device_list devices;
-	struct device* items[4];
-	struct device led = { .name = "led" };
-	struct device fan = { .name = "fan" };
-	struct device sensor = { .name = "sensor" };
-	struct device motor = { .name = "motor" };
-	struct device* removed;
-	struct device* device;
-	struct device** slot;
+	item_list list;
+	struct item* items[4];
+	struct item one = { .value = 1 };
+	struct item two = { .value = 2 };
+	struct item three = { .value = 3 };
+	struct item four = { .value = 4 };
+	struct item* removed;
+	struct item* item;
+	struct item** slot;
 
-	device_list_init(&devices, items, 4);
-	device_list_add_last(&devices, &led);
-	device_list_add_last(&devices, &sensor);
-	device_list_add_last(&devices, &motor);
-	device_list_insert_at(&devices, 1, &fan);
+	item_list_init(&list, items, 4);
+	item_list_add_last(&list, &one);
+	item_list_add_last(&list, &three);
+	item_list_add_last(&list, &four);
+	item_list_insert_at(&list, 1, &two);
 
-	/* Remove the fan in order, then restore it at the same index. */
-	if(!device_list_remove_at(&devices, 1, &removed))
+	/* Removing 2 shifts the remaining entries left to give [1, 3, 4]. */
+	if(!item_list_remove_at(&list, 1, &removed))
 		return;
 
-	if(device_list_get_at(&devices, 1, &device) && device != NULL)
-		printf("after remove_at: %s\n", device->name);
+	if(item_list_get_at(&list, 1, &item) && item != NULL)
+		printf("after remove_at: %d\n", item->value);
 
-	device_list_insert_at(&devices, 1, removed);
+	item_list_insert_at(&list, 1, removed);
 
-	/* Removing the fan in constant time moves the motor into its slot. */
-	device_list_swap_remove_at(&devices, 1, NULL);
-	if(device_list_get_at(&devices, 1, &device) && device != NULL)
-		printf("after swap_remove_at: %s\n", device->name);
+	/* Removing 2 by swapping in the last entry gives [1, 4, 3]. */
+	item_list_swap_remove_at(&list, 1, NULL);
+	if(item_list_get_at(&list, 1, &item) && item != NULL)
+		printf("after swap_remove_at: %d\n", item->value);
 
-	LWC_FOREACH(device_list, &devices, slot) {
-		printf("%s\n", (*slot)->name);
+	LWC_FOREACH(item_list, &list, slot) {
+		printf("%d\n", (*slot)->value);
 	}
 }
 

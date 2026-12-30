@@ -22,34 +22,34 @@ static void examples_int(void) {
 	}
 }
 
-struct job {
-	const char* name;
+struct item {
+	int value;
 };
 
-#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job*)
+#define LWC_TEMPLATE LWC_DEQUE(item_deque, struct item*)
 #include <lwc/template.h>
 
 static void examples_struct_pointer(void) {
-	job_deque jobs;
-	struct job* items[3];
-	struct job sample = { .name = "sample" };
-	struct job log = { .name = "log" };
-	struct job alarm = { .name = "alarm" };
-	struct job* job;
+	item_deque deque;
+	struct item* items[3];
+	struct item one = { .value = 1 };
+	struct item two = { .value = 2 };
+	struct item three = { .value = 3 };
+	struct item* item;
 
-	job_deque_init(&jobs, items, 3);
-	job_deque_push_last(&jobs, &sample);
-	job_deque_push_last(&jobs, &log);
-	job_deque_push_first(&jobs, &alarm);
+	item_deque_init(&deque, items, 3);
+	item_deque_push_last(&deque, &two);
+	item_deque_push_last(&deque, &three);
+	item_deque_push_first(&deque, &one);
 
-	/* Cancel the last job, then run the urgent job first. */
-	if(!job_deque_pop_last(&jobs, &job))
+	/* Pop 3 from the back of [1, 2, 3], then 1 and 2 from the front. */
+	if(!item_deque_pop_last(&deque, &item))
 		return;
 
-	printf("cancel %s\n", job->name);
+	printf("pop_last returned %d\n", item->value);
 
-	while(job_deque_pop_first(&jobs, &job)) {
-		printf("run %s\n", job->name);
+	while(item_deque_pop_first(&deque, &item)) {
+		printf("pop_first returned %d\n", item->value);
 	}
 }
 

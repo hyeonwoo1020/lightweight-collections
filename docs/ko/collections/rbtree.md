@@ -22,17 +22,17 @@ struct item {
 
 | 호출 | 동작 |
 |---|---|
-| `item_tree_insert(&tree, &item)` | 삽입 성공 시 `true` 반환. 키가 중복되면 기존 항목을 유지하고 `false` 반환 |
-| `item_tree_remove(&tree, &item)` | 지정한 항목의 연결을 해제하고 트리 균형 조정 |
+| `item_tree_insert(&tree, &one)` | 삽입 성공 시 `true` 반환. 키가 중복되면 기존 항목을 유지하고 `false` 반환 |
+| `item_tree_remove(&tree, &one)` | 지정한 항목의 연결을 해제하고 트리 균형 조정 |
 | `item_tree_find(&tree, key)` | 키가 일치하는 항목 또는 `NULL` 반환 |
 | `item_tree_find_less(&tree, key)` | 키가 `key`보다 작은 마지막 항목 또는 `NULL` 반환 |
 | `item_tree_find_less_equal(&tree, key)` | 키가 `key` 이하인 마지막 항목 또는 `NULL` 반환 |
 | `item_tree_find_greater_equal(&tree, key)` | 키가 `key` 이상인 첫 항목 또는 `NULL` 반환 |
 | `item_tree_find_greater(&tree, key)` | 키가 `key`보다 큰 첫 항목 또는 `NULL` 반환 |
 | `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | 첫 항목 또는 마지막 항목 반환. 빈 트리이면 `NULL` 반환 |
-| `item_tree_get_prev(&item)`, `item_tree_get_next(&item)` | 이전 또는 다음 항목 반환. 해당 항목이 없으면 `NULL` 반환 |
+| `item_tree_get_prev(&one)`, `item_tree_get_next(&one)` | 이전 또는 다음 항목 반환. 해당 항목이 없으면 `NULL` 반환 |
 
-**[범위 검색 예제](../../../examples/src/rbtree.c)** — `30, 10, 40, 20`을 삽입합니다. `[15, 30]` 범위를 조회하려면 `find_greater_equal(15)`부터 `get_next`로 이동하면서 `find_greater(30)` 직전까지 방문합니다. 결과는 `20`, `30`이고 `40`에서 멈춥니다. 내림차순에서는 `find_greater_equal(30)`부터 `find_greater(15)` 직전까지 방문하면 `30`, `20` 순서로 조회됩니다.
+**[범위 검색 예제](../../../examples/src/rbtree.c)** — `3, 1, 4, 2`를 삽입합니다. `[2, 3]` 범위를 조회하려면 `find_greater_equal(2)`부터 `get_next`로 이동하면서 `find_greater(3)` 직전까지 방문합니다. 결과는 `2`, `3`이고 `4`에서 멈춥니다. 내림차순에서는 `find_greater_equal(3)`부터 `find_greater(2)` 직전까지 방문하면 `3`, `2` 순서로 조회됩니다.
 
 **기본 API** — `parent = NULL`, `link = &tree.root`로 시작합니다. `*link`가 `NULL`이 아닌 동안 `parent = *link`로 갱신하고 키를 비교합니다. 중복 키는 거부하고, 비교 결과에 따라 `&parent->left` 또는 `&parent->right`로 이동합니다. 빈 위치에서 `lwc_rbtree_insert(&tree, parent, link, node)`를 호출합니다.
 

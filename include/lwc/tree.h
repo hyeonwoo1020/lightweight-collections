@@ -255,19 +255,19 @@ struct lwc_tree_node* lwc_tree_iter_next(struct lwc_tree_iter* iter);
  * @code{.c}
  * #include <lwc/tree.h>
  *
- * struct device {
- *     const char* name;
+ * struct item {
+ *     int value;
  *     struct lwc_tree_node node;
  * };
  *
- * #define LWC_TEMPLATE LWC_TREE(device_tree, struct device, node)
+ * #define LWC_TEMPLATE LWC_TREE(item_tree, struct item, node)
  * #include <lwc/template.h>
  * @endcode
  * @note Generated functions use item pointers in place of node pointers.
- *       device_tree_from_node returns the enclosing item or NULL for a NULL node.
- *       Initialize each new node with {0} or device_tree_init_node(&item).
- * @note LWC_FOREACH visits items in preorder. Use device_tree_get_postorder_iter
- *       and device_tree_iter_next to detach items from the leaves up.
+ *       item_tree_from_node returns the enclosing item or NULL for a NULL node.
+ *       Initialize each new node with {0} or item_tree_init_node(&one).
+ * @note LWC_FOREACH visits items in preorder. Use item_tree_get_postorder_iter
+ *       and item_tree_iter_next to detach items from the leaves up.
  */
 #define LWC_TREE(tree_type, item_type, node_member) \
 	("lwc/tmpl/tree.h", tree_type, item_type, node_member, (), 0)

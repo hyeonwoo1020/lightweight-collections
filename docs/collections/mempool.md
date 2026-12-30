@@ -7,32 +7,32 @@ A fixed pool hands out equal-sized blocks from a caller-owned buffer. The pool s
 ```c
 #include <lwc/mempool.h>
 
-struct job {
-    int id;
+struct item {
+    int value;
 };
 
-#define LWC_TEMPLATE LWC_MEMPOOL(job_pool, struct job)
+#define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
 #include <lwc/template.h>
 
 int main(void) {
-    job_pool pool;
-    job_pool_block blocks[2];
-    struct job* job;
+    item_pool pool;
+    item_pool_block blocks[2];
+    struct item* item;
 
-    if(!job_pool_init(&pool, blocks, 2))
+    if(!item_pool_init(&pool, blocks, 2))
         return 1;
 
-    job = job_pool_alloc(&pool);
-    if(job == NULL)
+    item = item_pool_alloc(&pool);
+    if(item == NULL)
         return 1;
 
-    job->id = 7;
-    job_pool_free(&pool, job);
+    item->value = 1;
+    item_pool_free(&pool, item);
     return 0;
 }
 ```
 
-- **Typed storage** — The generated `job_pool_block` union provides space and alignment for both a job and a free link, even for items smaller than a pointer. `job_pool` embeds a `struct lwc_mempool` and uses `sizeof(job_pool_block)` as the block size.
+- **Typed storage** — The generated `item_pool_block` union provides space and alignment for both an item and a free link, even for items smaller than a pointer. `item_pool` embeds a `struct lwc_mempool` and uses `sizeof(item_pool_block)` as the block size.
 - **Byte buffers** — Call `lwc_mempool_init(&pool, buf, block_size, capacity)` with a `struct lwc_mempool` and at least `block_size * capacity` writable bytes. The block size must be at least `sizeof(void*)`. The buffer needs no pointer alignment.
 - **Linking** — Both APIs use the same implementation. Link against `lwc` or compile [`src/lwc_mempool.c`](../../src/lwc_mempool.c) with your program.
 - **Initialization** — `init` links the blocks in array order, overwriting the first `sizeof(void*)` bytes of each block. Both APIs reject a `NULL` buffer, zero capacity and total sizes exceeding `SIZE_MAX` without changing the pool or buffer.
@@ -41,7 +41,7 @@ int main(void) {
 - **Reset** — Unlink all items and call `init` again with the same arguments. This invalidates all previous allocations and restarts allocation at the first block. Never pass an invalidated pointer to `free`.
 - **Status** — `is_empty` returns true when no free blocks remain. Keep any allocation counts you need in the caller.
 
-**[Block reuse example](../../examples/src/mempool.c)** — Allocate both blocks for `sample` and `log`. A third allocation returns `NULL`. Return the `sample` block and check that `send` gets the same address. Returning `log` and `send` makes both blocks available again.
+**[Block reuse](../../examples/src/mempool.c)** — Allocate both blocks for `one` and `two`. A third allocation returns `NULL`. Return the first block and try again. The pool gives `three` the same address that `one` held. Returning `two` and `three` makes both blocks available again.
 
 ## Dynamic memory pool
 

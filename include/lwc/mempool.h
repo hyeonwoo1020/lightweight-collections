@@ -96,16 +96,16 @@ bool lwc_mempool_is_empty(const struct lwc_mempool* self);
  * @code{.c}
  * #include <lwc/mempool.h>
  *
- * struct event { int id; };
+ * struct item { int value; };
  *
- * #define LWC_TEMPLATE LWC_MEMPOOL(event_pool, struct event)
+ * #define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of event_pool_block to event_pool_init. Each block
- *       is a union of the item and a free link. event_pool_alloc returns
- *       a struct event pointer for use with event_pool_free.
+ * @note Pass an array of item_pool_block to item_pool_init. Each block
+ *       is a union of the item and a free link. item_pool_alloc returns
+ *       a struct item pointer for use with item_pool_free.
  * @note The generated type embeds a struct lwc_mempool. Its initializer
- *       passes sizeof(event_pool_block) to lwc_mempool_init().
+ *       passes sizeof(item_pool_block) to lwc_mempool_init().
  */
 #define LWC_MEMPOOL(pool_type, item_type) \
 	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 0)

@@ -6,23 +6,23 @@
 #include <lwc/arraylist.h>
 #include <lwc/deque.h>
 
-struct job {
-    int id;
+struct item {
+    int value;
 };
 
-#define LWC_TEMPLATE LWC_DEQUE(job_deque, struct job*)
+#define LWC_TEMPLATE LWC_DEQUE(item_deque, struct item*)
 #include <lwc/template.h>
 
-#define LWC_TEMPLATE LWC_ARRAYLIST(job_list, struct job*)
+#define LWC_TEMPLATE LWC_ARRAYLIST(item_list, struct item*)
 #include <lwc/template.h>
 ```
 
 덱은 원형 배열에 항목을 저장합니다. 배열 리스트는 배열의 첫 칸부터 `count`개를 연속으로 사용합니다. 두 자료구조 모두 인덱스는 0부터 시작하며 용량은 고정됩니다.
 
-- **저장 공간** — 자료구조마다 별도의 배열을 준비합니다. 예를 들어 작업 포인터 3개를 저장하려면 `struct job* items[3]`을 사용합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
-- **초기화** — `job_deque_init(&jobs, deque_items, 3)`과 `job_list_init(&list, list_items, 3)`은 각각 세 칸을 모두 사용할 수 있는 빈 자료구조를 만듭니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
+- **저장 공간** — 덱에 `struct item* deque_items[3]`을, 배열 리스트에 `struct item* list_items[4]`를 준비합니다. 사용 중에는 배열의 주소를 유지합니다. 같은 포인터를 여러 번 넣을 수 있으며, 마지막으로 남은 포인터를 제거할 때까지 항목을 유지합니다.
+- **초기화** — `item_deque_init(&deque, deque_items, 3)`으로 세 칸짜리 덱을, `item_list_init(&list, list_items, 4)`로 네 칸짜리 배열 리스트를 초기화합니다. 배열이 `NULL`이거나 용량이 0이면 기존 상태를 유지하고 `false`를 반환합니다.
 - **삽입과 교체** — 성공하면 `true`를 반환합니다. 인덱스가 범위를 벗어나거나 가득 찬 상태에서 삽입하면 기존 상태를 유지하고 `false`를 반환합니다.
-- **조회와 삭제** — `struct job* job`을 선언하고 `job_list_get_at(&list, 1, &job)`이나 `job_list_remove_at(&list, 1, &job)`을 호출하면 인덱스 1의 포인터를 `job`에 복사하고 `true`를 반환합니다. `remove_at`만 해당 원소를 삭제합니다. 인덱스가 범위를 벗어나면 두 함수 모두 `false`를 반환합니다.
+- **조회와 삭제** — `struct item* item`을 선언하고 `item_list_get_at(&list, 1, &item)`이나 `item_list_remove_at(&list, 1, &item)`을 호출하면 인덱스 1의 포인터를 `item`에 복사하고 `true`를 반환합니다. `remove_at`만 해당 원소를 삭제합니다. 인덱스가 범위를 벗어나면 두 함수 모두 `false`를 반환합니다.
 - **상태 관리** — 두 자료구조 모두 `get_count`, `get_capacity`, `is_empty`, `is_full`을 제공합니다. `clear`는 배열 내용을 그대로 두고 자료구조를 비웁니다.
 - **순회** — `LWC_FOREACH`는 첫 항목부터 마지막 항목까지 O(n)에 순회합니다. 자료구조를 변경하면 반복자가 무효화됩니다.
 
@@ -38,6 +38,6 @@ struct job {
 | 순서를 유지하며 삭제 | — | `remove_at(&list, index, &item)` | O(n) |
 | 삭제한 자리에 마지막 항목 이동 | — | `swap_remove_at(&list, index, &item)` | O(1) |
 
-**[작업 덱](../../../examples/src/deque.c)** — `sample`과 `log`를 맨 뒤에 추가한 뒤 `alarm`을 맨 앞에 추가합니다. `pop_last`로 `log`를 취소하고 `pop_first`를 두 번 호출하면 `alarm`, `sample` 순서로 작업을 꺼냅니다.
+**[덱의 양 끝 사용](../../../examples/src/deque.c)** — `2`와 `3`을 뒤에 넣고 `1`을 앞에 넣으면 `[1, 2, 3]`이 됩니다. `pop_last`로 `3`을 꺼낸 뒤 `pop_first`를 두 번 호출하면 `1`, `2` 순서로 꺼냅니다.
 
-**[장치 배열 리스트](../../../examples/src/arraylist.c)** — `[led, fan, sensor, motor]`에서 인덱스 1을 삭제합니다. 첫 삭제에서는 `fan`을 받아 다시 넣고, 두 번째 삭제에서는 출력 인자에 `NULL`을 전달합니다. `remove_at`은 `[led, sensor, motor]`를, `swap_remove_at`은 `[led, motor, sensor]`를 남깁니다.
+**[배열 리스트의 두 가지 삭제 방식](../../../examples/src/arraylist.c)** — `[1, 2, 3, 4]`에서 `remove_at`으로 인덱스 1의 항목을 삭제하면 `[1, 3, 4]`가 남습니다. 같은 위치에 `2`를 다시 넣고 `swap_remove_at`으로 삭제하면 마지막 항목이 빈자리를 채워 `[1, 4, 3]`이 됩니다.

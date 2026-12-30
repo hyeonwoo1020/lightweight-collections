@@ -28,14 +28,14 @@
 | [`LWC_BITMAP`](collections/bitmap.md) | 비트맵 타입, 비트 수 |
 | [`LWC_MEMPOOL`](collections/mempool.md) | 풀 타입, 항목 타입 |
 
-- **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
+- **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다. 예제는 각각 독립된 프로그램이므로 `item_list` 같은 이름을 재사용합니다. 한 파일에서 여러 타입을 생성할 때는 서로 다른 이름을 지정합니다.
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. [빠른 시작](../../README.ko.md#빠른-시작)의 `item_list_*` 함수는 `struct item*`를 다룹니다.
 - **배열형 자료구조** — 고정 용량 큐, 스택, 덱, 배열 리스트는 [헤더만으로 사용할 수 있습니다](#배열형-자료구조를-헤더에-구현한-이유). 템플릿의 두 번째 인자로 각 슬롯에 저장할 [원소 타입](#배열-원소-타입)을 지정합니다.
 - **균형 트리** — AVL 트리와 레드 블랙 트리는 [타입별 API 구현](../../include/lwc/tmpl/common/binary_tree.h)을 공유합니다. 두 트리는 서로 다른 노드 타입을 사용하며, 균형 조정은 각각 [`lwc_avltree.c`](../../src/lwc_avltree.c)와 [`lwc_rbtree.c`](../../src/lwc_rbtree.c)에서 처리합니다.
 - **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
 - **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
-- **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트, 트리, 비트맵은 선언 시 초기값만으로도 유효한 빈 상태입니다. 별도의 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
+- **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트, 트리, 비트맵은 선언 시 초기값만으로도 유효한 빈 상태입니다. 별도의 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `item_queue_init(&queue, items, 2)`가 성공하면 두 칸을 사용할 수 있습니다.
 
 ## 생성된 함수의 구현 찾기
 
@@ -45,20 +45,20 @@
 
 ## 배열 원소 타입
 
-네 가지 배열형 자료구조의 예제 파일은 각각 정수형을 사용하는 `examples_int()`와 구조체 포인터를 사용하는 `examples_struct_pointer()`를 차례로 실행합니다.
+큐, 스택, 덱, 배열 리스트 예제는 정수를 저장하는 `examples_int()`와 구조체 포인터를 저장하는 `examples_struct_pointer()`를 차례로 실행합니다. 포인터 예제에서 `one`은 `struct item one = { .value = 1 };`로 선언한 항목입니다. 배열에는 `&one`을 저장하고 조회 결과는 `struct item* item`으로 받습니다.
 
 고정 용량 템플릿에 대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
 
 | 큐 템플릿 | 저장 공간 | 삽입 | 조회 | 삭제 |
 |---|---|---|---|---|
 | [`LWC_QUEUE(int_queue, int)`](../../examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
-| [`LWC_QUEUE(event_queue, struct event*)`](../../examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `event_queue_get_first(&queue, &item)` | `event_queue_pop(&queue, &item)` |
+| [`LWC_QUEUE(item_queue, struct item*)`](../../examples/src/queue.c) | `struct item* items[2]` | `item_queue_push(&queue, &one)` | `item_queue_get_first(&queue, &item)` | `item_queue_pop(&queue, &item)` |
 
-조회와 삭제에 사용할 출력 변수는 저장 배열과 별도로 `T` 타입으로 선언합니다. 위 예에서는 각각 `int value`와 `struct event* item`을 사용합니다.
+조회와 삭제에 사용할 출력 변수는 저장 배열과 별도로 `T` 타입으로 선언합니다. 위 예에서는 각각 `int value`와 `struct item* item`을 사용합니다.
 
 - **조회** — `get_first`, `get_last`, `get_top`, `get_at`은 원소를 삭제하지 않고 저장된 값을 출력 변수에 복사한 뒤 `true`를 반환합니다. 저장된 값이 `0`이나 `NULL`이어도 조회는 성공합니다. 원소가 없거나 출력 인자가 `NULL`이면 `false`를 반환하며, 전달한 출력 변수의 값은 바뀌지 않습니다.
 - **삭제** — `pop`과 `remove` 계열 함수는 성공하면 삭제한 값을 출력 변수에 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 실패하면 자료구조와 출력값을 그대로 두고 `false`를 반환합니다.
-- **순회** — `LWC_FOREACH`는 `int*`나 `struct event**`와 같은 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 자료구조를 변경하면 해당 슬롯이 비거나 다른 값이 들어갈 수 있습니다.
+- **순회** — `LWC_FOREACH`는 `int*`나 `struct item**`와 같은 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 자료구조를 변경하면 해당 슬롯이 비거나 다른 값이 들어갈 수 있습니다.
 
 ## 배열형 자료구조를 헤더에 구현한 이유
 

@@ -2,7 +2,7 @@
 
 [All collections](../../README.md#collections) · [`hashmap.h`](../../include/lwc/hashmap.h) · [한국어](../ko/collections/hashmap.md)
 
-Pass the key and value separately. Each generated entry stores both, so the value needs no key or link. The second template argument is the exact type of `entry->value`. The [example](../../examples/src/hashmap.c) stores integer counts under string keys and a shared sensor pointer under keys `42` and `45`.
+Pass the key and value separately. Each generated entry stores both, so the value needs no key or link. The second template argument is the exact type of `entry->value`. The [example](../../examples/src/hashmap.c) stores integer counts under string keys and the same pointer, `&one`, under keys `42` and `45`.
 
 ```c
 #include <lwc/hashmap.h>
@@ -11,7 +11,7 @@ Pass the key and value separately. Each generated entry stores both, so the valu
 #include <lwc/template.h>
 
 struct item {
-	const char* name;
+	int value;
 };
 
 #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
@@ -27,8 +27,8 @@ struct item {
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | Initializes an empty map. Returns `false` for a `NULL` array or zero size, leaving the map and arrays unchanged. |
 | `item_map_get_bucket_count(&map)` | Returns the number of buckets. |
-| `item_map_insert(&map, 42, &sensor)` | Copies the value and returns `true`. A duplicate key or a full map returns `false` and preserves existing entries. |
-| `item_map_update(&map, 42, &motor)` | Replaces only the value and returns `true`, even when full. A missing key returns `false` and leaves the map unchanged. |
+| `item_map_insert(&map, 42, &one)` | Copies the value and returns `true`. A duplicate key or a full map returns `false` and preserves existing entries. |
+| `item_map_update(&map, 42, &two)` | Replaces only the value and returns `true`, even when full. A missing key returns `false` and leaves the map unchanged. |
 | `item_map_contains(&map, 42)` | Returns `true` if the key exists, without copying the value. |
 | `item_map_find(&map, 42, &item)` | Copies the stored pointer to `item` and returns `true`. A `NULL` output argument returns `false`. |
 | `item_map_remove(&map, 42, &item)` | Copies the removed pointer to `item` and returns `true`. Pass `NULL` to discard it. The slot is immediately reusable. |

@@ -5,20 +5,20 @@
 ```c
 #include <lwc/tree.h>
 
-struct device {
-    const char* name;
+struct item {
+    int value;
     struct lwc_tree_node node;
 };
 
-#define LWC_TEMPLATE LWC_TREE(device_tree, struct device, node)
+#define LWC_TEMPLATE LWC_TREE(item_tree, struct item, node)
 #include <lwc/template.h>
 ```
 
 The tree stores one root pointer. Each node stores its parent, first and last children, and previous and next siblings. A parent may have any number of children in caller-defined order.
 
-1. Initialize the tree with `device_tree_init(&tree)`. Initialize each new node with `{0}` or `device_tree_init_node(&item)`.
-2. Set the root with `device_tree_set_root(&tree, &board)`. Append a child with `device_tree_add_last_child(&tree, &board, &bus)`.
-3. To move the bus and all its devices, call `device_tree_detach(&tree, &bus)`, then attach `bus` to a parent in the destination tree or set it as the root of an empty tree. Reinitializing `bus` would discard its child links.
+1. Initialize the tree with `item_tree_init(&tree)`. Initialize each new node with `{0}` or `item_tree_init_node(&one)`.
+2. Set `one` as the root with `item_tree_set_root(&tree, &one)`. Append `two` as a child with `item_tree_add_last_child(&tree, &one, &two)`.
+3. To move `two` and its descendants, call `item_tree_detach(&tree, &two)`, then attach `two` to a parent in the destination tree or set it as the root of an empty tree. Reinitializing `two` would discard its child links.
 
 | Operation | Behavior | Time |
 |---|---|---|
@@ -34,7 +34,7 @@ The tree stores one root pointer. Each node stores its parent, first and last ch
 
 - **Membership** — The parent, reference sibling or node to detach must belong to the specified tree. The caller must detach another tree's root before inserting it here. The library does not walk ancestors to verify membership.
 - **Insertion** — Returns `false` without changes for an occupied root slot, a sibling of the root, or an incoming node that has a parent or is already this tree's root.
-- **Traversal** — `LWC_FOREACH` visits parents before children. For postorder, call `device_tree_get_postorder_iter(&tree, &iter)` and advance with `device_tree_iter_next(&iter)`. Only postorder permits detaching the current item. Other structural changes invalidate iterators.
-- **Subtrees** — `device_tree_get_subtree_iter(&bus, LWC_TREE_PREORDER, &iter)` visits only the bus and its descendants. Use `LWC_TREE_POSTORDER` to visit the bus last. Both orders visit children from first to last in O(n) time and O(1) extra space for n visited items, without recursion.
+- **Traversal** — `LWC_FOREACH` visits parents before children. For postorder, call `item_tree_get_postorder_iter(&tree, &iter)` and advance with `item_tree_iter_next(&iter)`. Only postorder permits detaching the current item. Other structural changes invalidate iterators.
+- **Subtrees** — `item_tree_get_subtree_iter(&two, LWC_TREE_PREORDER, &iter)` visits only `two` and its descendants. Use `LWC_TREE_POSTORDER` to visit `two` last. Both orders visit children from first to last in O(n) time and O(1) extra space for n visited items, without recursion.
 
-**[Device hierarchy example](../../examples/src/tree.c)** — Start devices in the order `board → i2c → sensor → spi → flash`. Stop and detach them in the order `sensor → i2c → flash → spi → board`.
+**[Traversal order](../../examples/src/tree.c)** — Root `1` has children `2` and `3`. Node `2` has child `4` and node `3` has child `5`. Preorder visits `1 → 2 → 4 → 3 → 5`. Postorder visits and detaches the nodes in the order `4 → 2 → 5 → 3 → 1`.

@@ -5,12 +5,12 @@
 ```c
 #include <lwc/forwardlist.h>
 
-struct job {
-    const char* name;
+struct item {
+    int value;
     struct lwc_forwardlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_FORWARDLIST(job_queue, struct job, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 ```
 
@@ -29,4 +29,4 @@ struct job {
 | `get_first`, `get_last`, `get_next` | Return the requested item or `NULL` if absent. | O(1) |
 | `get_count`, `is_empty` | Get the item count or check for an empty list. | O(1) |
 
-**[Job queue example](../../examples/src/forwardlist.c)** — Start with `sample → log → send`. Call `job_queue_remove_after(&queue, &sample)` to cancel `log`, then insert `encode` after `sample`. Repeated calls to `job_queue_remove_first` return `sample`, `encode` and `send` in order.
+**[Removing and inserting a successor](../../examples/src/forwardlist.c)** — Start with `1 → 2 → 4`. `item_list_remove_after(&list, &one)` removes `2`. Insert `3` after `1` with `item_list_insert_after(&list, &one, &three)`. Repeated calls to `item_list_remove_first` return the items in order `1 → 3 → 4`.

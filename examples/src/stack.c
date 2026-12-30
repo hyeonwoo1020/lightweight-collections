@@ -24,32 +24,32 @@ static void examples_int(void) {
 	}
 }
 
-struct edit {
-	const char* name;
+struct item {
+	int value;
 };
 
-#define LWC_TEMPLATE LWC_STACK(undo_stack, struct edit*)
+#define LWC_TEMPLATE LWC_STACK(item_stack, struct item*)
 #include <lwc/template.h>
 
 static void examples_struct_pointer(void) {
-	undo_stack stack;
-	struct edit* items[3];
-	struct edit insert = { .name = "insert" };
-	struct edit move = { .name = "move" };
-	struct edit resize = { .name = "resize" };
-	struct edit* edit;
+	item_stack stack;
+	struct item* items[3];
+	struct item one = { .value = 1 };
+	struct item two = { .value = 2 };
+	struct item three = { .value = 3 };
+	struct item* item;
 
-	undo_stack_init(&stack, items, 3);
-	undo_stack_push(&stack, &insert);
-	undo_stack_push(&stack, &move);
-	undo_stack_push(&stack, &resize);
+	item_stack_init(&stack, items, 3);
+	item_stack_push(&stack, &one);
+	item_stack_push(&stack, &two);
+	item_stack_push(&stack, &three);
 
-	/* Preview the most recent edit before undoing it. */
-	if(undo_stack_get_top(&stack, &edit) && edit != NULL)
-		printf("Latest edit: %s\n", edit->name);
+	/* Inspect 3 without removing it, then pop 3, 2 and 1. */
+	if(item_stack_get_top(&stack, &item) && item != NULL)
+		printf("Top: %d\n", item->value);
 
-	while(undo_stack_pop(&stack, &edit)) {
-		printf("Undo %s\n", edit->name);
+	while(item_stack_pop(&stack, &item)) {
+		printf("%d\n", item->value);
 	}
 }
 

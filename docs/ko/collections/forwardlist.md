@@ -5,12 +5,12 @@
 ```c
 #include <lwc/forwardlist.h>
 
-struct job {
-    const char* name;
+struct item {
+    int value;
     struct lwc_forwardlist_node node;
 };
 
-#define LWC_TEMPLATE LWC_FORWARDLIST(job_queue, struct job, node)
+#define LWC_TEMPLATE LWC_FORWARDLIST(item_list, struct item, node)
 #include <lwc/template.h>
 ```
 
@@ -29,4 +29,4 @@ struct job {
 | `get_first`, `get_last`, `get_next` | 첫 항목, 마지막 항목 또는 다음 항목을 반환. 해당 항목이 없으면 `NULL` 반환 | O(1) |
 | `get_count`, `is_empty` | 항목 수 조회 또는 빈 리스트 확인 | O(1) |
 
-**[작업 큐 예제](../../../examples/src/forwardlist.c)** — `sample → log → send`에서 `job_queue_remove_after(&queue, &sample)`로 `log`를 취소하고 `sample` 뒤에 `encode`를 삽입합니다. `job_queue_remove_first`를 반복 호출하면 `sample`, `encode`, `send` 순서로 꺼낼 수 있습니다.
+**[다음 항목 삭제와 삽입](../../../examples/src/forwardlist.c)** — `1 → 2 → 4`에서 `item_list_remove_after(&list, &one)`으로 `2`를 삭제합니다. `item_list_insert_after(&list, &one, &three)`로 `1` 뒤에 `3`을 삽입합니다. `item_list_remove_first`를 반복 호출하면 `1 → 3 → 4` 순서로 꺼냅니다.

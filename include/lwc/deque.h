@@ -33,12 +33,12 @@
  * @code{.c}
  * #include <lwc/deque.h>
  *
- * struct event { int id; };
+ * struct item { int value; };
  *
- * #define LWC_TEMPLATE LWC_DEQUE(event_deque, struct event)
+ * #define LWC_TEMPLATE LWC_DEQUE(item_deque, struct item*)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event values to event_deque_init.
+ * @note Pass an array of struct item pointers to item_deque_init.
  *       LWC_FOREACH visits entries from front to back.
  */
 #define LWC_DEQUE(deque_type, item_type) \

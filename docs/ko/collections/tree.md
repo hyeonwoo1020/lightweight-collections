@@ -5,20 +5,20 @@
 ```c
 #include <lwc/tree.h>
 
-struct device {
-    const char* name;
+struct item {
+    int value;
     struct lwc_tree_node node;
 };
 
-#define LWC_TEMPLATE LWC_TREE(device_tree, struct device, node)
+#define LWC_TEMPLATE LWC_TREE(item_tree, struct item, node)
 #include <lwc/template.h>
 ```
 
 트리는 루트 포인터 하나만 저장합니다. 각 노드는 부모, 첫 자식과 마지막 자식, 이전 형제와 다음 형제를 가리키는 포인터를 저장합니다. 자식 수에는 제한이 없으며 호출자가 순서를 정합니다.
 
-1. `device_tree_init(&tree)`로 트리를 초기화합니다. 새 노드는 `{0}` 또는 `device_tree_init_node(&item)`으로 초기화합니다.
-2. `device_tree_set_root(&tree, &board)`로 루트를 지정하고 `device_tree_add_last_child(&tree, &board, &bus)`로 마지막 자식에 버스를 추가합니다.
-3. 버스와 하위 장치를 함께 옮길 때는 `device_tree_detach(&tree, &bus)`로 분리한 뒤 대상 트리의 부모에 붙이거나 빈 트리의 루트로 지정합니다. 이때 `bus`의 노드를 다시 초기화하면 자식 링크가 사라집니다.
+1. `item_tree_init(&tree)`로 트리를 초기화합니다. 새 노드는 `{0}` 또는 `item_tree_init_node(&one)`으로 초기화합니다.
+2. `item_tree_set_root(&tree, &one)`으로 `one`을 루트로 지정하고 `item_tree_add_last_child(&tree, &one, &two)`로 `two`를 자식으로 추가합니다.
+3. `two`와 그 자손을 함께 옮길 때는 `item_tree_detach(&tree, &two)`로 분리한 뒤 대상 트리의 부모에 붙이거나 빈 트리의 루트로 지정합니다. 이때 `two`의 노드를 다시 초기화하면 자식 링크가 사라집니다.
 
 | 연산 | 동작 | 시간 복잡도 |
 |---|---|---|
@@ -34,7 +34,7 @@ struct device {
 
 - **소속** — 부모, 기준 형제, 분리할 항목은 지정한 트리에 속해야 합니다. 다른 트리의 루트를 삽입하려면 먼저 원래 트리에서 분리합니다. 소속 확인을 위해 조상 노드를 순회하지 않으므로 호출자가 이 조건을 지켜야 합니다.
 - **삽입** — 빈 트리가 아닌 곳에 루트를 지정하거나 루트에 형제를 추가하면 변경 없이 `false`를 반환합니다. 삽입할 항목에 이미 부모가 있거나 해당 트리의 루트인 경우도 같습니다.
-- **순회** — `LWC_FOREACH`는 부모를 먼저 방문하는 전위 순회입니다. 후위 순회는 `device_tree_get_postorder_iter(&tree, &iter)`로 시작해 `device_tree_iter_next(&iter)`로 진행합니다. 후위 순회에서만 현재 항목을 분리할 수 있습니다. 그 외의 구조 변경은 반복자를 무효화합니다.
-- **서브트리** — `device_tree_get_subtree_iter(&bus, LWC_TREE_PREORDER, &iter)`로 버스와 하위 장치만 방문합니다. `LWC_TREE_POSTORDER`를 지정하면 버스를 마지막에 방문합니다. 두 방식 모두 자식을 첫 번째부터 차례로 방문하며 재귀 호출 없이 항목 n개에 O(n) 시간과 O(1) 추가 공간을 사용합니다.
+- **순회** — `LWC_FOREACH`는 부모를 먼저 방문하는 전위 순회입니다. 후위 순회는 `item_tree_get_postorder_iter(&tree, &iter)`로 시작해 `item_tree_iter_next(&iter)`로 진행합니다. 후위 순회에서만 현재 항목을 분리할 수 있습니다. 그 외의 구조 변경은 반복자를 무효화합니다.
+- **서브트리** — `item_tree_get_subtree_iter(&two, LWC_TREE_PREORDER, &iter)`로 `two`와 그 자손만 방문합니다. `LWC_TREE_POSTORDER`를 지정하면 `two`를 마지막에 방문합니다. 두 방식 모두 자식을 첫 번째부터 차례로 방문하며 재귀 호출 없이 항목 n개에 O(n) 시간과 O(1) 추가 공간을 사용합니다.
 
-**[장치 계층 예제](../../../examples/src/tree.c)** — `board → i2c → sensor → spi → flash` 순서로 장치를 시작하고 `sensor → i2c → flash → spi → board` 순서로 종료하면서 분리합니다.
+**[순회 순서](../../../examples/src/tree.c)** — 루트 `1`의 자식은 `2`와 `3`입니다. `2`의 자식은 `4`이고 `3`의 자식은 `5`입니다. 전위 순회에서는 `1 → 2 → 4 → 3 → 5` 순서로 방문합니다. 후위 순회에서는 `4 → 2 → 5 → 3 → 1` 순서로 방문하면서 각 노드를 분리합니다.

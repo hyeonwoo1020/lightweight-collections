@@ -7,32 +7,32 @@
 ```c
 #include <lwc/mempool.h>
 
-struct job {
-    int id;
+struct item {
+    int value;
 };
 
-#define LWC_TEMPLATE LWC_MEMPOOL(job_pool, struct job)
+#define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
 #include <lwc/template.h>
 
 int main(void) {
-    job_pool pool;
-    job_pool_block blocks[2];
-    struct job* job;
+    item_pool pool;
+    item_pool_block blocks[2];
+    struct item* item;
 
-    if(!job_pool_init(&pool, blocks, 2))
+    if(!item_pool_init(&pool, blocks, 2))
         return 1;
 
-    job = job_pool_alloc(&pool);
-    if(job == NULL)
+    item = item_pool_alloc(&pool);
+    if(item == NULL)
         return 1;
 
-    job->id = 7;
-    job_pool_free(&pool, job);
+    item->value = 1;
+    item_pool_free(&pool, item);
     return 0;
 }
 ```
 
-- **타입별 저장 공간** — 템플릿이 생성하는 `job_pool_block` 공용체는 항목과 연결 포인터에 필요한 크기와 정렬을 보장합니다. 포인터보다 작은 항목도 사용할 수 있습니다. `job_pool`은 `struct lwc_mempool`을 내장하고 `sizeof(job_pool_block)`을 블록 크기로 사용합니다.
+- **타입별 저장 공간** — 템플릿이 생성하는 `item_pool_block` 공용체는 항목과 연결 포인터에 필요한 크기와 정렬을 보장합니다. 포인터보다 작은 항목도 사용할 수 있습니다. `item_pool`은 `struct lwc_mempool`을 내장하고 `sizeof(item_pool_block)`을 블록 크기로 사용합니다.
 - **바이트 버퍼** — 기본 API에서는 `struct lwc_mempool`과 최소 `block_size * capacity`바이트의 쓰기 가능한 버퍼를 준비하고 `lwc_mempool_init(&pool, buf, block_size, capacity)`를 호출합니다. 블록 크기는 최소 `sizeof(void*)`여야 합니다. 버퍼를 포인터 경계에 맞춰 정렬할 필요는 없습니다.
 - **링크** — 두 API 모두 같은 구현을 사용합니다. `lwc` 라이브러리를 링크하거나 [`src/lwc_mempool.c`](../../../src/lwc_mempool.c)를 프로그램과 함께 컴파일합니다.
 - **초기화** — `init`은 각 블록의 첫 `sizeof(void*)`바이트에 다음 블록의 주소를 기록해 배열 순서대로 연결합니다. 두 API 모두 버퍼가 `NULL`이거나 용량이 0이거나 전체 크기가 `SIZE_MAX`를 초과하면 풀과 버퍼를 변경하지 않고 `false`를 반환합니다.
@@ -41,7 +41,7 @@ int main(void) {
 - **재초기화** — 모든 항목을 다른 자료구조에서 제거한 뒤 같은 인자로 `init`을 다시 호출합니다. 기존 할당은 모두 무효화되며 다음 할당은 첫 블록부터 시작합니다. 무효화된 포인터는 `free`에 전달하면 안 됩니다.
 - **상태 조회** — 가용 블록이 하나도 남지 않으면 `is_empty`가 참입니다. 할당 개수가 필요하면 호출자가 직접 관리합니다.
 
-**[블록 재사용 예제](../../../examples/src/mempool.c)** — `sample`과 `log`에 두 블록을 모두 할당하면 세 번째 할당은 `NULL`을 반환합니다. `sample`의 블록을 반환한 뒤 `send`에 같은 주소가 할당되는지 확인합니다. `log`와 `send`의 블록을 반환하면 두 블록을 다시 사용할 수 있습니다.
+**[블록 재사용 예제](../../../examples/src/mempool.c)** — `one`과 `two`에 두 블록을 모두 할당하면 세 번째 할당은 `NULL`을 반환합니다. 첫 번째 블록을 반환하고 다시 할당하면 `three`가 `one`과 같은 주소를 받습니다. `two`와 `three`의 블록을 반환하면 두 블록을 다시 사용할 수 있습니다.
 
 ## 동적 메모리 풀
 

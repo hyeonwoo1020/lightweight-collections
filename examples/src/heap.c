@@ -2,56 +2,60 @@
 
 #include <stdio.h>
 
-struct timer {
-	unsigned int deadline;
-	const char* name;
+struct item {
+	unsigned int key;
 	struct lwc_heap_node node;
 };
 
-#define LWC_TEMPLATE LWC_HEAP(timer_heap, struct timer, node, LWC_KEY_UINT_ASC(deadline))
+#define LWC_TEMPLATE LWC_HEAP(item_heap, struct item, node, LWC_KEY_UINT_ASC(key))
 #include <lwc/template.h>
 
 static void example_ascending(void) {
-	timer_heap timers;
+	item_heap heap;
 	struct lwc_heap_node* nodes[3];
-	struct timer sample = { .deadline = 10, .name = "sample" };
-	struct timer send = { .deadline = 30, .name = "send" };
-	struct timer retry = { .deadline = 20, .name = "retry" };
-	struct timer* timer;
+	struct item one = { .key = 1 };
+	struct item two = { .key = 2 };
+	struct item three = { .key = 3 };
+	struct item* item;
 
-	timer_heap_init(&timers, nodes, 3);
-	timer_heap_insert(&timers, &sample);
-	timer_heap_insert(&timers, &send);
-	timer_heap_insert(&timers, &retry);
+	item_heap_init(&heap, nodes, 3);
+	item_heap_insert(&heap, &one);
+	item_heap_insert(&heap, &three);
+	item_heap_insert(&heap, &two);
 
-	/* Reschedule the retry and cancel the pending send. */
-	retry.deadline = 5;
-	timer_heap_update(&timers, &retry);
-	timer_heap_remove(&timers, &send);
+	/* Move the item with key 2 to the top, then remove the item with key 3. */
+	two.key = 0;
+	item_heap_update(&heap, &two);
+	item_heap_remove(&heap, &three);
 
-	while((timer = timer_heap_pop(&timers)) != NULL) {
-		printf("%u ms: %s\n", timer->deadline, timer->name);
+	printf("Min-heap:");
+	while((item = item_heap_pop(&heap)) != NULL) {
+		printf(" %u", item->key);
 	}
+
+	printf("\n");
 }
 
-#define LWC_TEMPLATE LWC_HEAP(max_timer_heap, struct timer, node, LWC_KEY_UINT_DESC(deadline))
+#define LWC_TEMPLATE LWC_HEAP(descending_item_heap, struct item, node, LWC_KEY_UINT_DESC(key))
 #include <lwc/template.h>
 
 static void example_descending(void) {
-	max_timer_heap latest_first;
+	descending_item_heap heap;
 	struct lwc_heap_node* nodes[2];
-	struct timer retry = { .deadline = 5, .name = "retry" };
-	struct timer sample = { .deadline = 10, .name = "sample" };
-	struct timer* timer;
+	struct item zero = { .key = 0 };
+	struct item one = { .key = 1 };
+	struct item* item;
 
-	max_timer_heap_init(&latest_first, nodes, 2);
-	max_timer_heap_insert(&latest_first, &retry);
-	max_timer_heap_insert(&latest_first, &sample);
+	descending_item_heap_init(&heap, nodes, 2);
+	descending_item_heap_insert(&heap, &zero);
+	descending_item_heap_insert(&heap, &one);
 
-	printf("Deadlines in descending order\n");
-	while((timer = max_timer_heap_pop(&latest_first)) != NULL) {
-		printf("%u ms: %s\n", timer->deadline, timer->name);
+	printf("Max-heap:");
+	while((item = descending_item_heap_pop(&heap)) != NULL) {
+		printf(" %u", item->key);
 	}
+
+	printf("\n");
 }
 
 int main(void) {

@@ -8,7 +8,7 @@ The table shows how much memory one collection needs with GCC's default x86 layo
 - **C** — Capacity in slots, bits or blocks. The full array is required even when the collection is empty.
 - **E** — Bytes per array element, `sizeof(items[0])`.
 - **B** — Number of buckets in the hash set, hash map or string intern table.
-- **S** — Bytes per pool block. Use the generated block size, such as `sizeof(job_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
+- **S** — Bytes per pool block. Use the generated block size, such as `sizeof(item_pool_block)`, or the `block_size` passed to `lwc_mempool_init`.
 - **T** — Total bytes in the `N` distinct interned strings, including one terminator per string. Allocator overhead is excluded.
 
 | Collection | 32-bit x86 (bytes) | x86-64 (bytes) |

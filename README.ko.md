@@ -62,19 +62,19 @@ cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
 
 | 자료구조 | 공개 헤더 | `src/`에서 필요한 파일 | 예제 |
 |---|---|---|---|
-| [FIFO 큐](docs/ko/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | 헤더만 사용 | [이벤트 처리](examples/src/queue.c) |
-| [LIFO 스택](docs/ko/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | 헤더만 사용 | [실행 취소](examples/src/stack.c) |
-| [양방향 큐(덱)](docs/ko/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | 헤더만 사용 | [작업 처리 순서](examples/src/deque.c) |
-| [배열 리스트](docs/ko/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | 헤더만 사용 | [장치 삭제](examples/src/arraylist.c) |
+| [FIFO 큐](docs/ko/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | 헤더만 사용 | [큐가 가득 찼을 때 처리](examples/src/queue.c) |
+| [LIFO 스택](docs/ko/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | 헤더만 사용 | [맨 위 항목 조회와 삭제](examples/src/stack.c) |
+| [양방향 큐(덱)](docs/ko/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | 헤더만 사용 | [양 끝 삽입과 삭제](examples/src/deque.c) |
+| [배열 리스트](docs/ko/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | 헤더만 사용 | [순서 유지 삭제와 교환 삭제](examples/src/arraylist.c) |
 | [고정 크기 비트맵](docs/ko/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | 헤더만 사용 | [채널 상태 저장](examples/src/bitmap.c) |
 | [침투형 이중 연결 리스트](docs/ko/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [`lwc_linkedlist.c`](src/lwc_linkedlist.c) | [기본 연산](examples/src/linkedlist.c) |
-| [침투형 단일 연결 리스트](docs/ko/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [작업 큐](examples/src/forwardlist.c) |
-| [침투형 일반 트리](docs/ko/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [장치 계층](examples/src/tree.c) |
+| [침투형 단일 연결 리스트](docs/ko/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [다음 항목 삭제와 삽입](examples/src/forwardlist.c) |
+| [침투형 일반 트리](docs/ko/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [전위 순회와 후위 순회](examples/src/tree.c) |
 | [침투형 해시 집합](docs/ko/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [해시 충돌과 12바이트 키](examples/src/hashset.c) |
 | [해시 맵](docs/ko/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [정수와 구조체 포인터 저장](examples/src/hashmap.c) |
 | [침투형 레드 블랙 트리](docs/ko/collections/rbtree.md) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [`lwc_rbtree.c`](src/lwc_rbtree.c) | [범위 검색과 삭제](examples/src/rbtree.c) |
-| [침투형 AVL 트리](docs/ko/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [점수별 등급 조회](examples/src/avltree.c) |
-| [침투형 이진 힙](docs/ko/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [타이머 예약 관리](examples/src/heap.c) |
+| [침투형 AVL 트리](docs/ko/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [인접 키 검색](examples/src/avltree.c) |
+| [침투형 이진 힙](docs/ko/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [키 변경과 최소·최대 힙 비교](examples/src/heap.c) |
 | [고정 크기 메모리 풀](docs/ko/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`lwc_mempool.c`](src/lwc_mempool.c) | [블록 재사용](examples/src/mempool.c) |
 | [문자열 인터닝](docs/ko/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`lwc_strintern.c`](src/lwc_strintern.c), [`lwc_avltree.c`](src/lwc_avltree.c), [`lwc_allocator.c`](src/lwc_allocator.c) | [토픽 이름 공유](examples/src/strintern.c) |
 

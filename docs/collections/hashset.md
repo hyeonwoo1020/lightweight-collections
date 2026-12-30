@@ -30,9 +30,9 @@ struct item {
 |---|---|
 | `item_set_init(&set, buckets, bucket_count)` | Returns `true` on success or `false` if `buckets` is `NULL` or `bucket_count` is zero. |
 | `item_set_get_bucket_count(&set)` | Returns the number of buckets. |
-| `item_set_insert(&set, &item)` | Returns `true` on insertion. For a duplicate key, returns `false` and keeps the original item. |
+| `item_set_insert(&set, &one)` | Returns `true` on insertion. For a duplicate key, returns `false` and keeps the original item. |
 | `item_set_find(&set, key)` | Returns the matching `struct item*` or `NULL`. |
-| `item_set_remove(&set, &item)` | Unlinks the specified item. |
+| `item_set_remove(&set, &one)` | Unlinks the specified item. |
 
 **[Collision example](../../examples/src/hashset.c) with three buckets**
 

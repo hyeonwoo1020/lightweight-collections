@@ -62,19 +62,19 @@ With [CMake](#cmake), link `lwc::lwc` once.
 
 | Collection | Public header | Files in `src/` | Example |
 |---|---|---|---|
-| [FIFO queue](docs/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | Header only | [Event processing](examples/src/queue.c) |
-| [LIFO stack](docs/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | Header only | [Undo history](examples/src/stack.c) |
-| [Double-ended queue](docs/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | Header only | [Job scheduling](examples/src/deque.c) |
-| [Array list](docs/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | Header only | [Device removal](examples/src/arraylist.c) |
+| [FIFO queue](docs/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | Header only | [Retry a push when full](examples/src/queue.c) |
+| [LIFO stack](docs/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | Header only | [Inspect and pop the top](examples/src/stack.c) |
+| [Double-ended queue](docs/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | Header only | [Insert and remove at both ends](examples/src/deque.c) |
+| [Array list](docs/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | Header only | [Ordered and swap removal](examples/src/arraylist.c) |
 | [Fixed-size bitmap](docs/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | Header only | [Channel flags](examples/src/bitmap.c) |
 | [Intrusive doubly linked list](docs/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [`lwc_linkedlist.c`](src/lwc_linkedlist.c) | [Basic operations](examples/src/linkedlist.c) |
-| [Intrusive singly linked list](docs/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [Job queue](examples/src/forwardlist.c) |
-| [Intrusive N-ary tree](docs/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [Device hierarchy](examples/src/tree.c) |
+| [Intrusive singly linked list](docs/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [Insert and remove after an item](examples/src/forwardlist.c) |
+| [Intrusive N-ary tree](docs/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [Preorder and postorder traversal](examples/src/tree.c) |
 | [Intrusive hash set](docs/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [Collisions and 12-byte keys](examples/src/hashset.c) |
 | [Hash map](docs/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [Integer counts and shared object pointers](examples/src/hashmap.c) |
 | [Intrusive red-black tree](docs/collections/rbtree.md) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [`lwc_rbtree.c`](src/lwc_rbtree.c) | [Range search and removal](examples/src/rbtree.c) |
-| [Intrusive AVL tree](docs/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [Score thresholds](examples/src/avltree.c) |
-| [Intrusive binary heap](docs/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [Timer deadlines](examples/src/heap.c) |
+| [Intrusive AVL tree](docs/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [Find neighboring keys](examples/src/avltree.c) |
+| [Intrusive binary heap](docs/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [Update a key and compare pop order](examples/src/heap.c) |
 | [Fixed-size memory pool](docs/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`lwc_mempool.c`](src/lwc_mempool.c) | [Block reuse](examples/src/mempool.c) |
 | [String interning](docs/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`lwc_strintern.c`](src/lwc_strintern.c), [`lwc_avltree.c`](src/lwc_avltree.c), [`lwc_allocator.c`](src/lwc_allocator.c) | [Shared topic names](examples/src/strintern.c) |
 

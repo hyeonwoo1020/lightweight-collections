@@ -33,12 +33,12 @@
  * @code{.c}
  * #include <lwc/stack.h>
  *
- * struct edit { int line; };
+ * struct item { int value; };
  *
- * #define LWC_TEMPLATE LWC_STACK(undo_stack, struct edit)
+ * #define LWC_TEMPLATE LWC_STACK(item_stack, struct item*)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct edit values to undo_stack_init.
+ * @note Pass an array of struct item pointers to item_stack_init.
  *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_STACK(stack_type, item_type) \

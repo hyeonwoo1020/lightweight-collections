@@ -33,12 +33,12 @@
  * @code{.c}
  * #include <lwc/queue.h>
  *
- * struct event { int id; };
+ * struct item { int value; };
  *
- * #define LWC_TEMPLATE LWC_QUEUE(event_queue, struct event)
+ * #define LWC_TEMPLATE LWC_QUEUE(item_queue, struct item*)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct event values to event_queue_init.
+ * @note Pass an array of struct item pointers to item_queue_init.
  *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_QUEUE(queue_type, item_type) \

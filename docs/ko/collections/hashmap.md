@@ -2,7 +2,7 @@
 
 [자료구조 목록](../../../README.ko.md#자료구조-목록) · [`hashmap.h`](../../../include/lwc/hashmap.h) · [English](../../collections/hashmap.md)
 
-키와 값을 별도 인자로 전달합니다. 맵이 생성한 엔트리에 둘을 함께 저장하므로 값에 키나 노드를 넣을 필요가 없습니다. 두 번째 템플릿 인자가 `entry->value`의 실제 타입입니다. [예제](../../../examples/src/hashmap.c)에서는 문자열 키에 정수를 저장하고, 숫자 키 `42`와 `45`에 같은 센서의 포인터를 저장합니다.
+키와 값을 별도 인자로 전달합니다. 맵이 생성한 엔트리에 둘을 함께 저장하므로 값에 키나 노드를 넣을 필요가 없습니다. 두 번째 템플릿 인자가 `entry->value`의 실제 타입입니다. [예제](../../../examples/src/hashmap.c)에서는 문자열 키에 정수를 저장하고, 숫자 키 `42`와 `45`에 같은 항목의 주소 `&one`을 저장합니다.
 
 ```c
 #include <lwc/hashmap.h>
@@ -11,7 +11,7 @@
 #include <lwc/template.h>
 
 struct item {
-	const char* name;
+	int value;
 };
 
 #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
@@ -27,8 +27,8 @@ struct item {
 |---|---|
 | `item_map_init(&map, buckets, 3, entries, 2)` | 빈 맵으로 초기화합니다. 배열이 `NULL`이거나 크기가 0이면 맵과 두 배열을 그대로 두고 `false`를 반환합니다. |
 | `item_map_get_bucket_count(&map)` | 버킷 수를 반환합니다. |
-| `item_map_insert(&map, 42, &sensor)` | 값을 복사하고 `true`를 반환합니다. 키가 중복되거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
-| `item_map_update(&map, 42, &motor)` | 맵이 가득 차 있어도 기존 키의 값만 교체하고 `true`를 반환합니다. 키가 없으면 맵을 그대로 두고 `false`를 반환합니다. |
+| `item_map_insert(&map, 42, &one)` | 값을 복사하고 `true`를 반환합니다. 키가 중복되거나 맵이 가득 차면 기존 항목을 유지하고 `false`를 반환합니다. |
+| `item_map_update(&map, 42, &two)` | 맵이 가득 차 있어도 기존 키의 값만 교체하고 `true`를 반환합니다. 키가 없으면 맵을 그대로 두고 `false`를 반환합니다. |
 | `item_map_contains(&map, 42)` | 값을 복사하지 않고 키가 있는지 확인합니다. 키가 있으면 `true`를 반환합니다. |
 | `item_map_find(&map, 42, &item)` | 저장된 포인터를 `item`에 복사하고 `true`를 반환합니다. 출력 인자가 `NULL`이면 `false`를 반환합니다. |
 | `item_map_remove(&map, 42, &item)` | 삭제한 항목의 포인터를 `item`에 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 빈자리는 즉시 재사용할 수 있습니다. |

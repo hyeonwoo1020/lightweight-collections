@@ -30,9 +30,9 @@ struct item {
 |---|---|
 | `item_set_init(&set, buckets, bucket_count)` | 성공 시 `true`, 배열이 `NULL`이거나 버킷 수가 0이면 `false` 반환 |
 | `item_set_get_bucket_count(&set)` | 버킷 수 반환 |
-| `item_set_insert(&set, &item)` | 삽입 성공 시 `true` 반환. 키가 중복되면 기존 항목을 유지하고 `false` 반환 |
+| `item_set_insert(&set, &one)` | 삽입 성공 시 `true` 반환. 키가 중복되면 기존 항목을 유지하고 `false` 반환 |
 | `item_set_find(&set, key)` | 일치하는 항목의 포인터(`struct item*`) 또는 `NULL` 반환 |
-| `item_set_remove(&set, &item)` | 지정한 항목의 연결 해제 |
+| `item_set_remove(&set, &one)` | 지정한 항목의 연결 해제 |
 
 **버킷 3개를 사용하는 [충돌 예제](../../../examples/src/hashset.c)**
 
