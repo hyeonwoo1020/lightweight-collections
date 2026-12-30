@@ -58,6 +58,7 @@ cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
 
 자료구조 이름을 누르면 API 설명을, 기본 예제를 누르면 실행 가능한 전체 코드를 볼 수 있습니다.
 [예제 안내](examples/README.md)에서 같은 자료구조의 기본 예제와 동적 예제를 비교할 수 있습니다.
+[심화 예제](examples/README.md#advanced-examples)에서는 고정 크기 메모리 풀을 활용한 타이머 스케줄러와 LRU 캐시 등을 살펴볼 수 있습니다.
 [직접 빌드할 때](docs/ko/build.md#예제별-컴파일)는 `-Iinclude`를 지정하고 표에 나온 소스 파일을 함께 컴파일합니다. 표는 기본 템플릿 기준이며 [동적 템플릿](#저장-공간)에는 `src/lwc_allocator.c`가 추가로 필요합니다.
 [CMake](#cmake)에서는 `lwc::lwc` 타깃 하나를 연결하면 됩니다.
 

@@ -58,6 +58,7 @@ cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
 
 Select a collection for its API or a basic example for a complete program.
 The [example guide](examples/README.md) pairs each dynamic example with its basic version.
+The [advanced examples](examples/README.md#advanced-examples) include a timer scheduler and an LRU cache built with fixed storage.
 For a [direct build](docs/build.md#compiling-individual-examples), use `-Iinclude` and the source files listed for each collection. The table shows the default templates. [Dynamic templates](#storage) also need `src/lwc_allocator.c`.
 With [CMake](#cmake), link `lwc::lwc` once.
 

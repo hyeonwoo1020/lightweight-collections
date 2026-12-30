@@ -21,7 +21,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_SHARED_LIBS` | `OFF` | 공유 라이브러리 빌드 |
 | `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
 | `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
-| `LWC_ENABLE_EXAMPLES` | `OFF` | [기본 예제](../../examples/README.md) 빌드. `LWC_ENABLE_ALLOCATOR=ON`이면 동적 예제와 문자열 인터닝 예제도 빌드 |
+| `LWC_ENABLE_EXAMPLES` | `OFF` | [기본 예제와 심화 예제](../../examples/README.md) 빌드. `LWC_ENABLE_ALLOCATOR=ON`이면 동적 예제, 문자열 인터닝, 사용자 정의 할당자 예제도 빌드 |
 | `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](../../include/lwc/allocator.h), [동적 템플릿](templates.md#동적-저장-공간), [문자열 인터닝](collections/strintern.md) 활성화 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
@@ -36,6 +36,13 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 ```sh
 cc -std=c99 -Iinclude examples/basic/src/queue.c -o queue
 ./queue
+```
+
+[타이머 스케줄러](../../examples/advanced/src/timer_scheduler.c)는 힙으로 만료 순서를 관리하고 해시 집합으로 ID를 조회합니다. 타이머 객체는 고정 크기 메모리 풀에서 할당합니다.
+
+```sh
+cc -std=c99 -Iinclude examples/advanced/src/timer_scheduler.c src/lwc_heap.c src/lwc_hashset.c src/lwc_mempool.c -o timer_scheduler
+./timer_scheduler
 ```
 
 문자열 인터닝은 버킷에 AVL 트리를 사용하고 문자열 복사본을 저장할 때 라이브러리의 할당자를 사용합니다. 애플리케이션과 라이브러리 소스를 컴파일할 때 모두 `LWC_ENABLE_ALLOCATOR`를 정의합니다.

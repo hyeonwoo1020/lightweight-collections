@@ -6,6 +6,10 @@ function(lwc_add_dynamic_example name)
     lwc_add_executable(dynamic_${name}_example dynamic/src/${name}.c)
 endfunction()
 
+function(lwc_add_advanced_example name)
+    lwc_add_executable(advanced_${name}_example advanced/src/${name}.c)
+endfunction()
+
 lwc_add_example(linkedlist)
 lwc_add_example(forwardlist)
 lwc_add_example(tree)
@@ -21,6 +25,11 @@ lwc_add_example(arraylist)
 lwc_add_example(bitmap)
 lwc_add_example(mempool)
 
+lwc_add_advanced_example(timer_scheduler)
+lwc_add_advanced_example(lru_cache)
+lwc_add_advanced_example(device_tree)
+lwc_add_advanced_example(undo_redo)
+
 if(LWC_ENABLE_ALLOCATOR)
     lwc_add_example(strintern)
 
@@ -32,4 +41,6 @@ if(LWC_ENABLE_ALLOCATOR)
     lwc_add_dynamic_example(hashset)
     lwc_add_dynamic_example(hashmap)
     lwc_add_dynamic_example(mempool)
+
+    lwc_add_advanced_example(custom_allocator)
 endif()
