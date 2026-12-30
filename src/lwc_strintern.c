@@ -1,6 +1,7 @@
 #include "lwc/strintern.h"
 
 #include "lwc/allocator.h"
+#include "lwc_debug.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -142,11 +143,32 @@ const char* lwc_strintern_acquire(struct lwc_strintern* self, const char* value)
 	return acquire_sized(self, value, strlen(value));
 }
 
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+/* Check pointer identity before reading a header preceding the supplied address. */
+static bool contains_string(const struct lwc_strintern* self, const char* value) {
+	struct lwc_avltree_node* node;
+	const struct lwc_strintern_entry* entry;
+	size_t i;
+
+	for(i = 0; i < self->bucket_count; i++) {
+		LWC_FOREACH(lwc_avltree, &self->buckets[i], node) {
+			entry = (const void*)node;
+			if((const char*)(entry + 1) == value)
+				return true;
+		}
+	}
+
+	return false;
+}
+#endif
+
 void lwc_strintern_release(struct lwc_strintern* self, const char* value) {
 	struct lwc_strintern_entry* entry;
 
 	if(value == NULL)
 		return;
+
+	LWC_DEBUG_ASSERT(contains_string(self, value));
 
 	/* Only the header is mutable. The returned string starts at entry + 1. */
 	entry = (void*)value;

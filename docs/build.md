@@ -24,10 +24,34 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | Build the [basic and advanced examples](../examples/README.md). Add `LWC_ENABLE_ALLOCATOR=ON` for the dynamic examples, string interning and the custom allocator. |
 | `LWC_ENABLE_ALLOCATOR` | `OFF` | Enable the [allocator API](../include/lwc/allocator.h), [dynamic templates](templates.md#dynamic-storage) and [string interning](collections/strintern.md). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
+| `LWC_ENABLE_DEBUG_CHECKS` | `OFF` | [Check API preconditions at runtime](#runtime-api-checks). |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the default collections](../test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for the default collections](../test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](../test/coverage/README.md). |
+
+## Runtime API checks
+
+Removing a node from the wrong list or returning a block to a pool twice can corrupt a collection even when every memory access is valid. Enable `LWC_ENABLE_DEBUG_CHECKS` to catch these calls before they change the collection.
+
+```sh
+cmake -S . -B build/checks -DCMAKE_BUILD_TYPE=Debug -DLWC_ENABLE_DEBUG_CHECKS=ON
+cmake --build build/checks --config Debug
+ctest --test-dir build/checks -C Debug -L unit --output-on-failure
+```
+
+A failed check prints the file, line, function and failed condition to standard error and calls `abort()`. For example, if `lwc_linkedlist_contains_node(self, node)` fails in `lwc_linkedlist_remove`, the node is absent from the supplied list. Set a breakpoint on `lwc_debug_fail` and inspect the call stack to find the caller.
+
+| Collection | Examples of detected misuse |
+|---|---|
+| Lists, trees, hash sets and heaps | Linking the same node twice, using an invalid insertion position, removing a foreign node or using a stale heap index |
+| Queues, stacks, deques, array lists and hash maps | Passing an output address inside a backing array when retrieving or removing a value |
+| Hash sets and hash maps | Looking up a key with zero buckets |
+| Memory pools and string interning | Returning a block already on the free list or releasing a string pointer outside its owning table |
+
+Pushing to a full fixed-capacity queue still returns `false`. Checks work independently of `NDEBUG`. Linking `lwc::lwc` also enables them in templates compiled by your application. For direct builds, pass `-DLWC_ENABLE_DEBUG_CHECKS` when compiling both the application and the library sources.
+
+Structure sizes stay the same. Some checks scan all nodes or storage, so disable them for benchmarks. Checks cannot tell whether a node being inserted already belongs to another collection or whether a block came from another pool. Add `-DLWC_ENABLE_SANITIZERS=ON` on supported platforms to check for memory access errors as well.
 
 ## Compiling individual examples
 

@@ -1,5 +1,9 @@
 #include "lwc/hashset.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_hashset)
+
 bool lwc_hashset_init(struct lwc_hashset* self, struct lwc_hashset_node** buckets, size_t bucket_count) {
 	if(buckets == NULL)
 		return false;
@@ -29,6 +33,9 @@ bool lwc_hashset_insert(struct lwc_hashset* self, size_t index, struct lwc_hashs
 	if(index >= self->bucket_count)
 		return false;
 
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_hashset_contains_node(self, node));
+
 	head = &self->buckets[index];
 	node->next = *head;
 	node->prev_next = head;
@@ -41,6 +48,8 @@ bool lwc_hashset_insert(struct lwc_hashset* self, size_t index, struct lwc_hashs
 }
 
 void lwc_hashset_remove(struct lwc_hashset* self, struct lwc_hashset_node* node) {
+	LWC_DEBUG_ASSERT(lwc_hashset_contains_node(self, node));
+
 	*node->prev_next = node->next;
 	if(node->next != NULL)
 		node->next->prev_next = node->prev_next;

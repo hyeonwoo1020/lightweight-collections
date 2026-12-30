@@ -1,5 +1,9 @@
 #include "lwc/avltree.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_avltree)
+
 static struct lwc_avltree_node* avl_first_node(struct lwc_avltree_node* node) {
 	while(node->left != NULL) {
 		node = node->left;
@@ -101,6 +105,19 @@ void lwc_avltree_clear(struct lwc_avltree* self) {
 
 void lwc_avltree_insert(struct lwc_avltree* self, struct lwc_avltree_node* parent,
 		struct lwc_avltree_node** link, struct lwc_avltree_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_avltree_contains_node(self, node));
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+	if(parent == NULL) {
+		LWC_DEBUG_ASSERT(link == &self->root);
+	} else {
+		LWC_DEBUG_ASSERT(lwc_avltree_contains_node(self, parent));
+		LWC_DEBUG_ASSERT(link == &parent->left || link == &parent->right);
+	}
+
+	LWC_DEBUG_ASSERT(*link == NULL);
+#endif
+
 	node->parent = parent;
 	node->left = NULL;
 	node->right = NULL;
@@ -155,6 +172,8 @@ void lwc_avltree_remove(struct lwc_avltree* self, struct lwc_avltree_node* node)
 	struct lwc_avltree_node* parent;
 	struct lwc_avltree_node* successor;
 	bool left_shrank;
+
+	LWC_DEBUG_ASSERT(lwc_avltree_contains_node(self, node));
 
 	if(node->left == NULL || node->right == NULL) {
 		parent = node->parent;

@@ -41,9 +41,15 @@ below use the build directories from those guides.
 
 | Guide | CMake option | Run with |
 |---|---|---|
+| [Runtime API checks](../docs/build.md#runtime-api-checks) | `-DLWC_ENABLE_DEBUG_CHECKS=ON` | `ctest --test-dir build/checks -C Debug -L debug --output-on-failure` |
 | [Randomized tests](randomized/README.md) | `-DLWC_BUILD_RANDOMIZED_TESTS=ON` | `ctest --test-dir build/randomized -L randomized --output-on-failure` |
 | [Benchmarks](benchmark/README.md) | `-DLWC_BUILD_BENCHMARKS=ON` | `ctest --test-dir build/benchmark -C Release -L benchmark -V` |
 | [Unit test coverage](coverage/README.md) | `-DLWC_ENABLE_COVERAGE=ON` | `ctest --test-dir build -L unit --output-on-failure` |
 
 For coverage, start with a fresh GCC build and run
 `gcovr --config test/coverage/gcovr.cfg` after the unit tests.
+
+With runtime checks enabled, the `debug` tests also run under the `unit` label.
+Each case runs in a separate process. The test passes only if the process
+fails and reports the expected diagnostic. Enable `LWC_ENABLE_ALLOCATOR`
+to include the string interning case.

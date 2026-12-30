@@ -5,6 +5,7 @@
  * @see common/dynamic.h
  */
 #include "lwc/arraylist.h"
+#include "../internal/debug.h"
 
 #include <string.h>
 
@@ -126,6 +127,7 @@ static inline bool LWC_NAME(_remove_at)(LWC_TYPE* lwc_self, size_t lwc_index,
 	if(lwc_index >= lwc_self->count)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	if(lwc_out != NULL)
 		*lwc_out = lwc_self->items[lwc_index];
 
@@ -177,6 +179,7 @@ static inline bool LWC_NAME(_swap_remove_at)(LWC_TYPE* lwc_self, size_t lwc_inde
 	if(lwc_index >= lwc_self->count)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	if(lwc_out != NULL)
 		*lwc_out = lwc_self->items[lwc_index];
 
@@ -201,6 +204,7 @@ static inline bool LWC_NAME(_get_first)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE*
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[0];
 	return true;
 }
@@ -219,6 +223,7 @@ static inline bool LWC_NAME(_get_last)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* 
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[lwc_self->count - 1];
 	return true;
 }
@@ -239,6 +244,7 @@ static inline bool LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index,
 	if(lwc_index >= lwc_self->count)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[lwc_index];
 	return true;
 }

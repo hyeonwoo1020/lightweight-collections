@@ -5,6 +5,7 @@
  * @see common/hash_dynamic.h
  */
 #include "lwc/hashmap.h"
+#include "../internal/debug.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
@@ -165,8 +166,12 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
  */
 static inline bool LWC_NAME(_update)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE lwc_value) {
-	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+	size_t lwc_index;
+	LWC_NAME(_entry)* lwc_entry;
+
+	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
+	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
 
 	if(lwc_entry == NULL)
 		return false;
@@ -183,7 +188,10 @@ static inline bool LWC_NAME(_update)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
  * @note The stored value is never copied and may be NULL for pointer types.
  */
 static inline bool LWC_NAME(_contains)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key) {
-	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+	size_t lwc_index;
+
+	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
+	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
 
 	return LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key) != NULL;
 }
@@ -204,11 +212,14 @@ static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type)
 	if(lwc_out == NULL)
 		return false;
 
+	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
 	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
 	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
 	if(lwc_entry == NULL)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->entries, lwc_self->capacity, lwc_out);
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->set.buckets, lwc_self->set.bucket_count, lwc_out);
 	*lwc_out = lwc_entry->value;
 	return true;
 }
@@ -223,12 +234,18 @@ static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type)
  */
 static inline bool LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE* lwc_out) {
-	size_t lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+	size_t lwc_index;
+	LWC_NAME(_entry)* lwc_entry;
+
+	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
+	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
+	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
 
 	if(lwc_entry == NULL)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->entries, lwc_self->capacity, lwc_out);
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->set.buckets, lwc_self->set.bucket_count, lwc_out);
 	if(lwc_out != NULL)
 		*lwc_out = lwc_entry->value;
 

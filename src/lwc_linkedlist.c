@@ -1,5 +1,9 @@
 #include "lwc/linkedlist.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_linkedlist)
+
 void lwc_linkedlist_init(struct lwc_linkedlist* self) {
 	self->head = NULL;
 	self->tail = NULL;
@@ -13,6 +17,9 @@ void lwc_linkedlist_clear(struct lwc_linkedlist* self) {
 /* A missing neighbor makes the new node the head or tail, or both in an empty list. */
 static void link_node(struct lwc_linkedlist* self, struct lwc_linkedlist_node* prev,
 		struct lwc_linkedlist_node* next, struct lwc_linkedlist_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_linkedlist_contains_node(self, node));
+
 	node->prev = prev;
 	node->next = next;
 
@@ -41,15 +48,19 @@ void lwc_linkedlist_add_first(struct lwc_linkedlist* self, struct lwc_linkedlist
 
 void lwc_linkedlist_insert_before(struct lwc_linkedlist* self,
 		struct lwc_linkedlist_node* position, struct lwc_linkedlist_node* node) {
+	LWC_DEBUG_ASSERT(lwc_linkedlist_contains_node(self, position));
 	link_node(self, position->prev, position, node);
 }
 
 void lwc_linkedlist_insert_after(struct lwc_linkedlist* self,
 		struct lwc_linkedlist_node* position, struct lwc_linkedlist_node* node) {
+	LWC_DEBUG_ASSERT(lwc_linkedlist_contains_node(self, position));
 	link_node(self, position, position->next, node);
 }
 
 void lwc_linkedlist_remove(struct lwc_linkedlist* self, struct lwc_linkedlist_node* node) {
+	LWC_DEBUG_ASSERT(lwc_linkedlist_contains_node(self, node));
+
 	if(node->prev != NULL) {
 		node->prev->next = node->next;
 	} else {
@@ -94,10 +105,12 @@ struct lwc_linkedlist_node* lwc_linkedlist_get_last(const struct lwc_linkedlist*
 }
 
 struct lwc_linkedlist_node* lwc_linkedlist_get_next(const struct lwc_linkedlist_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
 	return node->next;
 }
 
 struct lwc_linkedlist_node* lwc_linkedlist_get_prev(const struct lwc_linkedlist_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
 	return node->prev;
 }
 

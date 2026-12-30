@@ -1,5 +1,9 @@
 #include "lwc/rbtree.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_rbtree)
+
 /* Missing children represent black leaves. */
 static bool is_red(const struct lwc_rbtree_node* node) {
 	return node != NULL && node->red;
@@ -156,6 +160,19 @@ void lwc_rbtree_clear(struct lwc_rbtree* self) {
 
 void lwc_rbtree_insert(struct lwc_rbtree* self, struct lwc_rbtree_node* parent,
 		struct lwc_rbtree_node** link, struct lwc_rbtree_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_rbtree_contains_node(self, node));
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+	if(parent == NULL) {
+		LWC_DEBUG_ASSERT(link == &self->root);
+	} else {
+		LWC_DEBUG_ASSERT(lwc_rbtree_contains_node(self, parent));
+		LWC_DEBUG_ASSERT(link == &parent->left || link == &parent->right);
+	}
+
+	LWC_DEBUG_ASSERT(*link == NULL);
+#endif
+
 	node->parent = parent;
 	node->left = NULL;
 	node->right = NULL;
@@ -170,6 +187,8 @@ void lwc_rbtree_remove(struct lwc_rbtree* self, struct lwc_rbtree_node* node) {
 	struct lwc_rbtree_node* child;
 	struct lwc_rbtree_node* successor;
 	bool removed_red;
+
+	LWC_DEBUG_ASSERT(lwc_rbtree_contains_node(self, node));
 
 	if(node->left == NULL || node->right == NULL) {
 		parent = node->parent;

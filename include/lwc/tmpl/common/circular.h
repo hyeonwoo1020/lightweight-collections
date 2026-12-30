@@ -1,6 +1,8 @@
 #ifndef LWC_INTERNAL_CIRCULAR_H
 #define LWC_INTERNAL_CIRCULAR_H
 
+#include "../../internal/debug.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -111,6 +113,7 @@ static inline bool LWC_TMPL_POP_FRONT(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	if(lwc_out != NULL)
 		*lwc_out = lwc_self->items[lwc_self->head];
 
@@ -133,6 +136,7 @@ static inline bool LWC_NAME(_get_first)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE*
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[lwc_self->head];
 	return true;
 }
@@ -151,6 +155,7 @@ static inline bool LWC_NAME(_get_last)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* 
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count - 1)];
 	return true;
 }

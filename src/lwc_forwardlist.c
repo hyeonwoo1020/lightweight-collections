@@ -1,5 +1,9 @@
 #include "lwc/forwardlist.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_forwardlist)
+
 void lwc_forwardlist_init(struct lwc_forwardlist* self) {
 	self->head = NULL;
 	self->tail = NULL;
@@ -11,6 +15,9 @@ void lwc_forwardlist_clear(struct lwc_forwardlist* self) {
 }
 
 void lwc_forwardlist_add_first(struct lwc_forwardlist* self, struct lwc_forwardlist_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_forwardlist_contains_node(self, node));
+
 	node->next = self->head;
 	if(self->head == NULL)
 		self->tail = node;
@@ -29,6 +36,10 @@ void lwc_forwardlist_add_last(struct lwc_forwardlist* self, struct lwc_forwardli
 
 void lwc_forwardlist_insert_after(struct lwc_forwardlist* self,
 		struct lwc_forwardlist_node* position, struct lwc_forwardlist_node* node) {
+	LWC_DEBUG_ASSERT(lwc_forwardlist_contains_node(self, position));
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_forwardlist_contains_node(self, node));
+
 	node->next = position->next;
 	position->next = node;
 	if(position == self->tail)
@@ -53,8 +64,11 @@ struct lwc_forwardlist_node* lwc_forwardlist_remove_first(struct lwc_forwardlist
 }
 
 struct lwc_forwardlist_node* lwc_forwardlist_remove_after(struct lwc_forwardlist* self, struct lwc_forwardlist_node* position) {
-	struct lwc_forwardlist_node* node = position->next;
+	struct lwc_forwardlist_node* node;
 
+	LWC_DEBUG_ASSERT(lwc_forwardlist_contains_node(self, position));
+
+	node = position->next;
 	if(node == NULL)
 		return NULL;
 
@@ -69,6 +83,8 @@ struct lwc_forwardlist_node* lwc_forwardlist_remove_after(struct lwc_forwardlist
 
 void lwc_forwardlist_remove(struct lwc_forwardlist* self, struct lwc_forwardlist_node* node) {
 	struct lwc_forwardlist_node* prev;
+
+	LWC_DEBUG_ASSERT(node != NULL);
 
 	if(self->head == node) {
 		lwc_forwardlist_remove_first(self);
@@ -92,6 +108,7 @@ struct lwc_forwardlist_node* lwc_forwardlist_get_last(const struct lwc_forwardli
 }
 
 struct lwc_forwardlist_node* lwc_forwardlist_get_next(const struct lwc_forwardlist_node* node) {
+	LWC_DEBUG_ASSERT(node != NULL);
 	return node->next;
 }
 

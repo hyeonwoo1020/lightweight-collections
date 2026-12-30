@@ -24,10 +24,34 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_EXAMPLES` | `OFF` | [기본 예제와 심화 예제](../../examples/README.md) 빌드. `LWC_ENABLE_ALLOCATOR=ON`이면 동적 예제, 문자열 인터닝, 사용자 정의 할당자 예제도 빌드 |
 | `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](../../include/lwc/allocator.h), [동적 템플릿](templates.md#동적-저장-공간), [문자열 인터닝](collections/strintern.md) 활성화 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
+| `LWC_ENABLE_DEBUG_CHECKS` | `OFF` | [실행 중 API 전제 조건 검사](#실행-중-api-전제-조건-검사) |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 무작위 테스트](../../test/randomized/README.md) 추가 |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 벤치마크](../../test/benchmark/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](../../test/coverage/README.md) 활성화 |
+
+## 실행 중 API 전제 조건 검사
+
+다른 리스트의 노드를 삭제하거나 같은 블록을 메모리 풀에 두 번 반환하는 실수는 유효한 메모리에 쓰면서 자료구조를 손상시킬 수 있습니다. `LWC_ENABLE_DEBUG_CHECKS`를 켜면 이런 호출을 변경 전에 감지합니다.
+
+```sh
+cmake -S . -B build/checks -DCMAKE_BUILD_TYPE=Debug -DLWC_ENABLE_DEBUG_CHECKS=ON
+cmake --build build/checks --config Debug
+ctest --test-dir build/checks -C Debug -L unit --output-on-failure
+```
+
+검사에 실패하면 파일, 줄 번호, 함수 이름, 실패한 조건을 표준 오류에 출력하고 `abort()`를 호출합니다. 예를 들어 `lwc_linkedlist_remove`에서 `lwc_linkedlist_contains_node(self, node)`가 실패했다면 호출자가 넘긴 리스트에 해당 노드가 없습니다. 디버거에서 `lwc_debug_fail`에 중단점을 설정하고 호출 스택을 확인하세요.
+
+| 대상 | 검사하는 예 |
+|---|---|
+| 리스트, 트리, 해시 집합, 힙 | 같은 노드의 중복 연결, 잘못된 삽입 위치, 소속이 다른 노드의 삭제, 힙 인덱스 불일치 |
+| 큐, 스택, 덱, 배열 리스트, 해시 맵 | 값을 꺼내거나 조회할 때 출력 주소가 내부 저장 배열에 포함되는지 확인 |
+| 해시 집합과 해시 맵 | 버킷 수가 0인 상태에서 키 조회 |
+| 메모리 풀과 문자열 인터닝 | 이미 반환한 블록의 재반환, 해당 테이블에서 발급하지 않은 문자열 포인터의 반환 |
+
+가득 찬 고정 용량 큐에 삽입하면 기존처럼 `false`를 반환합니다. 검사는 `NDEBUG`와 무관하며 `lwc::lwc`를 연결하면 애플리케이션에서 생성하는 템플릿에도 적용됩니다. 직접 컴파일할 때는 애플리케이션과 라이브러리 소스 모두에 `-DLWC_ENABLE_DEBUG_CHECKS`를 지정합니다.
+
+구조체 크기는 그대로입니다. 일부 검사는 전체 노드나 저장 공간을 순회하므로 벤치마크에서는 끄세요. 삽입할 노드가 다른 컬렉션에 이미 연결되어 있는지, 블록이 다른 풀에서 할당됐는지까지는 추적하지 않습니다. 메모리 접근 오류도 확인하려면 지원되는 환경에서 `-DLWC_ENABLE_SANITIZERS=ON`을 추가하세요.
 
 ## 예제별 컴파일
 

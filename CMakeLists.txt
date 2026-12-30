@@ -19,6 +19,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 option(LWC_ENABLE_WERROR "Treat compiler warnings as errors" OFF)
+option(LWC_ENABLE_DEBUG_CHECKS "Check collection preconditions at runtime" OFF)
 option(LWC_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(LWC_ENABLE_ALLOCATOR "Enable the allocator API, dynamic collections and string interning" OFF)
 
@@ -69,6 +70,10 @@ add_library(lwc::lwc ALIAS lwc)
 target_compile_features(lwc PUBLIC c_std_99)
 target_include_directories(lwc PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
 lwc_enable_warnings(lwc)
+
+if(LWC_ENABLE_DEBUG_CHECKS)
+    target_compile_definitions(lwc PUBLIC LWC_ENABLE_DEBUG_CHECKS)
+endif()
 
 if(LWC_ENABLE_ALLOCATOR)
     target_sources(lwc PRIVATE src/lwc_allocator.c src/lwc_strintern.c)

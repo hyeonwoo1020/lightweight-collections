@@ -5,6 +5,7 @@
  * @see common/from_node.h, common/hash_dynamic.h
  */
 #include "lwc/hashset.h"
+#include "../internal/debug.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
@@ -79,6 +80,8 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item
 	if(lwc_self->set.bucket_count == 0)
 		return false;
 
+#else
+	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
 #endif
 	lwc_hash = LWC_HASH_FN(*lwc_key);
 	lwc_index = lwc_hash % lwc_self->set.bucket_count;
@@ -99,8 +102,12 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_find)(const LWC_TYPE* lwc_self,
 		LWC_NAME(_key_type) lwc_key) {
-	size_t lwc_hash = LWC_HASH_FN(lwc_key);
-	size_t lwc_index = lwc_hash % lwc_self->set.bucket_count;
+	size_t lwc_hash;
+	size_t lwc_index;
+
+	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
+	lwc_hash = LWC_HASH_FN(lwc_key);
+	lwc_index = lwc_hash % lwc_self->set.bucket_count;
 
 	return LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
 }

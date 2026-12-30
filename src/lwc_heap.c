@@ -1,5 +1,9 @@
 #include "lwc/heap.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_heap)
+
 static void heap_set_node(struct lwc_heap* self, size_t index, struct lwc_heap_node* node) {
 	self->nodes[index] = node;
 	node->index = index;
@@ -60,6 +64,9 @@ bool lwc_heap_insert(struct lwc_heap* self, struct lwc_heap_node* node, lwc_heap
 	if(lwc_heap_is_full(self))
 		return false;
 
+	LWC_DEBUG_ASSERT(node != NULL);
+	LWC_DEBUG_ASSERT(!lwc_heap_contains_node(self, node));
+
 	self->count++;
 	heap_sift(self, self->count - 1, node, compare);
 	return true;
@@ -82,6 +89,10 @@ struct lwc_heap_node* lwc_heap_pop(struct lwc_heap* self, lwc_heap_compare_fn co
 }
 
 void lwc_heap_remove(struct lwc_heap* self, struct lwc_heap_node* node, lwc_heap_compare_fn compare) {
+	LWC_DEBUG_ASSERT(lwc_heap_contains_node(self, node));
+	LWC_DEBUG_ASSERT(node->index < self->count);
+	LWC_DEBUG_ASSERT(self->nodes[node->index] == node);
+
 	self->count--;
 	if(node->index != self->count)
 		heap_sift(self, node->index, self->nodes[self->count], compare);
@@ -91,6 +102,10 @@ void lwc_heap_remove(struct lwc_heap* self, struct lwc_heap_node* node, lwc_heap
 }
 
 void lwc_heap_update(struct lwc_heap* self, struct lwc_heap_node* node, lwc_heap_compare_fn compare) {
+	LWC_DEBUG_ASSERT(lwc_heap_contains_node(self, node));
+	LWC_DEBUG_ASSERT(node->index < self->count);
+	LWC_DEBUG_ASSERT(self->nodes[node->index] == node);
+
 	heap_sift(self, node->index, node, compare);
 }
 

@@ -49,6 +49,7 @@ static inline bool LWC_NAME(_pop_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_ou
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	lwc_self->count--;
 	if(lwc_out != NULL)
 		*lwc_out = lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_self->count)];
@@ -72,6 +73,7 @@ static inline bool LWC_NAME(_get_at)(const LWC_TYPE* lwc_self, size_t lwc_index,
 	if(lwc_index >= lwc_self->count)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[LWC_NAME(_slot)(lwc_self, lwc_index)];
 	return true;
 }

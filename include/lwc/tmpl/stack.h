@@ -5,6 +5,7 @@
  * @see common/dynamic.h
  */
 #include "lwc/stack.h"
+#include "../internal/debug.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
@@ -89,6 +90,7 @@ static inline bool LWC_NAME(_pop)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_out) {
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	lwc_self->count--;
 	if(lwc_out != NULL)
 		*lwc_out = lwc_self->items[lwc_self->count];
@@ -110,6 +112,7 @@ static inline bool LWC_NAME(_get_top)(const LWC_TYPE* lwc_self, LWC_ITEM_TYPE* l
 	if(lwc_self->count == 0)
 		return false;
 
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->items, lwc_self->capacity, lwc_out);
 	*lwc_out = lwc_self->items[lwc_self->count - 1];
 	return true;
 }

@@ -1,5 +1,9 @@
 #include "lwc/tree.h"
 
+#include "lwc_debug.h"
+
+LWC_DEFINE_DEBUG_CONTAINS(lwc_tree)
+
 void lwc_tree_init(struct lwc_tree* self) {
 	self->root = NULL;
 }
@@ -20,6 +24,7 @@ bool lwc_tree_set_root(struct lwc_tree* self, struct lwc_tree_node* node) {
 	if(self->root != NULL)
 		return false;
 
+	LWC_DEBUG_ASSERT(node != NULL);
 	if(node->parent != NULL)
 		return false;
 
@@ -40,6 +45,7 @@ static bool link_child(struct lwc_tree* self, struct lwc_tree_node* parent,
 	if(node == self->root)
 		return false;
 
+	LWC_DEBUG_ASSERT(node != NULL);
 	if(node->parent != NULL)
 		return false;
 
@@ -61,24 +67,31 @@ static bool link_child(struct lwc_tree* self, struct lwc_tree_node* parent,
 }
 
 bool lwc_tree_add_first_child(struct lwc_tree* self, struct lwc_tree_node* parent, struct lwc_tree_node* node) {
+	LWC_DEBUG_ASSERT(lwc_tree_contains_node(self, parent));
 	return link_child(self, parent, NULL, parent->first_child, node);
 }
 
 bool lwc_tree_add_last_child(struct lwc_tree* self, struct lwc_tree_node* parent, struct lwc_tree_node* node) {
+	LWC_DEBUG_ASSERT(lwc_tree_contains_node(self, parent));
 	return link_child(self, parent, parent->last_child, NULL, node);
 }
 
 bool lwc_tree_insert_before(struct lwc_tree* self, struct lwc_tree_node* position, struct lwc_tree_node* node) {
+	LWC_DEBUG_ASSERT(lwc_tree_contains_node(self, position));
 	return link_child(self, position->parent, position->prev_sibling, position, node);
 }
 
 bool lwc_tree_insert_after(struct lwc_tree* self, struct lwc_tree_node* position, struct lwc_tree_node* node) {
+	LWC_DEBUG_ASSERT(lwc_tree_contains_node(self, position));
 	return link_child(self, position->parent, position, position->next_sibling, node);
 }
 
 void lwc_tree_detach(struct lwc_tree* self, struct lwc_tree_node* node) {
-	struct lwc_tree_node* parent = node->parent;
+	struct lwc_tree_node* parent;
 
+	LWC_DEBUG_ASSERT(lwc_tree_contains_node(self, node));
+
+	parent = node->parent;
 	if(parent == NULL) {
 		self->root = NULL;
 		return;

@@ -68,3 +68,30 @@ lwc_add_compile_error_test(tmpl_avltree_hashed_key_test compile_fail/avltree_has
 lwc_add_test(initializer_test src/initializer.c)
 lwc_add_test(memory_requirements_test src/memory_requirements.c)
 set_tests_properties(memory_requirements_test PROPERTIES SKIP_RETURN_CODE 77)
+
+if(LWC_ENABLE_DEBUG_CHECKS)
+    lwc_add_executable(debug_checks_test src/debug_checks.c)
+
+    function(lwc_add_debug_test name condition)
+        add_test(NAME debug_${name}_test COMMAND "${CMAKE_COMMAND}"
+            "-DPROGRAM=$<TARGET_FILE:debug_checks_test>" "-DCASE=${name}" "-DCONDITION=${condition}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/check_assertion.cmake")
+        set_tests_properties(debug_${name}_test PROPERTIES LABELS "unit;debug")
+    endfunction()
+
+    lwc_add_debug_test(queue_output_in_array "lwc_out points into lwc_self->items")
+    lwc_add_debug_test(hashmap_missing_buckets "lwc_self->set.bucket_count > 0")
+    lwc_add_debug_test(hashmap_output_in_entry "lwc_out points into lwc_self->entries")
+    lwc_add_debug_test(linkedlist_duplicate "!lwc_linkedlist_contains_node(self, node)")
+    lwc_add_debug_test(linkedlist_foreign_remove "lwc_linkedlist_contains_node(self, node)")
+    lwc_add_debug_test(forwardlist_foreign_position "lwc_forwardlist_contains_node(self, position)")
+    lwc_add_debug_test(hashset_duplicate "!lwc_hashset_contains_node(self, node)")
+    lwc_add_debug_test(tree_detached_parent "lwc_tree_contains_node(self, parent)")
+    lwc_add_debug_test(avltree_occupied_link "*link == NULL")
+    lwc_add_debug_test(rbtree_foreign_parent "lwc_rbtree_contains_node(self, parent)")
+    lwc_add_debug_test(heap_stale_index "node->index < self->count")
+    lwc_add_debug_test(mempool_double_free "!is_free_block(self, block)")
+    if(LWC_ENABLE_ALLOCATOR)
+        lwc_add_debug_test(strintern_foreign_release "contains_string(self, value)")
+    endif()
+endif()
