@@ -171,7 +171,7 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 }
 
 /* Mixing hash sets, trees and heaps must leave no temporary macros. */
-#if defined(LWC_TMPL_NODE_TYPE) || defined(LWC_TMPL_TREE_INSERT)
+#if defined(LWC_TMPL_NODE_TYPE) || defined(LWC_TMPL_TREE_PREFIX) || defined(LWC_TMPL_TREE_NAME)
 #error "Tree helpers leaked from a template"
 #endif
 
