@@ -117,7 +117,7 @@ target_link_libraries(my_app PRIVATE lwc::lwc)
 
 For an installed package, replace `add_subdirectory(...)` with `find_package(lwc CONFIG REQUIRED)`. See [installation and build options](docs/build.md).
 
-To build the examples and run the unit tests, run these commands from the library root.
+To build the examples and run the [unit tests](test/README.md), run these commands from the library root.
 
 ```sh
 cmake -S . -B build -DBUILD_TESTING=ON -DLWC_ENABLE_EXAMPLES=ON
