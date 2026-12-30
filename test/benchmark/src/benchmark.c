@@ -99,7 +99,7 @@ void benchmark_run(struct benchmark* steps, size_t count, size_t item_count, con
 		}
 
 		printf("%-28s %8.2f ns/op  (n=%zu, %s, %d ops/sample, median of %d)\n",
-				steps[i].name, median * 1e9 / OPS_PER_SAMPLE, item_count, scenario,
+				steps[i].name, median * 1e9 / (double)OPS_PER_SAMPLE, item_count, scenario,
 				OPS_PER_SAMPLE, SAMPLE_COUNT);
 	}
 }
