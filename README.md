@@ -78,6 +78,8 @@ With [CMake](#cmake), link `lwc::lwc` once.
 | [Fixed-size memory pool](docs/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`mempool.c`](src/mempool.c) | [Block reuse](examples/src/mempool.c) |
 | [String interning](docs/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`strintern.c`](src/strintern.c), [`avltree.c`](src/avltree.c), [`allocator.c`](src/allocator.c) | [Shared topic names](examples/src/strintern.c) |
 
+**Queues, stacks, deques and array lists** [define all operations in headers](docs/templates.md#why-array-backed-collections-use-headers) so the compiler can optimize index calculations and element access together. Fixed-capacity templates need only the headers. Dynamic variants also require [`src/allocator.c`](src/allocator.c).
+
 **String interning** requires [`LWC_ENABLE_ALLOCATOR`](#storage). Each table stores one shared copy of each distinct string.
 
 The fixed-capacity **hash map** uses the hash set implementation. Run its example from the repository root.

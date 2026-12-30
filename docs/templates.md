@@ -31,7 +31,7 @@ For collections that take a key definition, choose a [built-in key](collections/
 - **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
-- **Array-backed collections** — The fixed-capacity queues, stacks, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
+- **Array-backed collections** — Fixed-capacity queues, stacks, deques and array lists are [header-only](#why-array-backed-collections-use-headers). The second template argument specifies the [element type](#array-element-types) stored in each slot.
 - **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
 - **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
 - **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
@@ -52,6 +52,23 @@ Use a separate output variable of type `T` for lookups and removals. The example
 - **Lookup** — `get_first`, `get_last`, `get_top` and `get_at` copy the stored value to the output and return `true` without removing the entry. A stored `0` or `NULL` is a valid result. If the entry is missing or the output argument is `NULL`, the call returns `false` and leaves any supplied output unchanged.
 - **Removal** — `pop` and `remove` operations return `true` on success and copy the removed value to the output. Pass `NULL` to discard the value. Failure returns `false` and leaves the collection and output unchanged.
 - **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct event**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
+
+## Why array-backed collections use headers
+
+The queue, stack, deque and array list templates generate `static inline` functions for each element type. The compiler can see the entire operation at the call site. For example, a [fixed-capacity stack push](../include/lwc/tmpl/stack.h) checks capacity, stores the value in `items[count]` and increments `count`. The compiler can keep `count` in a register across all three steps. Queues and deques also share [circular index calculations](../include/lwc/internal/circular.h) in a header.
+
+For such short operations, calling a shared function can take more code than it saves. We tested a version that moved the capacity check and count update into a separate `.c` file. The function returned the slot index on success or `SIZE_MAX` on failure. The caller had to preserve the address of the stack object and the value across the call, check the result and store the value.
+
+We compiled a function that returns the result of `int_stack_push(stack, value)` for a fixed-capacity `int` stack. The table shows machine code sizes from GCC 15.2 on x86-64. The index function is counted separately because callers share one copy.
+
+| Compiler options | Caller (header only) | Caller (separate `.c`) | Index function (separate `.c`) |
+|---|---:|---:|---:|
+| `-Os` | 34 B | 48 B | 28 B |
+| `-Os -flto` | 34 B | 40 B | Inlined |
+
+Link-time optimization (`-flto`) removed the call in this example, but the `SIZE_MAX` check remained. The compiler decides whether to inline a function. Code size varies with the target, compiler options and how many types and call sites the program uses.
+
+The [dynamic variants](#dynamic-storage) also implement [array growth](../include/lwc/internal/dynamic.h) in a header. When building directly, define `LWC_ENABLE_ALLOCATOR` and compile [`src/allocator.c`](../src/allocator.c) once for the shared allocator.
 
 ## Dynamic storage
 
