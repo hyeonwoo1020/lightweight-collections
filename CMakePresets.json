@@ -1,0 +1,141 @@
+{
+    "version": 2,
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Unix Makefiles",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "BUILD_TESTING": "ON",
+                "LWC_ENABLE_DEBUG_CHECKS": "OFF",
+                "LWC_ENABLE_SANITIZERS": "OFF",
+                "LWC_ENABLE_COVERAGE": "OFF",
+                "LWC_BUILD_RANDOMIZED_TESTS": "OFF",
+                "LWC_BUILD_BENCHMARKS": "OFF"
+            }
+        },
+        {
+            "name": "debug",
+            "inherits": "base",
+            "displayName": "Debug with runtime checks and examples",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "LWC_ENABLE_DEBUG_CHECKS": "ON",
+                "LWC_ENABLE_ALLOCATOR": "ON",
+                "LWC_ENABLE_EXAMPLES": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "inherits": "base",
+            "displayName": "Optimized build and unit tests",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "sanitizer",
+            "inherits": "debug",
+            "displayName": "ASan and UBSan with unit and randomized tests",
+            "cacheVariables": {
+                "LWC_ENABLE_SANITIZERS": "ON",
+                "LWC_ENABLE_WERROR": "ON",
+                "LWC_BUILD_RANDOMIZED_TESTS": "ON"
+            }
+        },
+        {
+            "name": "coverage",
+            "inherits": "base",
+            "displayName": "GCC unit test coverage",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "LWC_ENABLE_ALLOCATOR": "ON",
+                "LWC_ENABLE_COVERAGE": "ON"
+            }
+        },
+        {
+            "name": "benchmark",
+            "inherits": "release",
+            "displayName": "Release benchmarks",
+            "cacheVariables": {
+                "LWC_BUILD_BENCHMARKS": "ON"
+            }
+        },
+        {
+            "name": "randomized",
+            "inherits": "base",
+            "displayName": "Randomized tests with debug symbols",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "LWC_BUILD_RANDOMIZED_TESTS": "ON"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "debug", "configurePreset": "debug", "configuration": "Debug" },
+        { "name": "release", "configurePreset": "release", "configuration": "Release" },
+        { "name": "sanitizer", "configurePreset": "sanitizer", "configuration": "Debug" },
+        { "name": "coverage", "configurePreset": "coverage", "configuration": "Debug" },
+        {
+            "name": "benchmark",
+            "configurePreset": "benchmark",
+            "configuration": "Release",
+            "targets": ["benchmarks"]
+        },
+        {
+            "name": "randomized",
+            "configurePreset": "randomized",
+            "configuration": "RelWithDebInfo",
+            "targets": ["randomized_tests"]
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error" }
+        },
+        {
+            "name": "debug",
+            "inherits": "base",
+            "configurePreset": "debug",
+            "configuration": "Debug"
+        },
+        {
+            "name": "release",
+            "inherits": "base",
+            "configurePreset": "release",
+            "configuration": "Release"
+        },
+        {
+            "name": "sanitizer",
+            "inherits": "base",
+            "configurePreset": "sanitizer",
+            "configuration": "Debug"
+        },
+        {
+            "name": "coverage",
+            "inherits": "base",
+            "configurePreset": "coverage",
+            "configuration": "Debug",
+            "filter": { "include": { "label": "^unit$" } }
+        },
+        {
+            "name": "benchmark",
+            "inherits": "base",
+            "configurePreset": "benchmark",
+            "configuration": "Release",
+            "filter": { "include": { "label": "^benchmark$" } },
+            "output": { "verbosity": "verbose" }
+        },
+        {
+            "name": "randomized",
+            "inherits": "base",
+            "configurePreset": "randomized",
+            "configuration": "RelWithDebInfo",
+            "filter": { "include": { "label": "^randomized$" } }
+        }
+    ]
+}

@@ -1,6 +1,9 @@
+add_custom_target(randomized_tests)
+
 function(lwc_add_randomized_test name)
     set(target randomized_${name}_test)
     lwc_add_executable(${target} src/${name}.c)
+    add_dependencies(randomized_tests ${target})
     add_test(NAME ${target} COMMAND ${target})
     set_tests_properties(${target} PROPERTIES LABELS randomized)
 endfunction()

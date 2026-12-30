@@ -3,6 +3,26 @@
 Run from the repository root with GCC, CMake and gcovr installed.
 Use a fresh build directory for each measurement to avoid accumulating counts.
 
+### Coverage preset
+
+The [coverage preset](../../docs/build.md#cmake-presets) includes allocator
+tests. Limit gcovr to this preset's directory to keep other builds out of
+the report.
+
+```sh
+cmake --preset coverage
+cmake --build --preset coverage
+ctest --preset coverage
+gcovr -r . -f src/ -f include/ --html-details build/coverage/index.html --print-summary build/coverage
+```
+
+Open `build/coverage/index.html` to view the report.
+
+### Manual build
+
+The shared gcovr configuration searches all of `build/`. Use a clean
+`build/` directory for this workflow.
+
 ```sh
 cmake -S . -B build -DLWC_ENABLE_COVERAGE=ON
 cmake --build build

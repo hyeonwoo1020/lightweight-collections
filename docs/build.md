@@ -30,6 +30,28 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for the default collections](../test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](../test/coverage/README.md). |
 
+## CMake presets
+
+Run these commands from the repository root. Replace `sanitizer` with the same preset name in all three commands. Each preset uses its own `build/<name>` directory.
+
+```sh
+cmake --list-presets
+cmake --preset sanitizer
+cmake --build --preset sanitizer
+ctest --preset sanitizer
+```
+
+| Preset | Configuration | What it builds and tests |
+|---|---|---|
+| `debug` | Debug | Build examples and run unit tests with the allocator and [runtime checks](#runtime-api-checks) enabled. |
+| `release` | Release | Run unit tests with the default library features and optimizations enabled. |
+| `sanitizer` | Debug | Extend `debug` with ASan, UBSan, warnings as errors and randomized tests. Requires GCC or Clang with a GNU-style driver and sanitizer support. |
+| `coverage` | Debug | Instrument the library and unit tests with GCC, including allocator features. Follow the [coverage guide](../test/coverage/README.md) to generate the HTML report. |
+| `benchmark` | Release | Build and run only the [benchmarks](../test/benchmark/README.md) and print the measurements. |
+| `randomized` | RelWithDebInfo | Build and run only the [randomized tests](../test/randomized/README.md). |
+
+[CMakePresets.json](../CMakePresets.json) defaults to `Unix Makefiles`. To use another generator, select it on the first configure step, for example `cmake --preset debug -G Ninja`. Keep local presets in `CMakeUserPresets.json`.
+
 ## Runtime API checks
 
 Removing a node from the wrong list or returning a block to a pool twice can corrupt a collection even when every memory access is valid. Enable `LWC_ENABLE_DEBUG_CHECKS` to catch these calls before they change the collection.

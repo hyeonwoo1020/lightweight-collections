@@ -44,11 +44,15 @@ links. Each model predicts the root and children before the library inserts
 a key. After a removal, the test checks the tree invariants and expected
 keys, then copies the resulting shape into the model for the next insertion.
 
-Use a separate build with coverage disabled to keep the unit test counts
-independent of this run.
+The [randomized preset](../../docs/build.md#cmake-presets) builds only the
+library and randomized tests in `build/randomized` with coverage disabled.
 
 ```sh
-cmake -S . -B build/randomized -DLWC_BUILD_RANDOMIZED_TESTS=ON -DLWC_ENABLE_COVERAGE=OFF
-cmake --build build/randomized --target randomized_linkedlist_test randomized_forwardlist_test randomized_tree_test randomized_hashset_test randomized_hashmap_test randomized_rbtree_test randomized_avltree_test randomized_heap_test randomized_queue_test randomized_stack_test randomized_deque_test randomized_arraylist_test randomized_bitmap_test randomized_mempool_test
-ctest --test-dir build/randomized -L randomized --output-on-failure
+cmake --preset randomized
+cmake --build --preset randomized
+ctest --preset randomized
 ```
+
+For a custom build, set `-DLWC_BUILD_RANDOMIZED_TESTS=ON` and
+`-DLWC_ENABLE_COVERAGE=OFF`, build the `randomized_tests` target and
+run CTest with `-L randomized`.

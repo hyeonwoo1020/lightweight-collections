@@ -30,6 +30,28 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_BUILD_BENCHMARKS` | `OFF` | `BUILD_TESTING=ON`일 때 [기본 자료구조의 벤치마크](../../test/benchmark/README.md) 추가 |
 | `LWC_ENABLE_COVERAGE` | `OFF` | GCC에서 [단위 테스트 커버리지 측정](../../test/coverage/README.md) 활성화 |
 
+## CMake 프리셋
+
+저장소 루트에서 다음 명령을 실행합니다. 다른 구성을 사용하려면 구성, 빌드, 테스트 명령의 `sanitizer`를 모두 같은 프리셋 이름으로 바꿉니다. 각 프리셋은 `build/<이름>` 디렉터리를 따로 사용합니다.
+
+```sh
+cmake --list-presets
+cmake --preset sanitizer
+cmake --build --preset sanitizer
+ctest --preset sanitizer
+```
+
+| 프리셋 | 빌드 타입 | 빌드 및 테스트 범위 |
+|---|---|---|
+| `debug` | Debug | 할당자와 [런타임 검사](#실행-중-api-전제-조건-검사)를 켜고 예제를 빌드한 뒤 단위 테스트를 실행합니다. |
+| `release` | Release | 기본 라이브러리 기능으로 최적화 빌드 후 단위 테스트를 실행합니다. |
+| `sanitizer` | Debug | `debug`에 ASan, UBSan, 경고의 오류 처리, 무작위 테스트를 추가합니다. Sanitizer를 지원하는 GCC 또는 GNU 방식의 드라이버를 사용하는 Clang이 필요합니다. |
+| `coverage` | Debug | GCC로 할당자 기능을 포함한 단위 테스트 커버리지를 측정합니다. HTML 보고서는 [커버리지 안내](../../test/coverage/README.md)에 따라 생성합니다. |
+| `benchmark` | Release | [벤치마크](../../test/benchmark/README.md)만 빌드하고 실행해 측정값을 출력합니다. |
+| `randomized` | RelWithDebInfo | [무작위 테스트](../../test/randomized/README.md)만 빌드하고 실행합니다. |
+
+[CMakePresets.json](../../CMakePresets.json)의 기본 생성기는 `Unix Makefiles`입니다. 다른 생성기를 사용하려면 처음 구성할 때 `cmake --preset debug -G Ninja`처럼 지정합니다. 개인용 프리셋은 `CMakeUserPresets.json`에 작성합니다.
+
 ## 실행 중 API 전제 조건 검사
 
 다른 리스트의 노드를 삭제하거나 같은 블록을 메모리 풀에 두 번 반환하는 실수는 유효한 메모리에 쓰면서 자료구조를 손상시킬 수 있습니다. `LWC_ENABLE_DEBUG_CHECKS`를 켜면 이런 호출을 변경 전에 감지합니다.

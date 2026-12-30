@@ -119,6 +119,8 @@ target_link_libraries(my_app PRIVATE lwc::lwc)
 
 설치된 패키지를 사용할 때는 `add_subdirectory(...)`를 `find_package(lwc CONFIG REQUIRED)`로 바꿉니다. 자세한 절차는 [설치 및 빌드 옵션](docs/ko/build.md)을 참고하세요.
 
+[CMake 프리셋](docs/ko/build.md#cmake-프리셋)으로 디버그, 릴리스, Sanitizer, 커버리지, 벤치마크, 무작위 테스트 환경을 각각 구성할 수 있습니다.
+
 예제를 빌드하고 [단위 테스트](test/README.md)를 실행하려면 라이브러리 루트에서 다음 명령을 실행합니다.
 
 ```sh

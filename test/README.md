@@ -3,6 +3,16 @@
 Run the commands below from the repository root. A standalone build enables
 unit tests by default. Randomized tests and benchmarks are optional.
 
+The [CMake presets](../docs/build.md#cmake-presets) use matching names for
+configuration, builds and test runs. For example, the `sanitizer` preset
+runs both unit and randomized tests with ASan and UBSan.
+
+```sh
+cmake --preset sanitizer
+cmake --build --preset sanitizer
+ctest --preset sanitizer
+```
+
 ## Unit tests
 
 ```sh
