@@ -1,5 +1,9 @@
 function(lwc_add_example name)
-    lwc_add_executable(${name}_example src/${name}.c)
+    lwc_add_executable(${name}_example basic/src/${name}.c)
+endfunction()
+
+function(lwc_add_dynamic_example name)
+    lwc_add_executable(dynamic_${name}_example dynamic/src/${name}.c)
 endfunction()
 
 lwc_add_example(linkedlist)
@@ -19,4 +23,13 @@ lwc_add_example(mempool)
 
 if(LWC_ENABLE_ALLOCATOR)
     lwc_add_example(strintern)
+
+    lwc_add_dynamic_example(queue)
+    lwc_add_dynamic_example(stack)
+    lwc_add_dynamic_example(deque)
+    lwc_add_dynamic_example(arraylist)
+    lwc_add_dynamic_example(heap)
+    lwc_add_dynamic_example(hashset)
+    lwc_add_dynamic_example(hashmap)
+    lwc_add_dynamic_example(mempool)
 endif()

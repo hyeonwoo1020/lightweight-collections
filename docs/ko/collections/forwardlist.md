@@ -29,4 +29,4 @@ struct item {
 | `get_first`, `get_last`, `get_next` | 첫 항목, 마지막 항목 또는 다음 항목을 반환. 해당 항목이 없으면 `NULL` 반환 | O(1) |
 | `get_count`, `is_empty` | 항목 수 조회 또는 빈 리스트 확인 | O(1) |
 
-**[다음 항목 삭제와 삽입](../../../examples/src/forwardlist.c)** — `1 → 2 → 4`에서 `item_list_remove_after(&list, &one)`으로 `2`를 삭제합니다. `item_list_insert_after(&list, &one, &three)`로 `1` 뒤에 `3`을 삽입합니다. `item_list_remove_first`를 반복 호출하면 `1 → 3 → 4` 순서로 꺼냅니다.
+**[다음 항목 삭제와 삽입](../../../examples/basic/src/forwardlist.c)** — `1 → 2 → 4`에서 `item_list_remove_after(&list, &one)`으로 `2`를 삭제합니다. `item_list_insert_after(&list, &one, &three)`로 `1` 뒤에 `3`을 삽입합니다. `item_list_remove_first`를 반복 호출하면 `1 → 3 → 4` 순서로 꺼냅니다.

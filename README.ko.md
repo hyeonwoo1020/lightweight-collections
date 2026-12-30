@@ -56,27 +56,28 @@ cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
 
 ## 자료구조 목록
 
-자료구조 이름을 누르면 API 설명을, 예제를 누르면 실행 가능한 전체 코드를 볼 수 있습니다.
+자료구조 이름을 누르면 API 설명을, 기본 예제를 누르면 실행 가능한 전체 코드를 볼 수 있습니다.
+[예제 안내](examples/README.md)에서 같은 자료구조의 기본 예제와 동적 예제를 비교할 수 있습니다.
 [직접 빌드할 때](docs/ko/build.md#예제별-컴파일)는 `-Iinclude`를 지정하고 표에 나온 소스 파일을 함께 컴파일합니다. 표는 기본 템플릿 기준이며 [동적 템플릿](#저장-공간)에는 `src/lwc_allocator.c`가 추가로 필요합니다.
 [CMake](#cmake)에서는 `lwc::lwc` 타깃 하나를 연결하면 됩니다.
 
-| 자료구조 | 공개 헤더 | `src/`에서 필요한 파일 | 예제 |
+| 자료구조 | 공개 헤더 | `src/`에서 필요한 파일 | 기본 예제 |
 |---|---|---|---|
-| [FIFO 큐](docs/ko/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | 헤더만 사용 | [큐가 가득 찼을 때 처리](examples/src/queue.c) |
-| [LIFO 스택](docs/ko/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | 헤더만 사용 | [맨 위 항목 조회와 삭제](examples/src/stack.c) |
-| [양방향 큐(덱)](docs/ko/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | 헤더만 사용 | [양 끝 삽입과 삭제](examples/src/deque.c) |
-| [배열 리스트](docs/ko/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | 헤더만 사용 | [순서 유지 삭제와 교환 삭제](examples/src/arraylist.c) |
-| [고정 크기 비트맵](docs/ko/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | 헤더만 사용 | [채널 상태 저장](examples/src/bitmap.c) |
-| [침투형 이중 연결 리스트](docs/ko/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [`lwc_linkedlist.c`](src/lwc_linkedlist.c) | [기본 연산](examples/src/linkedlist.c) |
-| [침투형 단일 연결 리스트](docs/ko/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [다음 항목 삭제와 삽입](examples/src/forwardlist.c) |
-| [침투형 일반 트리](docs/ko/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [전위 순회와 후위 순회](examples/src/tree.c) |
-| [침투형 해시 집합](docs/ko/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [해시 충돌과 12바이트 키](examples/src/hashset.c) |
-| [해시 맵](docs/ko/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [정수와 구조체 포인터 저장](examples/src/hashmap.c) |
-| [침투형 레드 블랙 트리](docs/ko/collections/rbtree.md) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [`lwc_rbtree.c`](src/lwc_rbtree.c) | [범위 검색과 삭제](examples/src/rbtree.c) |
-| [침투형 AVL 트리](docs/ko/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [인접 키 검색](examples/src/avltree.c) |
-| [침투형 이진 힙](docs/ko/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [키 변경과 최소·최대 힙 비교](examples/src/heap.c) |
-| [고정 크기 메모리 풀](docs/ko/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`lwc_mempool.c`](src/lwc_mempool.c) | [블록 재사용](examples/src/mempool.c) |
-| [문자열 인터닝](docs/ko/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`lwc_strintern.c`](src/lwc_strintern.c), [`lwc_avltree.c`](src/lwc_avltree.c), [`lwc_allocator.c`](src/lwc_allocator.c) | [토픽 이름 공유](examples/src/strintern.c) |
+| [FIFO 큐](docs/ko/collections/queue-stack.md) | [`<lwc/queue.h>`](include/lwc/queue.h) | 헤더만 사용 | [큐가 가득 찼을 때 처리](examples/basic/src/queue.c) |
+| [LIFO 스택](docs/ko/collections/queue-stack.md) | [`<lwc/stack.h>`](include/lwc/stack.h) | 헤더만 사용 | [맨 위 항목 조회와 삭제](examples/basic/src/stack.c) |
+| [양방향 큐(덱)](docs/ko/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | 헤더만 사용 | [양 끝 삽입과 삭제](examples/basic/src/deque.c) |
+| [배열 리스트](docs/ko/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | 헤더만 사용 | [순서 유지 삭제와 교환 삭제](examples/basic/src/arraylist.c) |
+| [고정 크기 비트맵](docs/ko/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | 헤더만 사용 | [채널 상태 저장](examples/basic/src/bitmap.c) |
+| [침투형 이중 연결 리스트](docs/ko/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [`lwc_linkedlist.c`](src/lwc_linkedlist.c) | [기본 연산](examples/basic/src/linkedlist.c) |
+| [침투형 단일 연결 리스트](docs/ko/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [다음 항목 삭제와 삽입](examples/basic/src/forwardlist.c) |
+| [침투형 일반 트리](docs/ko/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [전위 순회와 후위 순회](examples/basic/src/tree.c) |
+| [침투형 해시 집합](docs/ko/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [해시 충돌과 12바이트 키](examples/basic/src/hashset.c) |
+| [해시 맵](docs/ko/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [정수와 구조체 포인터 저장](examples/basic/src/hashmap.c) |
+| [침투형 레드 블랙 트리](docs/ko/collections/rbtree.md) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [`lwc_rbtree.c`](src/lwc_rbtree.c) | [범위 검색과 삭제](examples/basic/src/rbtree.c) |
+| [침투형 AVL 트리](docs/ko/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [인접 키 검색](examples/basic/src/avltree.c) |
+| [침투형 이진 힙](docs/ko/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [키 변경과 최소·최대 힙 비교](examples/basic/src/heap.c) |
+| [고정 크기 메모리 풀](docs/ko/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`lwc_mempool.c`](src/lwc_mempool.c) | [블록 재사용](examples/basic/src/mempool.c) |
+| [문자열 인터닝](docs/ko/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`lwc_strintern.c`](src/lwc_strintern.c), [`lwc_avltree.c`](src/lwc_avltree.c), [`lwc_allocator.c`](src/lwc_allocator.c) | [토픽 이름 공유](examples/basic/src/strintern.c) |
 
 **큐, 스택, 덱, 배열 리스트**의 모든 연산은 [헤더에 구현했습니다](docs/ko/templates.md#배열형-자료구조를-헤더에-구현한-이유). 컴파일러가 인덱스 계산과 원소 접근을 함께 최적화할 수 있기 때문입니다. 고정 용량 템플릿은 헤더만으로 사용할 수 있고, 동적 템플릿은 [`src/lwc_allocator.c`](src/lwc_allocator.c)가 추가로 필요합니다.
 
@@ -85,7 +86,7 @@ cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
 고정 용량 **해시 맵**은 해시 집합의 구현을 사용합니다. 저장소 루트에서 다음 명령으로 예제를 실행할 수 있습니다.
 
 ```sh
-cc -std=c99 -Iinclude examples/src/hashmap.c src/lwc_hashset.c -o hashmap
+cc -std=c99 -Iinclude examples/basic/src/hashmap.c src/lwc_hashset.c -o hashmap
 ./hashmap
 ```
 

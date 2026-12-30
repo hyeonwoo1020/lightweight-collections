@@ -1,6 +1,6 @@
 # 이중 연결 리스트
 
-[자료구조 목록](../../../README.ko.md#자료구조-목록) · [빠른 시작](../../../README.ko.md#빠른-시작) · [노드 수명](../memory.md#노드-수명) · [`linkedlist.h`](../../../include/lwc/linkedlist.h) · [예제](../../../examples/src/linkedlist.c) · [English](../../collections/linkedlist.md)
+[자료구조 목록](../../../README.ko.md#자료구조-목록) · [빠른 시작](../../../README.ko.md#빠른-시작) · [노드 수명](../memory.md#노드-수명) · [`linkedlist.h`](../../../include/lwc/linkedlist.h) · [예제](../../../examples/basic/src/linkedlist.c) · [English](../../collections/linkedlist.md)
 
 - **노드 타입** — `struct lwc_linkedlist_node`
 - **위치 지정 삽입** — `insert_before`와 `insert_after`의 기준 항목은 대상 리스트에 속해야 합니다.

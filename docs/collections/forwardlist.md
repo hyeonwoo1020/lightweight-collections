@@ -29,4 +29,4 @@ struct item {
 | `get_first`, `get_last`, `get_next` | Return the requested item or `NULL` if absent. | O(1) |
 | `get_count`, `is_empty` | Get the item count or check for an empty list. | O(1) |
 
-**[Removing and inserting a successor](../../examples/src/forwardlist.c)** — Start with `1 → 2 → 4`. `item_list_remove_after(&list, &one)` removes `2`. Insert `3` after `1` with `item_list_insert_after(&list, &one, &three)`. Repeated calls to `item_list_remove_first` return the items in order `1 → 3 → 4`.
+**[Removing and inserting a successor](../../examples/basic/src/forwardlist.c)** — Start with `1 → 2 → 4`. `item_list_remove_after(&list, &one)` removes `2`. Insert `3` after `1` with `item_list_insert_after(&list, &one, &three)`. Repeated calls to `item_list_remove_first` return the items in order `1 → 3 → 4`.

@@ -34,7 +34,7 @@ struct item {
 | `item_set_find(&set, key)` | 일치하는 항목의 포인터(`struct item*`) 또는 `NULL` 반환 |
 | `item_set_remove(&set, &one)` | 지정한 항목의 연결 해제 |
 
-**버킷 3개를 사용하는 [충돌 예제](../../../examples/src/hashset.c)**
+**버킷 3개를 사용하는 [충돌 예제](../../../examples/basic/src/hashset.c)**
 
 1. 키 `1`과 `4`를 차례로 삽입합니다. 두 키 모두 버킷 `1`에 배정되어 `4 → 1` 순서로 연결됩니다.
 2. `item_set_find(&set, 1)`로 키가 `1`인 항목을 찾아 삭제합니다.

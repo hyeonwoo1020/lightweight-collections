@@ -37,4 +37,4 @@ The tree stores one root pointer. Each node stores its parent, first and last ch
 - **Traversal** — `LWC_FOREACH` visits parents before children. For postorder, call `item_tree_get_postorder_iter(&tree, &iter)` and advance with `item_tree_iter_next(&iter)`. Only postorder permits detaching the current item. Other structural changes invalidate iterators.
 - **Subtrees** — `item_tree_get_subtree_iter(&two, LWC_TREE_PREORDER, &iter)` visits only `two` and its descendants. Use `LWC_TREE_POSTORDER` to visit `two` last. Both orders visit children from first to last in O(n) time and O(1) extra space for n visited items, without recursion.
 
-**[Traversal order](../../examples/src/tree.c)** — Root `1` has children `2` and `3`. Node `2` has child `4` and node `3` has child `5`. Preorder visits `1 → 2 → 4 → 3 → 5`. Postorder visits and detaches the nodes in the order `4 → 2 → 5 → 3 → 1`.
+**[Traversal order](../../examples/basic/src/tree.c)** — Root `1` has children `2` and `3`. Node `2` has child `4` and node `3` has child `5`. Preorder visits `1 → 2 → 4 → 3 → 5`. Postorder visits and detaches the nodes in the order `4 → 2 → 5 → 3 → 1`.

@@ -32,7 +32,7 @@ struct item {
 | `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | 첫 항목 또는 마지막 항목 반환. 빈 트리이면 `NULL` 반환 |
 | `item_tree_get_prev(&one)`, `item_tree_get_next(&one)` | 이전 또는 다음 항목 반환. 해당 항목이 없으면 `NULL` 반환 |
 
-**[범위 검색 예제](../../../examples/src/rbtree.c)** — `3, 1, 4, 2`를 삽입합니다. `[2, 3]` 범위를 조회하려면 `find_greater_equal(2)`부터 `get_next`로 이동하면서 `find_greater(3)` 직전까지 방문합니다. 결과는 `2`, `3`이고 `4`에서 멈춥니다. 내림차순에서는 `find_greater_equal(3)`부터 `find_greater(2)` 직전까지 방문하면 `3`, `2` 순서로 조회됩니다.
+**[범위 검색 예제](../../../examples/basic/src/rbtree.c)** — `3, 1, 4, 2`를 삽입합니다. `[2, 3]` 범위를 조회하려면 `find_greater_equal(2)`부터 `get_next`로 이동하면서 `find_greater(3)` 직전까지 방문합니다. 결과는 `2`, `3`이고 `4`에서 멈춥니다. 내림차순에서는 `find_greater_equal(3)`부터 `find_greater(2)` 직전까지 방문하면 `3`, `2` 순서로 조회됩니다.
 
 **기본 API** — `parent = NULL`, `link = &tree.root`로 시작합니다. `*link`가 `NULL`이 아닌 동안 `parent = *link`로 갱신하고 키를 비교합니다. 중복 키는 거부하고, 비교 결과에 따라 `&parent->left` 또는 `&parent->right`로 이동합니다. 빈 위치에서 `lwc_rbtree_insert(&tree, parent, link, node)`를 호출합니다.
 

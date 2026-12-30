@@ -34,7 +34,7 @@ struct item {
 | `item_set_find(&set, key)` | Returns the matching `struct item*` or `NULL`. |
 | `item_set_remove(&set, &one)` | Unlinks the specified item. |
 
-**[Collision example](../../examples/src/hashset.c) with three buckets**
+**[Collision example](../../examples/basic/src/hashset.c) with three buckets**
 
 1. Insert keys `1` and `4`. Both map to bucket `1`, forming the chain `4 → 1`.
 2. Find key `1` with `item_set_find(&set, 1)` and remove the returned item.

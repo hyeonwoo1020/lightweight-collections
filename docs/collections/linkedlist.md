@@ -1,6 +1,6 @@
 # Doubly linked list
 
-[All collections](../../README.md#collections) · [Quick start](../../README.md#quick-start) · [Node lifetime](../memory.md#node-lifetime) · [`linkedlist.h`](../../include/lwc/linkedlist.h) · [Example](../../examples/src/linkedlist.c) · [한국어](../ko/collections/linkedlist.md)
+[All collections](../../README.md#collections) · [Quick start](../../README.md#quick-start) · [Node lifetime](../memory.md#node-lifetime) · [`linkedlist.h`](../../include/lwc/linkedlist.h) · [Example](../../examples/basic/src/linkedlist.c) · [한국어](../ko/collections/linkedlist.md)
 
 - **Embedded node** — `struct lwc_linkedlist_node`
 - **Positional insertion** — The reference item for `insert_before` or `insert_after` must belong to the list.

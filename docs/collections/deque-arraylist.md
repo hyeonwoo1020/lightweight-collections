@@ -38,6 +38,6 @@ The deque stores entries in a circular array. The array list keeps the first `co
 | Remove and preserve order | — | `remove_at(&list, index, &item)` | O(n) |
 | Remove and fill the gap with the last entry | — | `swap_remove_at(&list, index, &item)` | O(1) |
 
-**[Both ends of a deque](../../examples/src/deque.c)** — Append `2` and `3`, then prepend `1`. From `[1, 2, 3]`, `pop_last` removes `3` and two calls to `pop_first` remove `1` and `2`.
+**[Both ends of a deque](../../examples/basic/src/deque.c)** — Append `2` and `3`, then prepend `1`. From `[1, 2, 3]`, `pop_last` removes `3` and two calls to `pop_first` remove `1` and `2`.
 
-**[Two ways to remove an entry](../../examples/src/arraylist.c)** — Remove index 1 from `[1, 2, 3, 4]` with `remove_at`. The remaining entries are `[1, 3, 4]`. Reinsert `2` at index 1 and call `swap_remove_at` at the same index. The last entry fills the gap, leaving `[1, 4, 3]`.
+**[Two ways to remove an entry](../../examples/basic/src/arraylist.c)** — Remove index 1 from `[1, 2, 3, 4]` with `remove_at`. The remaining entries are `[1, 3, 4]`. Reinsert `2` at index 1 and call `swap_remove_at` at the same index. The last entry fills the gap, leaving `[1, 4, 3]`.

@@ -21,7 +21,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_SHARED_LIBS` | `OFF` | Build a shared library. |
 | `BUILD_TESTING` | `ON` | Build and register unit tests in standalone builds. |
 | `LWC_INSTALL` | `ON` standalone, `OFF` as a subdirectory | Install the library, headers, license and CMake package. |
-| `LWC_ENABLE_EXAMPLES` | `OFF` | Build the example programs. |
+| `LWC_ENABLE_EXAMPLES` | `OFF` | Build the [basic examples](../examples/README.md). Add `LWC_ENABLE_ALLOCATOR=ON` for the dynamic examples and string interning. |
 | `LWC_ENABLE_ALLOCATOR` | `OFF` | Enable the [allocator API](../include/lwc/allocator.h), [dynamic templates](templates.md#dynamic-storage) and [string interning](collections/strintern.md). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
@@ -34,18 +34,23 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 Run these commands from the repository root with a C99 compiler. The fixed-capacity queue needs only headers.
 
 ```sh
-cc -std=c99 -Iinclude examples/src/queue.c -o queue
+cc -std=c99 -Iinclude examples/basic/src/queue.c -o queue
 ./queue
 ```
 
 String interning uses AVL trees for its buckets and the library allocator for its strings. Define `LWC_ENABLE_ALLOCATOR` when compiling both the application and the library sources.
 
 ```sh
-cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/src/strintern.c src/lwc_strintern.c src/lwc_avltree.c src/lwc_allocator.c -o strintern
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/basic/src/strintern.c src/lwc_strintern.c src/lwc_avltree.c src/lwc_allocator.c -o strintern
 ./strintern
 ```
 
-For a [dynamic queue](templates.md#dynamic-queue-example), the only required implementation file is `src/lwc_allocator.c`.
+The [dynamic queue](../examples/dynamic/src/queue.c) needs only `src/lwc_allocator.c`. It grows from two slots to four while preserving FIFO order.
+
+```sh
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/dynamic/src/queue.c src/lwc_allocator.c -o dynamic_queue
+./dynamic_queue
+```
 
 ## Using lwc in another CMake project
 

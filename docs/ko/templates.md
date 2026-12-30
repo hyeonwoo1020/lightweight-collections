@@ -41,7 +41,7 @@
 
 사용자 코드에서는 자료구조의 공개 헤더와 `<lwc/template.h>`를 포함합니다. 구현을 살펴볼 때는 [`tmpl/`](../../include/lwc/tmpl/)에서 자료구조의 공개 헤더와 이름이 같은 파일을 먼저 엽니다. 여러 자료구조가 공유하는 연산은 파일 상단의 `@see`를 따라 [`tmpl/common/`](../../include/lwc/tmpl/common/)에서 찾을 수 있습니다. [`internal/`](../../include/lwc/internal/)의 헤더는 키 설정과 정리, 템플릿 오류 진단을 담당합니다.
 
-예를 들어 [큐 예제](../../examples/src/queue.c)에서 [`queue.h`](../../include/lwc/queue.h)의 `LWC_QUEUE(int_queue, int)`를 사용하면 [`template.h`](../../include/lwc/template.h)가 [`tmpl/queue.h`](../../include/lwc/tmpl/queue.h)를 포함합니다. 이 헤더는 `LWC_TMPL_PUSH_BACK`을 `LWC_NAME(_push)`로 정의하며, 이 매크로는 `int_queue_push`로 확장됩니다. [`tmpl/common/circular.h`](../../include/lwc/tmpl/common/circular.h)에서 `LWC_TMPL_PUSH_BACK`을 검색하면 함수 본문을 찾을 수 있습니다.
+예를 들어 [큐 예제](../../examples/basic/src/queue.c)에서 [`queue.h`](../../include/lwc/queue.h)의 `LWC_QUEUE(int_queue, int)`를 사용하면 [`template.h`](../../include/lwc/template.h)가 [`tmpl/queue.h`](../../include/lwc/tmpl/queue.h)를 포함합니다. 이 헤더는 `LWC_TMPL_PUSH_BACK`을 `LWC_NAME(_push)`로 정의하며, 이 매크로는 `int_queue_push`로 확장됩니다. [`tmpl/common/circular.h`](../../include/lwc/tmpl/common/circular.h)에서 `LWC_TMPL_PUSH_BACK`을 검색하면 함수 본문을 찾을 수 있습니다.
 
 ## 배열 원소 타입
 
@@ -51,8 +51,8 @@
 
 | 큐 템플릿 | 저장 공간 | 삽입 | 조회 | 삭제 |
 |---|---|---|---|---|
-| [`LWC_QUEUE(int_queue, int)`](../../examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
-| [`LWC_QUEUE(item_queue, struct item*)`](../../examples/src/queue.c) | `struct item* items[2]` | `item_queue_push(&queue, &one)` | `item_queue_get_first(&queue, &item)` | `item_queue_pop(&queue, &item)` |
+| [`LWC_QUEUE(int_queue, int)`](../../examples/basic/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
+| [`LWC_QUEUE(item_queue, struct item*)`](../../examples/basic/src/queue.c) | `struct item* items[2]` | `item_queue_push(&queue, &one)` | `item_queue_get_first(&queue, &item)` | `item_queue_pop(&queue, &item)` |
 
 조회와 삭제에 사용할 출력 변수는 저장 배열과 별도로 `T` 타입으로 선언합니다. 위 예에서는 각각 `int value`와 `struct item* item`을 사용합니다.
 
@@ -83,14 +83,14 @@ CMake에서 `-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결�
 
 `init(self, initial_capacity)`에 1 이상의 초기 크기를 전달합니다.
 
-| 템플릿 | 현재 공간이 가득 찬 상태에서 삽입할 때의 동작 |
+| 동적 예제 | 현재 공간이 가득 찬 상태에서 삽입할 때의 동작 |
 |---|---|
-| `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push`가 배열 용량을 두 배로 늘립니다. |
-| `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | 양 끝 또는 배열 리스트의 유효한 위치에 삽입하면 용량이 두 배로 늘어납니다. |
-| `LWC_HEAP_DYNAMIC` | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
-| `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
-| `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
-| [`LWC_MEMPOOL_DYNAMIC`](collections/mempool.md) | `alloc`이 블록 `initial_capacity`개를 담은 청크를 추가합니다. 사용 중인 항목의 주소는 유지합니다. |
+| [`LWC_QUEUE_DYNAMIC`](../../examples/dynamic/src/queue.c), [`LWC_STACK_DYNAMIC`](../../examples/dynamic/src/stack.c) | `push`가 배열 용량을 두 배로 늘립니다. |
+| [`LWC_DEQUE_DYNAMIC`](../../examples/dynamic/src/deque.c), [`LWC_ARRAYLIST_DYNAMIC`](../../examples/dynamic/src/arraylist.c) | 양 끝 또는 배열 리스트의 유효한 위치에 삽입하면 용량이 두 배로 늘어납니다. |
+| [`LWC_HEAP_DYNAMIC`](../../examples/dynamic/src/heap.c) | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
+| [`LWC_HASHSET_DYNAMIC`](../../examples/dynamic/src/hashset.c) | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
+| [`LWC_HASHMAP_DYNAMIC`](../../examples/dynamic/src/hashmap.c) | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
+| [`LWC_MEMPOOL_DYNAMIC`](../../examples/dynamic/src/mempool.c) | `alloc`이 블록 `initial_capacity`개를 담은 [청크](collections/mempool.md)를 추가합니다. 사용 중인 항목의 주소는 유지합니다. |
 
 - **실패** — 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지합니다. 초기화와 삽입은 `false`를, 메모리 풀의 `alloc`은 `NULL`을 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
 - **배열 확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
@@ -101,7 +101,9 @@ CMake에서 `-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결�
 
 ## 동적 큐 예제
 
-저장소 루트에 다음 코드를 `queue_demo.c`로 저장합니다. 한 칸으로 시작한 큐에 두 번째 값을 넣으면 배열이 두 칸으로 늘어납니다. 프로그램은 `10`과 `20`을 차례로 출력한 뒤 배열을 해제합니다. 어느 삽입 단계에서 실패해도 배열을 해제합니다.
+원형 배열의 앞쪽을 재사용한 뒤 확장하는 과정은 [실행 가능한 큐 예제](../../examples/dynamic/src/queue.c)에서 확인할 수 있습니다.
+
+아래는 초기화와 해제에 초점을 맞춘 짧은 예제입니다. 저장소 루트에 `queue_demo.c`로 저장합니다. 한 칸으로 시작한 큐에 두 번째 값을 넣으면 배열이 두 칸으로 늘어납니다. 프로그램은 `10`과 `20`을 차례로 출력한 뒤 배열을 해제합니다. 어느 삽입 단계에서 실패해도 배열을 해제합니다.
 
 ```c
 #include <lwc/queue.h>

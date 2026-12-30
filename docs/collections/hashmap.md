@@ -2,7 +2,7 @@
 
 [All collections](../../README.md#collections) · [`hashmap.h`](../../include/lwc/hashmap.h) · [한국어](../ko/collections/hashmap.md)
 
-Pass the key and value separately. Each generated entry stores both, so the value needs no key or link. The second template argument is the exact type of `entry->value`. The [example](../../examples/src/hashmap.c) stores integer counts under string keys and the same pointer, `&one`, under keys `42` and `45`.
+Pass the key and value separately. Each generated entry stores both, so the value needs no key or link. The second template argument is the exact type of `entry->value`. The [example](../../examples/basic/src/hashmap.c) stores integer counts under string keys and the same pointer, `&one`, under keys `42` and `45`.
 
 ```c
 #include <lwc/hashmap.h>

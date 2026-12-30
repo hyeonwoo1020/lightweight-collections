@@ -32,7 +32,7 @@ struct item {
 | `item_tree_get_first(&tree)`, `item_tree_get_last(&tree)` | Return the first or last item, or `NULL` if empty. |
 | `item_tree_get_prev(&one)`, `item_tree_get_next(&one)` | Return the previous or next item, or `NULL` at the boundary. |
 
-**[Range search](../../examples/src/rbtree.c)** — Insert `3, 1, 4, 2`. To visit keys in `[2, 3]`, start at `find_greater_equal(2)` and follow `get_next` until reaching `find_greater(3)`. This visits `2` and `3` and stops before `4`. In descending order, start at `find_greater_equal(3)` and stop before `find_greater(2)` to visit `3` then `2`.
+**[Range search](../../examples/basic/src/rbtree.c)** — Insert `3, 1, 4, 2`. To visit keys in `[2, 3]`, start at `find_greater_equal(2)` and follow `get_next` until reaching `find_greater(3)`. This visits `2` and `3` and stops before `4`. In descending order, start at `find_greater_equal(3)` and stop before `find_greater(2)` to visit `3` then `2`.
 
 **Base API** — Start with `parent = NULL` and `link = &tree.root`. While `*link` is non-NULL, set `parent = *link`, compare keys, reject duplicates and choose `&parent->left` or `&parent->right` as the next link. At the empty link, call `lwc_rbtree_insert(&tree, parent, link, node)`.
 

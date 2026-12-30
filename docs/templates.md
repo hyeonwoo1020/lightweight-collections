@@ -41,7 +41,7 @@ For collections that take a key definition, choose a [built-in key](collections/
 
 In application code, include the collection's public header and `<lwc/template.h>`. To read the implementation, start with the header of the same name under [`tmpl/`](../include/lwc/tmpl/). Its `@see` references point to shared operations in [`tmpl/common/`](../include/lwc/tmpl/common/). The headers in [`internal/`](../include/lwc/internal/) handle key setup, cleanup and template diagnostics.
 
-In the [queue example](../examples/src/queue.c), `LWC_QUEUE(int_queue, int)` from [`queue.h`](../include/lwc/queue.h) tells [`template.h`](../include/lwc/template.h) to include [`tmpl/queue.h`](../include/lwc/tmpl/queue.h). That header defines `LWC_TMPL_PUSH_BACK` as `LWC_NAME(_push)`, which expands to `int_queue_push`. Search for `LWC_TMPL_PUSH_BACK` in [`tmpl/common/circular.h`](../include/lwc/tmpl/common/circular.h) to find the function body.
+In the [queue example](../examples/basic/src/queue.c), `LWC_QUEUE(int_queue, int)` from [`queue.h`](../include/lwc/queue.h) tells [`template.h`](../include/lwc/template.h) to include [`tmpl/queue.h`](../include/lwc/tmpl/queue.h). That header defines `LWC_TMPL_PUSH_BACK` as `LWC_NAME(_push)`, which expands to `int_queue_push`. Search for `LWC_TMPL_PUSH_BACK` in [`tmpl/common/circular.h`](../include/lwc/tmpl/common/circular.h) to find the function body.
 
 ## Array element types
 
@@ -51,8 +51,8 @@ For the fixed-capacity templates with an assignable type `T`, supply `T items[N]
 
 | Queue template | Storage | Push | Lookup | Pop |
 |---|---|---|---|---|
-| [`LWC_QUEUE(int_queue, int)`](../examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
-| [`LWC_QUEUE(item_queue, struct item*)`](../examples/src/queue.c) | `struct item* items[2]` | `item_queue_push(&queue, &one)` | `item_queue_get_first(&queue, &item)` | `item_queue_pop(&queue, &item)` |
+| [`LWC_QUEUE(int_queue, int)`](../examples/basic/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
+| [`LWC_QUEUE(item_queue, struct item*)`](../examples/basic/src/queue.c) | `struct item* items[2]` | `item_queue_push(&queue, &one)` | `item_queue_get_first(&queue, &item)` | `item_queue_pop(&queue, &item)` |
 
 Use a separate output variable of type `T` for lookups and removals. The examples above use `int value` and `struct item* item`.
 
@@ -83,14 +83,14 @@ Configure CMake with `-DLWC_ENABLE_ALLOCATOR=ON` and link `lwc::lwc`. The `_DYNA
 
 Call `init(self, initial_capacity)` with a positive size.
 
-| Template | When inserting into a full collection |
+| Dynamic example | When inserting into a full collection |
 |---|---|
-| `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push` doubles the array. |
-| `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | Inserting at either end or at a valid list index doubles the array. |
-| `LWC_HEAP_DYNAMIC` | `insert` doubles the node pointer array and preserves item addresses. |
-| `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
-| `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
-| [`LWC_MEMPOOL_DYNAMIC`](collections/mempool.md) | `alloc` adds another chunk of `initial_capacity` blocks. Live item addresses stay valid. |
+| [`LWC_QUEUE_DYNAMIC`](../examples/dynamic/src/queue.c), [`LWC_STACK_DYNAMIC`](../examples/dynamic/src/stack.c) | `push` doubles the array. |
+| [`LWC_DEQUE_DYNAMIC`](../examples/dynamic/src/deque.c), [`LWC_ARRAYLIST_DYNAMIC`](../examples/dynamic/src/arraylist.c) | Inserting at either end or at a valid list index doubles the array. |
+| [`LWC_HEAP_DYNAMIC`](../examples/dynamic/src/heap.c) | `insert` doubles the node pointer array and preserves item addresses. |
+| [`LWC_HASHSET_DYNAMIC`](../examples/dynamic/src/hashset.c) | A new key doubles the bucket count before the load factor would exceed one. |
+| [`LWC_HASHMAP_DYNAMIC`](../examples/dynamic/src/hashmap.c) | A new key doubles both the bucket count and entry capacity. |
+| [`LWC_MEMPOOL_DYNAMIC`](../examples/dynamic/src/mempool.c) | `alloc` adds another [chunk](collections/mempool.md) of `initial_capacity` blocks. Live item addresses stay valid. |
 
 - **Failure** — Size overflow or allocation failure leaves the collection unchanged. Initialization and insertion return `false`. Pool allocation returns `NULL`. Duplicate keys and invalid insertion indices fail before allocation.
 - **Array growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
@@ -101,7 +101,9 @@ Dynamic hash sets and maps use `initial_capacity` as the initial bucket count. B
 
 ## Dynamic queue example
 
-Save the program as `queue_demo.c` in the repository root. The queue starts with one slot. The second push grows the array to two slots. The program prints `10` and `20` in order, then releases the array. Both insertion failure paths also release it.
+The [runnable queue example](../examples/dynamic/src/queue.c) shows how the array grows after the queue wraps around.
+
+The short example below focuses on initialization and cleanup. Save it as `queue_demo.c` in the repository root. The queue starts with one slot. The second push grows the array to two slots. The program prints `10` and `20` in order, then releases the array. Both insertion failure paths also release it.
 
 ```c
 #include <lwc/queue.h>

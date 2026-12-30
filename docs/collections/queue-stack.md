@@ -32,6 +32,6 @@ The queue uses a circular array. The stack stores entries in consecutive slots s
 - **State** — Both collections provide `get_count`, `get_capacity`, `is_empty` and `is_full`. `clear` discards all entries without writing to the slots.
 - **Traversal** — Changes invalidate iterators. Traversal takes O(n) time. Each individual operation takes O(1).
 
-**[Retrying a push](../../examples/src/queue.c)** — With `1` and `2` in a two-slot queue, pushing `3` fails. Pop `1` and retry the push. The next two calls to `pop` return `2` and `3`.
+**[Retrying a push](../../examples/basic/src/queue.c)** — With `1` and `2` in a two-slot queue, pushing `3` fails. Pop `1` and retry the push. The next two calls to `pop` return `2` and `3`.
 
-**[Inspecting the top](../../examples/src/stack.c)** — Push `1`, `2` and `3`. `get_top` copies the pointer to `three` into `item` and leaves the stack intact. Repeated calls to `pop` yield `3`, `2` and `1`.
+**[Inspecting the top](../../examples/basic/src/stack.c)** — Push `1`, `2` and `3`. `get_top` copies the pointer to `three` into `item` and leaves the stack intact. Repeated calls to `pop` yield `3`, `2` and `1`.

@@ -41,7 +41,7 @@ int main(void) {
 - **Reset** — Unlink all items and call `init` again with the same arguments. This invalidates all previous allocations and restarts allocation at the first block. Never pass an invalidated pointer to `free`.
 - **Status** — `is_empty` returns true when no free blocks remain. Keep any allocation counts you need in the caller.
 
-**[Block reuse](../../examples/src/mempool.c)** — Allocate both blocks for `one` and `two`. A third allocation returns `NULL`. Return the first block and try again. The pool gives `three` the same address that `one` held. Returning `two` and `three` makes both blocks available again.
+**[Block reuse](../../examples/basic/src/mempool.c)** — Allocate both blocks for `one` and `two`. A third allocation returns `NULL`. Return the first block and try again. The pool gives `three` the same address that `one` held. Returning `two` and `three` makes both blocks available again.
 
 ## Dynamic memory pool
 

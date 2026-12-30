@@ -21,7 +21,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `BUILD_SHARED_LIBS` | `OFF` | 공유 라이브러리 빌드 |
 | `BUILD_TESTING` | `ON` | 단독 빌드에서 단위 테스트 빌드 및 등록 |
 | `LWC_INSTALL` | 단독 빌드 시 `ON`, 하위 디렉터리로 추가 시 `OFF` | 라이브러리, 헤더, 라이선스 및 CMake 패키지 설치 |
-| `LWC_ENABLE_EXAMPLES` | `OFF` | 예제 프로그램 빌드 |
+| `LWC_ENABLE_EXAMPLES` | `OFF` | [기본 예제](../../examples/README.md) 빌드. `LWC_ENABLE_ALLOCATOR=ON`이면 동적 예제와 문자열 인터닝 예제도 빌드 |
 | `LWC_ENABLE_ALLOCATOR` | `OFF` | [할당자 설정 API](../../include/lwc/allocator.h), [동적 템플릿](templates.md#동적-저장-공간), [문자열 인터닝](collections/strintern.md) 활성화 |
 | `LWC_ENABLE_WERROR` | `OFF` | 컴파일러 경고를 오류로 처리 |
 | `LWC_ENABLE_SANITIZERS` | `OFF` | 지원하는 GCC 및 Clang 환경에서 AddressSanitizer와 UndefinedBehaviorSanitizer 활성화 |
@@ -34,18 +34,23 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 저장소 루트에서 C99 컴파일러로 다음 명령을 실행합니다. 고정 용량 큐는 헤더만으로 사용할 수 있습니다.
 
 ```sh
-cc -std=c99 -Iinclude examples/src/queue.c -o queue
+cc -std=c99 -Iinclude examples/basic/src/queue.c -o queue
 ./queue
 ```
 
 문자열 인터닝은 버킷에 AVL 트리를 사용하고 문자열 복사본을 저장할 때 라이브러리의 할당자를 사용합니다. 애플리케이션과 라이브러리 소스를 컴파일할 때 모두 `LWC_ENABLE_ALLOCATOR`를 정의합니다.
 
 ```sh
-cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/src/strintern.c src/lwc_strintern.c src/lwc_avltree.c src/lwc_allocator.c -o strintern
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/basic/src/strintern.c src/lwc_strintern.c src/lwc_avltree.c src/lwc_allocator.c -o strintern
 ./strintern
 ```
 
-[동적 큐](templates.md#동적-큐-예제)에 필요한 구현 파일은 `src/lwc_allocator.c` 하나입니다.
+[동적 큐 예제](../../examples/dynamic/src/queue.c)에 필요한 구현 파일은 `src/lwc_allocator.c` 하나입니다. 큐가 두 칸에서 네 칸으로 늘어나도 먼저 넣은 항목부터 꺼낼 수 있습니다.
+
+```sh
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR examples/dynamic/src/queue.c src/lwc_allocator.c -o dynamic_queue
+./dynamic_queue
+```
 
 ## 다른 CMake 프로젝트에서 lwc 사용하기
 
