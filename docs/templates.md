@@ -1,0 +1,122 @@
+# Collection templates
+
+[All collections](../README.md#collections) · [Dynamic storage](#dynamic-storage) · [Allocator configuration](allocator.md) · [한국어](ko/templates.md)
+
+1. Include the collection's public header.
+2. Define the item type, or choose the bit count for a bitmap. Only intrusive collections require an embedded node.
+3. At file scope, define `LWC_TEMPLATE` using one of the macros below.
+4. Include [`<lwc/template.h>`](../include/lwc/template.h) to generate the collection type and functions. All templates except bitmaps and memory pools provide iterators. Memory pools provide a block type.
+
+To use the same generated type in several source files, put its template definition and the `#include <lwc/template.h>` line in a shared header with an include guard. Include that header wherever you use the type.
+
+For collections that take a key definition, choose a [built-in key](collections/hashset.md#built-in-keys) or define a [custom key](collections/hashset.md#custom-keys).
+
+| Macro | Arguments in order |
+|---|---|
+| [`LWC_LINKEDLIST`](collections/linkedlist.md) | List type, item type, node member |
+| [`LWC_FORWARDLIST`](collections/forwardlist.md) | List type, item type, node member |
+| [`LWC_TREE`](collections/tree.md) | Tree type, item type, node member |
+| [`LWC_HASHSET`](collections/hashset.md) | Set type, item type, node member, key definition |
+| [`LWC_HASHMAP`](collections/hashmap.md) | Map type, value type, key definition |
+| [`LWC_RBTREE`](collections/rbtree.md) | Tree type, item type, node member, key definition |
+| [`LWC_AVLTREE`](collections/avltree.md) | Tree type, item type, node member, key definition |
+| [`LWC_HEAP`](collections/heap.md) | Heap type, item type, node member, key definition |
+| [`LWC_QUEUE`](collections/queue-stack.md) | Queue type, item type |
+| [`LWC_STACK`](collections/queue-stack.md) | Stack type, item type |
+| [`LWC_RINGBUFFER`](collections/ringbuffer.md) | Buffer type, item type |
+| [`LWC_DEQUE`](collections/deque-arraylist.md) | Deque type, item type |
+| [`LWC_ARRAYLIST`](collections/deque-arraylist.md) | List type, item type |
+| [`LWC_BITMAP`](collections/bitmap.md) | Bitmap type, number of bits |
+| [`LWC_MEMPOOL`](collections/mempool.md) | Pool type, item type |
+
+- **Multiple types** — Repeat steps 3 and 4 for each type. The header undefines `LWC_TEMPLATE` after each inclusion.
+- **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
+- **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
+- **Array-backed collections** — The fixed-capacity queues, stacks, ring buffers, deques and array lists are header-only. The second template argument is the exact type stored in each slot. See [array element types](#array-element-types).
+- **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
+- **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
+- **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `event_queue_init(&queue, items, 3)` supplies three slots.
+
+## Array element types
+
+The queue, stack, ring buffer, deque and array list examples each run `examples_int()` followed by `examples_struct_pointer()`.
+
+For the fixed-capacity templates with an assignable type `T`, supply `T items[N]` and pass a `T` to each insertion. This works for integers, structures and pointers, including `void*`. The caller owns the array and any objects referenced by pointers.
+
+| Queue template | Storage | Push | Lookup | Pop |
+|---|---|---|---|---|
+| [`LWC_QUEUE(int_queue, int)`](../examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
+| [`LWC_QUEUE(event_queue, struct event*)`](../examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `event_queue_get_first(&queue, &item)` | `event_queue_pop(&queue, &item)` |
+
+Use a separate output variable of type `T` for lookups and removals. The examples above use `int value` and `struct event* item`.
+
+- **Lookup** — `get_first`, `get_last`, `get_top` and `get_at` copy the stored value to the output and return `true` without removing the entry. A stored `0` or `NULL` is a valid result. If the entry is missing or the output argument is `NULL`, the call returns `false` and leaves any supplied output unchanged.
+- **Removal** — `pop` and `remove` operations return `true` on success and copy the removed value to the output. Pass `NULL` to discard the value. Failure returns `false` and leaves the collection and output unchanged.
+- **Traversal** — `LWC_FOREACH` provides a slot address (`T*`), such as `int*` or `struct event**`. Writing through it updates the stored value. After a change, the slot may be unused or hold a different value.
+
+## Dynamic storage
+
+Configure CMake with `-DLWC_ENABLE_ALLOCATOR=ON` and link `lwc::lwc`. The `_DYNAMIC` variants use the same headers, macro arguments and zero initializers as the original templates. Give each type a distinct name to use both forms in one file.
+
+Call `init(self, initial_capacity)` with a positive size.
+
+| Template | When inserting into a full collection |
+|---|---|
+| `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push` doubles the array. |
+| `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | Inserting at either end or at a valid list index doubles the array. |
+| `LWC_HEAP_DYNAMIC` | `insert` doubles the node pointer array and preserves item addresses. |
+| `LWC_HASHSET_DYNAMIC` | A new key doubles the bucket count before the load factor would exceed one. |
+| `LWC_HASHMAP_DYNAMIC` | A new key doubles both the bucket count and entry capacity. |
+| [`LWC_MEMPOOL_DYNAMIC`](collections/mempool.md) | `alloc` adds another chunk of `initial_capacity` blocks. Live item addresses stay valid. |
+| `LWC_RINGBUFFER_DYNAMIC` | `push` overwrites the oldest entry. Only this type provides `resize(self, capacity)`. |
+
+- **Failure** — Size overflow or allocation failure leaves the collection unchanged. Initialization and insertion return `false`. Pool allocation returns `NULL`. Duplicate keys and invalid insertion indices fail before allocation.
+- **Array growth** — Copying or rehashing n entries takes O(n) time for constant-time key operations. Old and new arrays coexist during growth. Growth invalidates iterators, slot addresses and map entry pointers. Removal and `clear` retain capacity.
+- **Capacity** — Where available, `is_full` reports whether all current slots are occupied. A growing collection can still accept another entry.
+- **Ring buffer** — Explicit resizing preserves count and order. Equal capacity succeeds without allocation. Missing storage, zero capacity, a size below the count, overflow or allocation failure returns `false` without changes.
+- **Ownership** — The caller manages the collection object, caller-supplied intrusive items and objects referenced by stored pointers. Keep the [allocator](allocator.md) unchanged and avoid shallow copies while storage is live. Call `fini(self)` before reinitializing or discarding a collection. It releases the arrays or pool chunks and restores the zero initializer. Repeated calls are safe.
+
+Dynamic hash sets and maps use `initial_capacity` as the initial bucket count. Both expose `get_bucket_count`. A dynamic map's entry capacity equals its bucket count. Multiple keys can share a bucket.
+
+## Dynamic queue example
+
+Save the program as `queue_demo.c` in the repository root. The queue starts with one slot. The second push grows the array to two slots. The program prints `10` and `20` in order, then releases the array. Both insertion failure paths also release it.
+
+```c
+#include <lwc/queue.h>
+
+#include <stdio.h>
+
+#define LWC_TEMPLATE LWC_QUEUE_DYNAMIC(int_queue, int)
+#include <lwc/template.h>
+
+int main(void) {
+	int_queue queue;
+	int value;
+
+	if(!int_queue_init(&queue, 1))
+		return 1;
+
+	if(!int_queue_push(&queue, 10)) {
+		int_queue_fini(&queue);
+		return 1;
+	}
+
+	if(!int_queue_push(&queue, 20)) {
+		int_queue_fini(&queue);
+		return 1;
+	}
+
+	while(int_queue_pop(&queue, &value)) {
+		printf("%d\n", value);
+	}
+
+	int_queue_fini(&queue);
+	return 0;
+}
+```
+
+```sh
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR queue_demo.c src/allocator.c -o queue_demo
+./queue_demo
+```

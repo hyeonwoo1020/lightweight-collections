@@ -1,0 +1,122 @@
+# 자료구조 템플릿
+
+[자료구조 목록](../../README.ko.md#자료구조-목록) · [동적 저장 공간](#동적-저장-공간) · [할당자 설정](allocator.md) · [English](../templates.md)
+
+1. 사용할 자료구조의 공개 헤더를 포함합니다.
+2. 항목 타입을 정의합니다. 비트맵은 비트 수를 정합니다. 침투형 자료구조에만 연결용 노드를 내장합니다.
+3. 파일 범위에서 아래 매크로 중 하나로 `LWC_TEMPLATE`을 정의합니다.
+4. [`<lwc/template.h>`](../../include/lwc/template.h)를 포함하면 자료구조 타입과 함수가 생성됩니다. 비트맵과 메모리 풀을 제외한 템플릿은 반복자를, 메모리 풀은 블록 타입을 함께 생성합니다.
+
+여러 소스 파일에서 같은 타입을 쓰려면 중복 포함 방지 매크로가 있는 공용 헤더에 템플릿 정의와 `#include <lwc/template.h>`를 함께 작성합니다. 타입을 쓰는 각 파일에서 이 헤더를 포함합니다.
+
+키를 사용하는 자료구조에서는 [기본 키](collections/hashset.md#기본-키)를 선택하거나 [사용자 정의 키](collections/hashset.md#사용자-정의-키)를 지정합니다.
+
+| 매크로 | 인자 순서 |
+|---|---|
+| [`LWC_LINKEDLIST`](collections/linkedlist.md) | 리스트 타입, 항목 타입, 노드 멤버 |
+| [`LWC_FORWARDLIST`](collections/forwardlist.md) | 리스트 타입, 항목 타입, 노드 멤버 |
+| [`LWC_TREE`](collections/tree.md) | 트리 타입, 항목 타입, 노드 멤버 |
+| [`LWC_HASHSET`](collections/hashset.md) | 집합 타입, 항목 타입, 노드 멤버, 키 정의 |
+| [`LWC_HASHMAP`](collections/hashmap.md) | 맵 타입, 값 타입, 키 정의 |
+| [`LWC_RBTREE`](collections/rbtree.md) | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
+| [`LWC_AVLTREE`](collections/avltree.md) | 트리 타입, 항목 타입, 노드 멤버, 키 정의 |
+| [`LWC_HEAP`](collections/heap.md) | 힙 타입, 항목 타입, 노드 멤버, 키 정의 |
+| [`LWC_QUEUE`](collections/queue-stack.md) | 큐 타입, 항목 타입 |
+| [`LWC_STACK`](collections/queue-stack.md) | 스택 타입, 항목 타입 |
+| [`LWC_RINGBUFFER`](collections/ringbuffer.md) | 버퍼 타입, 항목 타입 |
+| [`LWC_DEQUE`](collections/deque-arraylist.md) | 덱 타입, 항목 타입 |
+| [`LWC_ARRAYLIST`](collections/deque-arraylist.md) | 리스트 타입, 항목 타입 |
+| [`LWC_BITMAP`](collections/bitmap.md) | 비트맵 타입, 비트 수 |
+| [`LWC_MEMPOOL`](collections/mempool.md) | 풀 타입, 항목 타입 |
+
+- **여러 타입 선언** — 타입마다 3단계와 4단계를 반복합니다. 헤더를 포함할 때마다 `LWC_TEMPLATE`이 자동으로 해제됩니다.
+- **문법** — `#define`과 `#include` 끝에 세미콜론 생략
+- **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. [빠른 시작](../../README.ko.md#빠른-시작)의 `item_list_*` 함수는 `struct item*`를 다룹니다.
+- **배열형 자료구조** — 고정 용량 큐, 스택, 링 버퍼, 덱, 배열 리스트는 헤더만으로 사용할 수 있습니다. 템플릿의 두 번째 인자가 각 슬롯에 저장할 타입입니다. [배열 원소 타입](#배열-원소-타입)을 참고하세요.
+- **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
+- **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
+- **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트, 트리, 비트맵은 선언 시 초기값만으로도 유효한 빈 상태입니다. 별도의 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `event_queue_init(&queue, items, 3)`이 성공하면 세 칸을 사용할 수 있습니다.
+
+## 배열 원소 타입
+
+다섯 배열형 자료구조의 예제 파일은 각각 정수형을 사용하는 `examples_int()`와 구조체 포인터를 사용하는 `examples_struct_pointer()`를 차례로 실행합니다.
+
+고정 용량 템플릿에 대입할 수 있는 타입 `T`를 지정하면 `T items[N]` 배열을 준비하고 삽입할 때 `T` 값을 전달합니다. 정수, 구조체, `void*`를 포함한 포인터를 사용할 수 있습니다. 배열과 포인터가 가리키는 객체는 호출자가 관리합니다.
+
+| 큐 템플릿 | 저장 공간 | 삽입 | 조회 | 삭제 |
+|---|---|---|---|---|
+| [`LWC_QUEUE(int_queue, int)`](../../examples/src/queue.c) | `int items[2]` | `int_queue_push(&queue, 0)` | `int_queue_get_first(&queue, &value)` | `int_queue_pop(&queue, &value)` |
+| [`LWC_QUEUE(event_queue, struct event*)`](../../examples/src/queue.c) | `struct event* items[2]` | `event_queue_push(&queue, &event)` | `event_queue_get_first(&queue, &item)` | `event_queue_pop(&queue, &item)` |
+
+조회와 삭제에 사용할 출력 변수는 저장 배열과 별도로 `T` 타입으로 선언합니다. 위 예에서는 각각 `int value`와 `struct event* item`을 사용합니다.
+
+- **조회** — `get_first`, `get_last`, `get_top`, `get_at`은 원소를 삭제하지 않고 저장된 값을 출력 변수에 복사한 뒤 `true`를 반환합니다. 저장된 값이 `0`이나 `NULL`이어도 조회는 성공합니다. 원소가 없거나 출력 인자가 `NULL`이면 `false`를 반환하며, 전달한 출력 변수의 값은 바뀌지 않습니다.
+- **삭제** — `pop`과 `remove` 계열 함수는 성공하면 삭제한 값을 출력 변수에 복사하고 `true`를 반환합니다. 값을 버리려면 `NULL`을 전달합니다. 실패하면 자료구조와 출력값을 그대로 두고 `false`를 반환합니다.
+- **순회** — `LWC_FOREACH`는 `int*`나 `struct event**`와 같은 슬롯 주소(`T*`)를 제공합니다. 이 주소를 통해 저장된 값을 수정할 수 있습니다. 자료구조를 변경하면 해당 슬롯이 비거나 다른 값이 들어갈 수 있습니다.
+
+## 동적 저장 공간
+
+CMake에서 `-DLWC_ENABLE_ALLOCATOR=ON`으로 빌드하고 `lwc::lwc`를 연결합니다. `_DYNAMIC` 템플릿은 기존 템플릿과 동일한 헤더, 매크로 인자, 초기화 매크로를 사용합니다. 타입 이름을 다르게 지정하면 같은 소스 파일에서 두 방식을 함께 사용할 수 있습니다.
+
+`init(self, initial_capacity)`에 1 이상의 초기 크기를 전달합니다.
+
+| 템플릿 | 현재 공간이 가득 찬 상태에서 삽입할 때의 동작 |
+|---|---|
+| `LWC_QUEUE_DYNAMIC`, `LWC_STACK_DYNAMIC` | `push`가 배열 용량을 두 배로 늘립니다. |
+| `LWC_DEQUE_DYNAMIC`, `LWC_ARRAYLIST_DYNAMIC` | 양 끝 또는 배열 리스트의 유효한 위치에 삽입하면 용량이 두 배로 늘어납니다. |
+| `LWC_HEAP_DYNAMIC` | `insert`가 노드 포인터 배열을 두 배로 늘립니다. 항목의 주소는 유지합니다. |
+| `LWC_HASHSET_DYNAMIC` | 새 키를 삽입하면 부하율이 1을 초과하기 전에 버킷 수를 두 배로 늘립니다. |
+| `LWC_HASHMAP_DYNAMIC` | 새 키를 삽입하면 버킷 수와 엔트리 용량을 함께 두 배로 늘립니다. |
+| [`LWC_MEMPOOL_DYNAMIC`](collections/mempool.md) | `alloc`이 블록 `initial_capacity`개를 담은 청크를 추가합니다. 사용 중인 항목의 주소는 유지합니다. |
+| `LWC_RINGBUFFER_DYNAMIC` | `push`가 가장 오래된 항목을 덮어씁니다. 이 타입만 `resize(self, capacity)`를 제공합니다. |
+
+- **실패** — 크기 계산 오버플로 또는 할당 실패가 발생하면 기존 상태를 유지합니다. 초기화와 삽입은 `false`를, 메모리 풀의 `alloc`은 `NULL`을 반환합니다. 중복 키와 잘못된 삽입 위치는 할당 전에 거부합니다.
+- **배열 확장 비용** — 키 연산이 O(1)이면 항목 n개를 복사하거나 재해싱하는 데 O(n) 시간이 걸립니다. 확장 중에는 기존 배열과 새 배열이 모두 필요합니다. 확장되면 반복자, 기존 슬롯 주소, 맵 엔트리 포인터가 무효화됩니다. 삭제와 `clear`는 용량을 유지합니다.
+- **용량** — `is_full`을 제공하는 타입에서는 현재 할당된 슬롯을 모두 사용 중인지 알려 줍니다. 자동 확장 타입은 이때도 새 항목을 삽입할 수 있습니다.
+- **링 버퍼** — 용량을 직접 변경할 때 항목 수와 순서를 유지합니다. 같은 용량이면 할당 없이 성공합니다. 배열이 없거나 용량이 0이거나 항목 수보다 작을 때, 오버플로 또는 할당 실패 시에는 기존 상태를 유지하고 `false`를 반환합니다.
+- **소유권** — 자료구조 본체, 호출자가 제공한 내장 노드가 있는 항목, 저장된 포인터가 가리키는 객체는 호출자가 관리합니다. 저장 공간을 사용하는 동안 [할당자](allocator.md)를 그대로 유지하고 자료구조의 얕은 복사를 피합니다. 재초기화하거나 사용을 끝내기 전에 `fini(self)`를 호출하면 배열이나 메모리 풀의 청크를 해제하고 선언 시 초기값으로 되돌립니다. 반복 호출해도 안전합니다.
+
+동적 해시 집합과 맵은 `initial_capacity`를 초기 버킷 수로 사용합니다. 두 타입 모두 `get_bucket_count`로 현재 버킷 수를 확인합니다. 동적 맵의 엔트리 용량은 버킷 수와 같으며 여러 키가 같은 버킷에 연결될 수 있습니다.
+
+## 동적 큐 예제
+
+저장소 루트에 다음 코드를 `queue_demo.c`로 저장합니다. 한 칸으로 시작한 큐에 두 번째 값을 넣으면 배열이 두 칸으로 늘어납니다. 프로그램은 `10`과 `20`을 차례로 출력한 뒤 배열을 해제합니다. 어느 삽입 단계에서 실패해도 배열을 해제합니다.
+
+```c
+#include <lwc/queue.h>
+
+#include <stdio.h>
+
+#define LWC_TEMPLATE LWC_QUEUE_DYNAMIC(int_queue, int)
+#include <lwc/template.h>
+
+int main(void) {
+	int_queue queue;
+	int value;
+
+	if(!int_queue_init(&queue, 1))
+		return 1;
+
+	if(!int_queue_push(&queue, 10)) {
+		int_queue_fini(&queue);
+		return 1;
+	}
+
+	if(!int_queue_push(&queue, 20)) {
+		int_queue_fini(&queue);
+		return 1;
+	}
+
+	while(int_queue_pop(&queue, &value)) {
+		printf("%d\n", value);
+	}
+
+	int_queue_fini(&queue);
+	return 0;
+}
+```
+
+```sh
+cc -std=c99 -Iinclude -DLWC_ENABLE_ALLOCATOR queue_demo.c src/allocator.c -o queue_demo
+./queue_demo
+```
