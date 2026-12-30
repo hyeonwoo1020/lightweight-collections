@@ -61,7 +61,8 @@ if(LWC_ENABLE_SANITIZERS)
         message(FATAL_ERROR "LWC_ENABLE_SANITIZERS requires GCC or Clang with a GNU-style driver")
     endif()
 
-    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    # Stop on the first UBSan error so CTest cannot report a passing test.
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
 endif()
 
 add_library(lwc src/lwc_linkedlist.c src/lwc_forwardlist.c src/lwc_tree.c src/lwc_hashset.c

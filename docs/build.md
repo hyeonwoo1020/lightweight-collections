@@ -25,7 +25,7 @@ ctest --test-dir build -C Release -L unit --output-on-failure
 | `LWC_ENABLE_ALLOCATOR` | `OFF` | Enable the [allocator API](../include/lwc/allocator.h), [dynamic templates](templates.md#dynamic-storage) and [string interning](collections/strintern.md). |
 | `LWC_ENABLE_WERROR` | `OFF` | Treat compiler warnings as errors. |
 | `LWC_ENABLE_DEBUG_CHECKS` | `OFF` | [Check API preconditions at runtime](#runtime-api-checks). |
-| `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. |
+| `LWC_ENABLE_SANITIZERS` | `OFF` | Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported GCC and Clang toolchains. The first UBSan error stops the affected process and fails the test. |
 | `LWC_BUILD_RANDOMIZED_TESTS` | `OFF` | Add [randomized tests for the default collections](../test/randomized/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_BUILD_BENCHMARKS` | `OFF` | Add [benchmarks for the default collections](../test/benchmark/README.md) when `BUILD_TESTING=ON`. |
 | `LWC_ENABLE_COVERAGE` | `OFF` | Enable GCC instrumentation for [unit test coverage](../test/coverage/README.md). |
