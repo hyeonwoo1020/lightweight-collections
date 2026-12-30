@@ -9,6 +9,16 @@ function(lwc_add_test name source)
     set_tests_properties(${name} PROPERTIES LABELS unit)
 endfunction()
 
+# Compile each invalid template only when CTest checks its diagnostic.
+function(lwc_add_compile_error_test name source diagnostic)
+    add_library(${name} OBJECT EXCLUDE_FROM_ALL ${source})
+    target_link_libraries(${name} PRIVATE lwc)
+    add_test(NAME ${name} COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}"
+        --config "$<CONFIG>" --target ${name})
+    set_tests_properties(${name} PROPERTIES LABELS unit RESOURCE_LOCK lwc_build
+        PASS_REGULAR_EXPRESSION "${diagnostic}")
+endfunction()
+
 if(LWC_ENABLE_ALLOCATOR)
     lwc_add_test(allocator_test src/allocator.c)
     lwc_add_test(tmpl_dynamic_test src/tmpl/dynamic.c)
@@ -46,6 +56,10 @@ lwc_add_test(mempool_test src/mempool.c)
 lwc_add_test(tmpl_mempool_test src/tmpl/mempool.c)
 lwc_add_test(tmpl_custom_key_test src/tmpl/custom_key.c)
 lwc_add_test(tmpl_key_order_test src/tmpl/key_order.c)
+lwc_add_compile_error_test(tmpl_hashmap_ordered_key_test compile_fail/hashmap_ordered_key.c
+    "LWC_HASHMAP requires a hashable key.*LWC_KEY_HASHED or LWC_KEY_CUSTOM")
+lwc_add_compile_error_test(tmpl_avltree_hashed_key_test compile_fail/avltree_hashed_key.c
+    "LWC_AVLTREE requires an ordered key.*LWC_KEY_ORDERED or LWC_KEY_CUSTOM")
 lwc_add_test(initializer_test src/initializer.c)
 lwc_add_test(memory_requirements_test src/memory_requirements.c)
 set_tests_properties(memory_requirements_test PROPERTIES SKIP_RETURN_CODE 77)

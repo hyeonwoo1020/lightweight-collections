@@ -179,6 +179,11 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 #error "Key type or member helpers leaked from a template"
 #endif
 
+#if defined(LWC_TMPL_IS_TUPLE) || defined(LWC_TMPL_KEY_HASH) || defined(LWC_TMPL_KEY_ORDER) || \
+	defined(LWC_TMPL_HASH_OPS) || defined(LWC_TMPL_ORDER_OPS)
+#error "Key validation helpers leaked from a template"
+#endif
+
 #if defined(LWC_TMPL_HASHSET) || defined(LWC_TMPL_HASH_FN) || defined(LWC_TMPL_MATCH_FN) || \
 	defined(LWC_TMPL_MATCH_VALUE) || defined(LWC_HASH_FN) || defined(LWC_MATCH_FN) || defined(LWC_MATCH_VALUE)
 #error "Hash set helpers leaked from a template"

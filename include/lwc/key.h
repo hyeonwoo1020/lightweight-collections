@@ -20,9 +20,9 @@
 #include <stdint.h>
 #include <string.h>
 
-/* A hash set or map tests the match function's result against the supplied value
- * (zero for a comparator, true for a predicate). Trees and heaps use the last field.
- * A missing operation is 0 so calling it fails at compile time. */
+/* Group the hash operations and the ordering operation separately. A missing
+ * group is 0 so the template can reject it before generating any functions.
+ * Hash lookups match on zero for a comparator and true for a predicate. */
 
 /**
  * @brief Defines a key for hash sets, hash maps, ordered trees and heaps.
@@ -36,7 +36,7 @@
  * @note Hash sets, hash maps and trees reject equal keys. Heaps accept ties.
  */
 #define LWC_KEY_CUSTOM(type, member, compare_fn, hash_fn) \
-	(type, member, hash_fn, compare_fn, 0, compare_fn)
+	(type, member, (hash_fn, compare_fn, 0), (compare_fn))
 
 /**
  * @brief Defines a hash set or map key with a custom equality predicate.
@@ -49,7 +49,7 @@
  * @note Wrap array keys in a struct so they can be passed by value.
  */
 #define LWC_KEY_HASHED(type, member, hash_fn, equal_fn) \
-	(type, member, hash_fn, equal_fn, true, 0)
+	(type, member, (hash_fn, equal_fn, true), 0)
 
 /**
  * @brief Defines a tree or heap key with a custom ordering.
@@ -61,7 +61,8 @@
  *      a consistent ordering while the items are linked.
  * @note Trees reject equal keys. Heaps accept ties.
  */
-#define LWC_KEY_ORDERED(type, member, compare_fn) LWC_KEY_CUSTOM(type, member, compare_fn, 0)
+#define LWC_KEY_ORDERED(type, member, compare_fn) \
+	(type, member, 0, (compare_fn))
 
 /* Only the hash is converted to size_t. Compare the full keys on collision. */
 #define LWC_KEY_HASH_INTEGER(key) ((size_t)(key))

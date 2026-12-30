@@ -40,17 +40,29 @@
 #define LWC_TMPL_CONCAT(prefix, suffix) LWC_TMPL_CONCAT_IMPL(prefix, suffix)
 #define LWC_NAME(suffix) LWC_TMPL_CONCAT(LWC_TYPE, suffix)
 
-/* Only an expanded collection definition starts with parentheses and calls the probe. */
+/* A parenthesized argument list calls the probe and puts 1 in the second field. */
 #define LWC_TMPL_PROBE(...) , 1
 #define LWC_TMPL_SECOND(first, second, ...) second
 #define LWC_TMPL_CHECK(...) LWC_TMPL_SECOND(__VA_ARGS__, 0, 0)
+#define LWC_TMPL_IS_TUPLE(args) LWC_TMPL_CHECK(LWC_TMPL_APPLY(LWC_TMPL_PROBE, args))
 
-#if LWC_TMPL_CHECK(LWC_TMPL_APPLY(LWC_TMPL_PROBE, LWC_TEMPLATE))
+/* Keyed templates check the required operations before expanding the key. */
+#define LWC_TMPL_KEY_HASH(type, member, hash, order) hash
+#define LWC_TMPL_KEY_ORDER(type, member, hash, order) order
+#define LWC_TMPL_HASH_OPS LWC_TMPL_APPLY(LWC_TMPL_KEY_HASH, LWC_OPTIONS)
+#define LWC_TMPL_ORDER_OPS LWC_TMPL_APPLY(LWC_TMPL_KEY_ORDER, LWC_OPTIONS)
+
+#if LWC_TMPL_IS_TUPLE(LWC_TEMPLATE)
 #include LWC_TMPL_APPLY(LWC_TMPL_HEADER, LWC_TEMPLATE)
 #else
 #include "internal/template_error.h"
 #endif
 
+#undef LWC_TMPL_ORDER_OPS
+#undef LWC_TMPL_HASH_OPS
+#undef LWC_TMPL_KEY_ORDER
+#undef LWC_TMPL_KEY_HASH
+#undef LWC_TMPL_IS_TUPLE
 #undef LWC_TMPL_CHECK
 #undef LWC_TMPL_SECOND
 #undef LWC_TMPL_PROBE

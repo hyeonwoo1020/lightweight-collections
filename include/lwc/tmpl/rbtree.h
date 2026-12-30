@@ -6,6 +6,8 @@
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
+#elif !LWC_TMPL_IS_TUPLE(LWC_TMPL_ORDER_OPS)
+#error "LWC_RBTREE requires an ordered key. Use a built-in key, LWC_KEY_ORDERED or LWC_KEY_CUSTOM."
 #else
 
 typedef struct LWC_TYPE {

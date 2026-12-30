@@ -6,6 +6,12 @@
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
+#elif !LWC_TMPL_IS_TUPLE(LWC_TMPL_HASH_OPS)
+#if LWC_DYNAMIC
+#error "LWC_HASHSET_DYNAMIC requires a hashable key. Use a built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM."
+#else
+#error "LWC_HASHSET requires a hashable key. Use a built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM."
+#endif
 #else
 
 typedef struct LWC_TYPE {
