@@ -180,7 +180,7 @@ static void test_int_desc_pops_maximum_before_minimum(void) {
 #endif
 
 #if defined(LWC_TMPL_IS_TUPLE) || defined(LWC_TMPL_KEY_HASH) || defined(LWC_TMPL_KEY_ORDER) || \
-	defined(LWC_TMPL_HASH_OPS) || defined(LWC_TMPL_ORDER_OPS)
+	defined(LWC_TMPL_HASH_OPS) || defined(LWC_TMPL_ORDER_OPS) || defined(LWC_TMPL_CAN_TRACE_KEY)
 #error "Key validation helpers leaked from a template"
 #endif
 

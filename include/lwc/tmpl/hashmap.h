@@ -7,7 +7,11 @@
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #elif !LWC_TMPL_IS_TUPLE(LWC_TMPL_HASH_OPS)
-#if LWC_DYNAMIC
+#if LWC_TMPL_CAN_TRACE_KEY
+#define LWC_TMPL_COLLECTION LWC_HASHMAP
+#include "../internal/key_error.h"
+#undef LWC_TMPL_COLLECTION
+#elif LWC_DYNAMIC
 #error "LWC_HASHMAP_DYNAMIC requires a hashable key. Use a built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM."
 #else
 #error "LWC_HASHMAP requires a hashable key. Use a built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM."

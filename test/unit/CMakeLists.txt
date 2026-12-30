@@ -10,11 +10,20 @@ function(lwc_add_test name source)
 endfunction()
 
 # Compile each invalid template only when CTest checks its diagnostic.
-function(lwc_add_compile_error_test name source diagnostic)
+function(lwc_add_compile_error_test name source line diagnostic)
     add_library(${name} OBJECT EXCLUDE_FROM_ALL ${source})
     target_link_libraries(${name} PRIVATE lwc)
     add_test(NAME ${name} COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}"
         --config "$<CONFIG>" --target ${name})
+
+    # GCC can point at the key directly. Clang reports it in a later expansion note.
+    if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$" AND
+            NOT CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        get_filename_component(filename "${source}" NAME)
+        set(location "${filename}:${line}:[0-9]+:")
+        set(diagnostic "${location}.*${diagnostic}|${diagnostic}.*${location}")
+    endif()
+
     set_tests_properties(${name} PROPERTIES LABELS unit RESOURCE_LOCK lwc_build
         PASS_REGULAR_EXPRESSION "${diagnostic}")
 endfunction()
@@ -56,9 +65,9 @@ lwc_add_test(mempool_test src/mempool.c)
 lwc_add_test(tmpl_mempool_test src/tmpl/mempool.c)
 lwc_add_test(tmpl_custom_key_test src/tmpl/custom_key.c)
 lwc_add_test(tmpl_key_order_test src/tmpl/key_order.c)
-lwc_add_compile_error_test(tmpl_hashmap_ordered_key_test compile_fail/hashmap_ordered_key.c
+lwc_add_compile_error_test(tmpl_hashmap_ordered_key_test compile_fail/hashmap_ordered_key.c 6
     "LWC_HASHMAP requires a hashable key.*LWC_KEY_HASHED or LWC_KEY_CUSTOM")
-lwc_add_compile_error_test(tmpl_avltree_hashed_key_test compile_fail/avltree_hashed_key.c
+lwc_add_compile_error_test(tmpl_avltree_hashed_key_test compile_fail/avltree_hashed_key.c 17
     "LWC_AVLTREE requires an ordered key.*LWC_KEY_ORDERED or LWC_KEY_CUSTOM")
 lwc_add_test(initializer_test src/initializer.c)
 lwc_add_test(memory_requirements_test src/memory_requirements.c)

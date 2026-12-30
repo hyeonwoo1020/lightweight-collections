@@ -52,12 +52,20 @@
 #define LWC_TMPL_HASH_OPS LWC_TMPL_APPLY(LWC_TMPL_KEY_HASH, LWC_OPTIONS)
 #define LWC_TMPL_ORDER_OPS LWC_TMPL_APPLY(LWC_TMPL_KEY_ORDER, LWC_OPTIONS)
 
+/* Only a recognized key of the wrong kind can be traced back to its invocation. */
+#if defined(__GNUC__) || defined(__clang__)
+#define LWC_TMPL_CAN_TRACE_KEY (LWC_TMPL_IS_TUPLE(LWC_TMPL_HASH_OPS) || LWC_TMPL_IS_TUPLE(LWC_TMPL_ORDER_OPS))
+#else
+#define LWC_TMPL_CAN_TRACE_KEY 0
+#endif
+
 #if LWC_TMPL_IS_TUPLE(LWC_TEMPLATE)
 #include LWC_TMPL_APPLY(LWC_TMPL_HEADER, LWC_TEMPLATE)
 #else
 #include "internal/template_error.h"
 #endif
 
+#undef LWC_TMPL_CAN_TRACE_KEY
 #undef LWC_TMPL_ORDER_OPS
 #undef LWC_TMPL_HASH_OPS
 #undef LWC_TMPL_KEY_ORDER
