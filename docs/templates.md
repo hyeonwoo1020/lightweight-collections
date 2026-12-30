@@ -32,14 +32,15 @@ For collections that take a key definition, choose a [built-in key](collections/
 - **Syntax** — Omit the trailing semicolon on both `#define` and `#include` lines.
 - **Typed API** — The collection type supplies the function prefix. In the [quick start](../README.md#quick-start), `item_list_*` functions work with `struct item*`.
 - **Array-backed collections** — Fixed-capacity queues, stacks, deques and array lists are [header-only](#why-array-backed-collections-use-headers). The second template argument specifies the [element type](#array-element-types) stored in each slot.
+- **Linked lists, heaps and memory pools** — Both linked lists, fixed-capacity heaps and fixed pools need only the headers. Dynamic heaps and pools also require `src/lwc_allocator.c`.
 - **Balanced trees** — AVL and red-black trees share the [typed API implementation](../include/lwc/tmpl/common/binary_tree.h). Each tree uses its own node type and balancing code in [`lwc_avltree.c`](../src/lwc_avltree.c) or [`lwc_rbtree.c`](../src/lwc_rbtree.c).
-- **Base API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*` and `lwc_heap_*` operate directly on node pointers. `lwc_mempool_*` manages fixed-size blocks in a byte buffer.
-- **At declaration** — `*_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. Use `LWC_LINKEDLIST_INITIALIZER` for `struct lwc_linkedlist` and `LWC_LINKEDLIST_TMPL_INITIALIZER` for the generated `item_list` type.
+- **Migrating node calls** — Declare a collection with a template and pass item pointers to its functions. For example, after declaring `LWC_LINKEDLIST(item_list, struct item, node)`, call `item_list_add_last(&list, &one)`. Keep internal headers out of application code.
+- **At declaration** — `*_TMPL_INITIALIZER` sets every pointer to `NULL` and every integer to `0`. For example, `item_list list = LWC_LINKEDLIST_TMPL_INITIALIZER;` declares an empty list.
 - **Before use** — `*_init` prepares the collection for use. Linked lists, trees and bitmaps already represent valid empty collections after zero initialization. Collections that require external storage need a successful `*_init` call first. For example, `LWC_QUEUE_TMPL_INITIALIZER` leaves the queue with zero capacity until `item_queue_init(&queue, items, 2)` supplies two slots.
 
 ## Finding a generated function
 
-In application code, include the collection's public header and `<lwc/template.h>`. To read the implementation, start with the header of the same name under [`tmpl/`](../include/lwc/tmpl/). Its `@see` references point to shared operations in [`tmpl/common/`](../include/lwc/tmpl/common/). The headers in [`internal/`](../include/lwc/internal/) handle key setup, cleanup and template diagnostics.
+In application code, include the collection's public header and `<lwc/template.h>`. To read the implementation, start with the header of the same name under [`tmpl/`](../include/lwc/tmpl/). Its `@see` references point to shared operations in [`tmpl/common/`](../include/lwc/tmpl/common/). The headers in [`internal/`](../include/lwc/internal/) declare shared storage and functions and handle key setup, cleanup and template diagnostics.
 
 In the [queue example](../examples/basic/src/queue.c), `LWC_QUEUE(int_queue, int)` from [`queue.h`](../include/lwc/queue.h) tells [`template.h`](../include/lwc/template.h) to include [`tmpl/queue.h`](../include/lwc/tmpl/queue.h). That header defines `LWC_TMPL_PUSH_BACK` as `LWC_NAME(_push)`, which expands to `int_queue_push`. Search for `LWC_TMPL_PUSH_BACK` in [`tmpl/common/circular.h`](../include/lwc/tmpl/common/circular.h) to find the function body.
 

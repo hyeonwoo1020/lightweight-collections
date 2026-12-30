@@ -84,7 +84,7 @@ static void test_set_init_rejects_zero_buckets(void) {
 
 	assert(!initialized);
 	assert(requests == before);
-	assert(set.set.buckets == NULL);
+	assert(set.table.buckets == NULL);
 }
 
 /* An overflowing bucket array must fail before the allocator sees a wrapped size. */
@@ -93,11 +93,11 @@ static void test_set_init_rejects_bucket_size_overflow(void) {
 	size_t before = requests;
 	bool initialized;
 
-	initialized = item_set_init(&set, SIZE_MAX / sizeof(*set.set.buckets) + 1);
+	initialized = item_set_init(&set, SIZE_MAX / sizeof(*set.table.buckets) + 1);
 
 	assert(!initialized);
 	assert(requests == before);
-	assert(set.set.buckets == NULL);
+	assert(set.table.buckets == NULL);
 }
 
 /* A set with no buckets rejects insertion before computing a bucket index. */
@@ -161,12 +161,12 @@ static void test_set_growth_splits_chains_and_repairs_links(void) {
 	assert(success);
 	assert(item_set_get_bucket_count(&set) == 6);
 	assert(item_set_get_count(&set) == 4);
-	assert(set.set.buckets[1] == &seven.node);
-	assert(seven.node.prev_next == &set.set.buckets[1]);
+	assert(set.table.buckets[1] == &seven.node);
+	assert(seven.node.prev_next == &set.table.buckets[1]);
 	assert(seven.node.next == &one.node);
 	assert(one.node.prev_next == &seven.node.next);
 	assert(one.node.next == NULL);
-	assert(set.set.buckets[4] == &ten.node);
+	assert(set.table.buckets[4] == &ten.node);
 	assert(ten.node.next == &four.node);
 	assert(four.node.prev_next == &ten.node.next);
 	assert(four.node.next == NULL);
@@ -190,14 +190,14 @@ static void test_set_growth_failure_preserves_both_nodes(void) {
 	assert(success);
 	success = item_set_insert(&set, &one);
 	assert(success);
-	buckets = set.set.buckets;
+	buckets = set.table.buckets;
 
 	fail_request = requests + 1;
 	success = item_set_insert(&set, &two);
 
 	assert(!success);
 	assert(releases == before);
-	assert(set.set.buckets == buckets);
+	assert(set.table.buckets == buckets);
 	assert(item_set_get_count(&set) == 1);
 	assert(item_set_get_bucket_count(&set) == 1);
 	assert(buckets[0] == &one.node);
@@ -224,7 +224,7 @@ static void test_set_remove_during_iteration_keeps_buckets(void) {
 	assert(success);
 	success = item_set_insert(&set, &two);
 	assert(success);
-	buckets = set.set.buckets;
+	buckets = set.table.buckets;
 	item_set_get_iter(&set, &iter);
 	current = item_set_iter_next(&iter);
 	assert(current == &two);
@@ -234,7 +234,7 @@ static void test_set_remove_during_iteration_keeps_buckets(void) {
 	current = item_set_iter_next(&iter);
 	assert(current == &zero);
 	assert(zero.node.prev_next == buckets);
-	assert(set.set.buckets == buckets);
+	assert(set.table.buckets == buckets);
 	assert(item_set_get_bucket_count(&set) == 2);
 	item_set_fini(&set);
 }
@@ -251,11 +251,11 @@ static void test_set_clear_and_fini_own_only_buckets(void) {
 	assert(success);
 	success = item_set_insert(&set, &one);
 	assert(success);
-	buckets = set.set.buckets;
+	buckets = set.table.buckets;
 
 	item_set_clear(&set);
 
-	assert(set.set.buckets == buckets);
+	assert(set.table.buckets == buckets);
 	assert(item_set_is_empty(&set));
 	assert(releases == before);
 	success = item_set_insert(&set, &one);
@@ -263,9 +263,9 @@ static void test_set_clear_and_fini_own_only_buckets(void) {
 	item_set_fini(&set);
 	item_set_fini(&set);
 	assert(releases == before + 1);
-	assert(set.set.buckets == NULL);
-	assert(set.set.bucket_count == 0);
-	assert(set.set.count == 0);
+	assert(set.table.buckets == NULL);
+	assert(set.table.bucket_count == 0);
+	assert(set.table.count == 0);
 	assert(one.id == 1);
 }
 
@@ -275,7 +275,7 @@ static void test_bucket_count_overflow_stops_growth(void) {
 	size_t before = requests;
 	bool grown;
 
-	set.set.bucket_count = SIZE_MAX / 2 + 1;
+	set.table.bucket_count = SIZE_MAX / 2 + 1;
 
 	grown = item_set_grow(&set);
 
@@ -294,7 +294,7 @@ static void test_map_init_validates_both_sizes_before_allocation(void) {
 	assert(!initialized);
 	assert(requests == before);
 	assert(map.entries == NULL);
-	assert(map.set.buckets == NULL);
+	assert(map.table.buckets == NULL);
 }
 
 /* If the second allocation fails, release the temporary buckets and leave the map empty. */
@@ -310,8 +310,8 @@ static void test_map_init_releases_buckets_on_entry_failure(void) {
 	assert(releases == before + 1);
 	assert(map.entries == NULL);
 	assert(map.capacity == 0);
-	assert(map.set.buckets == NULL);
-	assert(map.set.bucket_count == 0);
+	assert(map.table.buckets == NULL);
+	assert(map.table.bucket_count == 0);
 }
 
 /* A finalized map rejects insertion without indexing a missing bucket array. */
@@ -409,7 +409,7 @@ static void test_map_growth_failure_releases_only_new_buckets(void) {
 	assert(success);
 	success = int_map_insert(&map, 1, 10);
 	assert(success);
-	buckets = map.set.buckets;
+	buckets = map.table.buckets;
 	entries = map.entries;
 	int_map_get_iter(&map, &iter);
 
@@ -419,10 +419,10 @@ static void test_map_growth_failure_releases_only_new_buckets(void) {
 	assert(!success);
 	assert(releases == before + 1);
 	assert(map.entries == entries);
-	assert(map.set.buckets == buckets);
+	assert(map.table.buckets == buckets);
 	assert(map.capacity == 1);
-	assert(map.set.bucket_count == 1);
-	assert(map.set.count == 1);
+	assert(map.table.bucket_count == 1);
+	assert(map.table.count == 1);
 	entry = int_map_iter_next(&iter);
 	assert(entry == entries);
 	assert(entry->key == 1);
@@ -479,7 +479,7 @@ static void test_map_clear_retains_storage_until_fini(void) {
 	success = int_map_insert(&map, 2, 20);
 	assert(success);
 	before = releases;
-	buckets = map.set.buckets;
+	buckets = map.table.buckets;
 	entries = map.entries;
 
 	int_map_clear(&map);
@@ -488,13 +488,13 @@ static void test_map_clear_retains_storage_until_fini(void) {
 	assert(int_map_get_capacity(&map) == 2);
 	assert(int_map_get_bucket_count(&map) == 2);
 	assert(map.entries == entries);
-	assert(map.set.buckets == buckets);
+	assert(map.table.buckets == buckets);
 	assert(releases == before);
 	int_map_fini(&map);
 	int_map_fini(&map);
 	assert(releases == before + 2);
 	assert(map.entries == NULL);
-	assert(map.set.buckets == NULL);
+	assert(map.table.buckets == NULL);
 	assert(map.capacity == 0);
 }
 

@@ -90,7 +90,7 @@ static void test_fixed_types_keep_caller_storage(void) {
 	assert(initialized);
 	assert(requests == before);
 	assert(queue.items == items);
-	assert(heap.heap.nodes == nodes);
+	assert(heap.nodes == nodes);
 	assert(sizeof(queue) == sizeof(int_queue));
 	assert(sizeof(heap) == sizeof(job_heap));
 }
@@ -553,9 +553,9 @@ static void test_heap_growth_preserves_node_indices_and_order(void) {
 	assert(job_heap_get_top(&heap) == &low);
 	assert(low.node.index == 0);
 	job_heap_fini(&heap);
-	assert(heap.heap.nodes == NULL);
-	assert(heap.heap.capacity == 0);
-	assert(heap.heap.count == 0);
+	assert(heap.nodes == NULL);
+	assert(heap.capacity == 0);
+	assert(heap.count == 0);
 }
 
 /* Failed growth leaves the original root linked and the higher-priority job untouched. */
@@ -635,7 +635,7 @@ static void test_pool_init_preserves_state_on_failure(void) {
 	fail_allocation = false;
 
 	assert(!initialized);
-	assert(pool.pool.head == NULL);
+	assert(pool.head == NULL);
 	assert(pool.chunks == NULL);
 	assert(pool.blocks_per_chunk == 0);
 	assert(sample_pool_get_capacity(&pool) == 0);
@@ -788,7 +788,7 @@ static void test_pool_fini_releases_all_chunks_and_resets_the_pool(void) {
 
 	assert(releases == freed + 2);
 	assert(pool.chunks == NULL);
-	assert(pool.pool.head == NULL);
+	assert(pool.head == NULL);
 	assert(pool.blocks_per_chunk == 0);
 	assert(flag_pool_get_capacity(&pool) == 0);
 	a = flag_pool_alloc(&pool);

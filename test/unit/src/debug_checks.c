@@ -2,15 +2,16 @@
  * @file
  * @brief Triggers one precondition failure per process for CTest to verify.
  */
-#include <lwc/avltree.h>
+#include "../../../include/lwc/internal/avltree.h"
+#include "../../../include/lwc/internal/hashtable.h"
+#include "../../../include/lwc/internal/rbtree.h"
+
 #include <lwc/forwardlist.h>
 #include <lwc/hashmap.h>
-#include <lwc/hashset.h>
 #include <lwc/heap.h>
 #include <lwc/linkedlist.h>
 #include <lwc/mempool.h>
 #include <lwc/queue.h>
-#include <lwc/rbtree.h>
 #include <lwc/strintern.h>
 #include <lwc/tree.h>
 
@@ -66,73 +67,99 @@ static void test_hashmap_output_in_entry(void) {
 	int_map_find(&map, 1, &entries[0].key);
 }
 
+struct record {
+	struct lwc_linkedlist_node link;
+	struct lwc_forwardlist_node forward;
+	struct lwc_tree_node node;
+};
+
+#define LWC_TEMPLATE LWC_LINKEDLIST(item_list, struct record, link)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_FORWARDLIST(forward_list, struct record, forward)
+#include <lwc/template.h>
+
+#define LWC_TEMPLATE LWC_TREE(item_tree, struct record, node)
+#include <lwc/template.h>
+
 /* Appending A to [A] must stop before A becomes its own successor. */
 static void test_linkedlist_duplicate(void) {
-	struct lwc_linkedlist list = LWC_LINKEDLIST_INITIALIZER;
-	struct lwc_linkedlist_node a;
+	item_list list = {0};
+	struct record a;
 
-	lwc_linkedlist_add_last(&list, &a);
+	item_list_add_last(&list, &a);
 
-	lwc_linkedlist_add_last(&list, &a);
+	item_list_add_last(&list, &a);
 }
 
 /* Removing B from [A] must fail even though B is the only node in [B]. */
 static void test_linkedlist_foreign_remove(void) {
-	struct lwc_linkedlist first = LWC_LINKEDLIST_INITIALIZER;
-	struct lwc_linkedlist second = LWC_LINKEDLIST_INITIALIZER;
-	struct lwc_linkedlist_node a;
-	struct lwc_linkedlist_node b;
+	item_list first = {0};
+	item_list second = {0};
+	struct record a;
+	struct record b;
 
-	lwc_linkedlist_add_last(&first, &a);
-	lwc_linkedlist_add_last(&second, &b);
+	item_list_add_last(&first, &a);
+	item_list_add_last(&second, &b);
 
-	lwc_linkedlist_remove(&first, &b);
+	item_list_remove(&first, &b);
 }
 
 /* A former tail is no longer a valid predecessor after [A] becomes []. */
 static void test_forwardlist_foreign_position(void) {
-	struct lwc_forwardlist list = LWC_FORWARDLIST_INITIALIZER;
-	struct lwc_forwardlist_node a;
+	forward_list list = {0};
+	struct record a;
 
-	lwc_forwardlist_add_first(&list, &a);
-	lwc_forwardlist_clear(&list);
+	forward_list_add_first(&list, &a);
+	forward_list_clear(&list);
 
-	lwc_forwardlist_remove_after(&list, &a);
+	forward_list_remove_after(&list, &a);
 }
 
 /* Reinserting A into a different bucket must not link it twice. */
 static void test_hashset_duplicate(void) {
-	struct lwc_hashset set;
+	struct lwc_hashtable set;
 	struct lwc_hashset_node* buckets[2];
 	struct lwc_hashset_node a;
 	bool initialized;
-	bool inserted;
 
-	initialized = lwc_hashset_init(&set, buckets, 2);
+	initialized = lwc_hashtable_init(&set, buckets, 2);
 	assert(initialized);
-	inserted = lwc_hashset_insert(&set, 0, &a);
-	assert(inserted);
+	lwc_hashtable_link(&set, 0, &a);
 
-	lwc_hashset_insert(&set, 1, &a);
+	lwc_hashtable_link(&set, 1, &a);
 }
 
 /* Adding a child to a detached root would change a subtree outside the tree. */
 static void test_tree_detached_parent(void) {
-	struct lwc_tree tree = LWC_TREE_INITIALIZER;
-	struct lwc_tree_node root = {0};
-	struct lwc_tree_node child = {0};
+	item_tree tree = {0};
+	struct record root = {0};
+	struct record child = {0};
 	bool inserted;
 
-	inserted = lwc_tree_set_root(&tree, &root);
+	inserted = item_tree_set_root(&tree, &root);
 	assert(inserted);
-	lwc_tree_detach(&tree, &root);
+	item_tree_detach(&tree, &root);
 
-	lwc_tree_add_first_child(&tree, &root, &child);
+	item_tree_add_first_child(&tree, &root, &child);
+}
+
+/* Index 1 cannot be linked into a table with just bucket 0. */
+static void test_hashtable_invalid_index(void) {
+	struct lwc_hashtable table;
+	struct lwc_hashset_node* buckets[1];
+	struct lwc_hashset_node node;
+	bool initialized;
+
+	initialized = lwc_hashtable_init(&table, buckets, 1);
+	assert(initialized);
+
+	lwc_hashtable_link(&table, 1, &node);
 }
 
 /* The occupied root link in [A] must not be overwritten with B. */
 static void test_avltree_occupied_link(void) {
-	struct lwc_avltree tree = LWC_AVLTREE_INITIALIZER;
+	struct lwc_avltree tree = {0};
 	struct lwc_avltree_node a;
 	struct lwc_avltree_node b;
 
@@ -143,8 +170,8 @@ static void test_avltree_occupied_link(void) {
 
 /* A valid empty child link still requires a parent in the destination tree. */
 static void test_rbtree_foreign_parent(void) {
-	struct lwc_rbtree first = LWC_RBTREE_INITIALIZER;
-	struct lwc_rbtree second = LWC_RBTREE_INITIALIZER;
+	struct lwc_rbtree first = {0};
+	struct lwc_rbtree second = {0};
 	struct lwc_rbtree_node a;
 	struct lwc_rbtree_node b;
 
@@ -178,24 +205,27 @@ static void test_heap_stale_index(void) {
 	item_heap_update(&heap, &a);
 }
 
+#define LWC_TEMPLATE LWC_MEMPOOL(int_pool, int)
+#include <lwc/template.h>
+
 /* Freeing B twice must fail even when A precedes B in the free list. */
 static void test_mempool_double_free(void) {
-	struct lwc_mempool pool;
-	unsigned char bytes[2 * sizeof(void*)];
-	void* a;
-	void* b;
+	int_pool pool;
+	int_pool_block blocks[2];
+	int* a;
+	int* b;
 	bool initialized;
 
-	initialized = lwc_mempool_init(&pool, bytes, sizeof(void*), 2);
+	initialized = int_pool_init(&pool, blocks, 2);
 	assert(initialized);
-	a = lwc_mempool_alloc(&pool);
-	b = lwc_mempool_alloc(&pool);
-	assert(a == bytes);
-	assert(b == bytes + sizeof(void*));
-	lwc_mempool_free(&pool, b);
-	lwc_mempool_free(&pool, a);
+	a = int_pool_alloc(&pool);
+	b = int_pool_alloc(&pool);
+	assert(a == &blocks[0].item);
+	assert(b == &blocks[1].item);
+	int_pool_free(&pool, b);
+	int_pool_free(&pool, a);
 
-	lwc_mempool_free(&pool, b);
+	int_pool_free(&pool, b);
 }
 
 #ifdef LWC_ENABLE_ALLOCATOR
@@ -233,6 +263,8 @@ int main(int argc, char** argv) {
 		test_forwardlist_foreign_position();
 	} else if(strcmp(argv[1], "hashset_duplicate") == 0) {
 		test_hashset_duplicate();
+	} else if(strcmp(argv[1], "hashtable_invalid_index") == 0) {
+		test_hashtable_invalid_index();
 	} else if(strcmp(argv[1], "tree_detached_parent") == 0) {
 		test_tree_detached_parent();
 	} else if(strcmp(argv[1], "avltree_occupied_link") == 0) {

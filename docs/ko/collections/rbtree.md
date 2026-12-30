@@ -34,6 +34,4 @@ struct item {
 
 **[범위 검색 예제](../../../examples/basic/src/rbtree.c)** — `3, 1, 4, 2`를 삽입합니다. `[2, 3]` 범위를 조회하려면 `find_greater_equal(2)`부터 `get_next`로 이동하면서 `find_greater(3)` 직전까지 방문합니다. 결과는 `2`, `3`이고 `4`에서 멈춥니다. 내림차순에서는 `find_greater_equal(3)`부터 `find_greater(2)` 직전까지 방문하면 `3`, `2` 순서로 조회됩니다.
 
-**기본 API** — `parent = NULL`, `link = &tree.root`로 시작합니다. `*link`가 `NULL`이 아닌 동안 `parent = *link`로 갱신하고 키를 비교합니다. 중복 키는 거부하고, 비교 결과에 따라 `&parent->left` 또는 `&parent->right`로 이동합니다. 빈 위치에서 `lwc_rbtree_insert(&tree, parent, link, node)`를 호출합니다.
-
 **최악 시간 복잡도** — 키 비교가 O(1)이면 삽입, 삭제, 검색, 경계 조회, 개별 항목 이동은 O(log n)입니다. 경계를 찾아 연속된 항목 k개를 방문하는 데 O(log n + k), 전체 순회에 O(n)이 걸립니다. 초기화, 비우기, 항목 수 조회, 빈 트리 확인은 O(1)입니다.

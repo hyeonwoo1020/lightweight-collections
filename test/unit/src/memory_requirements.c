@@ -101,8 +101,7 @@ struct record {
 
 /* Check the fixed list object and the two links embedded in each item. */
 static void test_linkedlist_object_and_node_sizes(void) {
-	assert(sizeof(struct lwc_linkedlist) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(item_list) == sizeof(struct lwc_linkedlist));
+	assert(sizeof(item_list) == (is_32_bit ? 12u : 24u));
 	assert(sizeof(struct lwc_linkedlist_node) == (is_32_bit ? 8u : 16u));
 }
 
@@ -114,26 +113,21 @@ static void test_quick_start_list_with_two_items(void) {
 
 /* Check the list object and the single link per item. */
 static void test_forwardlist_object_and_node_sizes(void) {
-	assert(sizeof(struct lwc_forwardlist) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(record_list) == sizeof(struct lwc_forwardlist));
+	assert(sizeof(record_list) == (is_32_bit ? 12u : 24u));
 	assert(sizeof(struct lwc_forwardlist_node) == (is_32_bit ? 4u : 8u));
 }
 
 /* The root pointer belongs to the tree. Each node, including the root, has five links. */
 static void test_tree_object_and_node_sizes(void) {
-	assert(sizeof(struct lwc_tree) == (is_32_bit ? 4u : 8u));
-	assert(sizeof(record_tree) == sizeof(struct lwc_tree));
+	assert(sizeof(record_tree) == (is_32_bit ? 4u : 8u));
 	assert(sizeof(struct lwc_tree_node) == (is_32_bit ? 20u : 40u));
 }
 
 /* Check the fixed set, embedded node and separate bucket head independently. */
 static void test_hashset_object_node_and_bucket_sizes(void) {
-	struct lwc_hashset set;
-
-	assert(sizeof(struct lwc_hashset) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(record_set) == sizeof(struct lwc_hashset));
+	assert(sizeof(record_set) == (is_32_bit ? 12u : 24u));
 	assert(sizeof(struct lwc_hashset_node) == (is_32_bit ? 8u : 16u));
-	assert(sizeof(set.buckets[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(struct lwc_hashset_node*) == (is_32_bit ? 4u : 8u));
 }
 
 /* Each unsigned key shares an entry with two links and a value pointer. */
@@ -145,26 +139,21 @@ static void test_hashmap_object_entry_and_bucket_sizes(void) {
 
 /* The red-black node size includes the color and trailing padding. */
 static void test_rbtree_object_and_node_sizes(void) {
-	assert(sizeof(struct lwc_rbtree) == (is_32_bit ? 8u : 16u));
-	assert(sizeof(record_rbtree) == sizeof(struct lwc_rbtree));
+	assert(sizeof(record_rbtree) == (is_32_bit ? 8u : 16u));
 	assert(sizeof(struct lwc_rbtree_node) == (is_32_bit ? 16u : 32u));
 }
 
 /* The AVL node size includes the balance factor and trailing padding. */
 static void test_avltree_object_and_node_sizes(void) {
-	assert(sizeof(struct lwc_avltree) == (is_32_bit ? 8u : 16u));
-	assert(sizeof(record_avltree) == sizeof(struct lwc_avltree));
+	assert(sizeof(record_avltree) == (is_32_bit ? 8u : 16u));
 	assert(sizeof(struct lwc_avltree_node) == (is_32_bit ? 16u : 32u));
 }
 
 /* The heap stores an index per item and a node pointer per capacity slot. */
 static void test_heap_object_node_and_slot_sizes(void) {
-	struct lwc_heap heap;
-
-	assert(sizeof(struct lwc_heap) == (is_32_bit ? 12u : 24u));
-	assert(sizeof(record_heap) == sizeof(struct lwc_heap));
+	assert(sizeof(record_heap) == (is_32_bit ? 12u : 24u));
 	assert(sizeof(struct lwc_heap_node) == (is_32_bit ? 4u : 8u));
-	assert(sizeof(heap.nodes[0]) == (is_32_bit ? 4u : 8u));
+	assert(sizeof(struct lwc_heap_node*) == (is_32_bit ? 4u : 8u));
 }
 
 /* Count all 100 integer slots in the README queue example, even when empty. */
@@ -219,8 +208,7 @@ static void test_bitmap_contains_only_the_word_array(void) {
 
 /* A block shares storage between its item and the free link. */
 static void test_mempool_object_and_block_sizes(void) {
-	assert(sizeof(struct lwc_mempool) == (is_32_bit ? 4u : 8u));
-	assert(sizeof(int_pool) == sizeof(struct lwc_mempool));
+	assert(sizeof(int_pool) == (is_32_bit ? 4u : 8u));
 	assert(sizeof(int_pool_block) == (is_32_bit ? 4u : 8u));
 	assert(sizeof(item_pool_block) == (is_32_bit ? 12u : 24u));
 }

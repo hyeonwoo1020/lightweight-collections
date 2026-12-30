@@ -34,6 +34,4 @@ struct item {
 
 **[Range search](../../examples/basic/src/rbtree.c)** — Insert `3, 1, 4, 2`. To visit keys in `[2, 3]`, start at `find_greater_equal(2)` and follow `get_next` until reaching `find_greater(3)`. This visits `2` and `3` and stops before `4`. In descending order, start at `find_greater_equal(3)` and stop before `find_greater(2)` to visit `3` then `2`.
 
-**Base API** — Start with `parent = NULL` and `link = &tree.root`. While `*link` is non-NULL, set `parent = *link`, compare keys, reject duplicates and choose `&parent->left` or `&parent->right` as the next link. At the empty link, call `lwc_rbtree_insert(&tree, parent, link, node)`.
-
 **Worst-case time** — With constant-time comparisons, insertion, removal, lookup, bounds and individual navigation steps take O(log n). Visiting k consecutive items starting at a bound takes O(log n + k). A full traversal takes O(n). Initialization, clearing, counting and checking for emptiness take O(1).

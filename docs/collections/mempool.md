@@ -32,10 +32,9 @@ int main(void) {
 }
 ```
 
-- **Typed storage** — The generated `item_pool_block` union provides space and alignment for both an item and a free link, even for items smaller than a pointer. `item_pool` embeds a `struct lwc_mempool` and uses `sizeof(item_pool_block)` as the block size.
-- **Byte buffers** — Call `lwc_mempool_init(&pool, buf, block_size, capacity)` with a `struct lwc_mempool` and at least `block_size * capacity` writable bytes. The block size must be at least `sizeof(void*)`. The buffer needs no pointer alignment.
-- **Linking** — Both APIs use the same implementation. Link against `lwc` or compile [`src/lwc_mempool.c`](../../src/lwc_mempool.c) with your program.
-- **Initialization** — `init` links the blocks in array order, overwriting the first `sizeof(void*)` bytes of each block. Both APIs reject a `NULL` buffer, zero capacity and total sizes exceeding `SIZE_MAX` without changing the pool or buffer.
+- **Typed storage** — The generated `item_pool_block` union provides space and alignment for both an item and a free link, even for items smaller than a pointer. `item_pool` uses `sizeof(item_pool_block)` as the block size.
+- **Linking** — Fixed pools need only the headers. Dynamic pools also require `src/lwc_allocator.c`.
+- **Initialization** — `init` links the blocks in array order using the `next` member of each union. A fixed pool rejects a `NULL` buffer, zero capacity and total sizes exceeding `SIZE_MAX` without changing the pool or buffer.
 - **Allocation** — `alloc` returns uninitialized blocks in array order or `NULL` when the pool is empty. It reuses the most recently returned block first.
 - **Lifetime** — Keep the buffer at a stable address. Unlink an item from every collection before returning it to its original pool with `free`. Returning a block overwrites its first bytes. Passing `NULL` has no effect.
 - **Reset** — Unlink all items and call `init` again with the same arguments. This invalidates all previous allocations and restarts allocation at the first block. Never pass an invalidated pointer to `free`.

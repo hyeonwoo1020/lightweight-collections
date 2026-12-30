@@ -310,7 +310,31 @@ static void test_subtree_iter_accepts_null(void) {
 	assert(current == NULL);
 }
 
+/* Clearing A(B) empties the tree handle and leaves the nodes untouched. */
+static void test_clear_preserves_links(void) {
+	item_tree tree;
+	struct item a = {0};
+	struct item b = {0};
+	bool inserted;
+
+	item_tree_init(&tree);
+	inserted = item_tree_set_root(&tree, &a);
+	assert(inserted);
+	inserted = item_tree_add_first_child(&tree, &a, &b);
+	assert(inserted);
+
+	item_tree_clear(&tree);
+
+	assert(item_tree_is_empty(&tree));
+	assert(item_tree_get_root(&tree) == NULL);
+	assert(item_tree_get_count(&tree) == 0);
+	assert(a.node.first_child == &b.node);
+	assert(a.node.last_child == &b.node);
+	assert(b.node.parent == &a.node);
+}
+
 int main(void) {
+	test_clear_preserves_links();
 	test_from_node_preserves_item_address();
 	test_from_node_preserves_null();
 	test_init_node_preserves_payload();

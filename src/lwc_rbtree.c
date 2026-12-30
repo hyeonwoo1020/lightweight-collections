@@ -1,67 +1,18 @@
-#include "lwc/rbtree.h"
+#include "../include/lwc/internal/rbtree.h"
 
 #include "lwc_debug.h"
 
-LWC_DEFINE_DEBUG_CONTAINS(lwc_rbtree)
+LWC_DEFINE_DEBUG_CONTAINS(lwc_rbtree, lwc_rbtree_node)
+
+#define BST_TREE struct lwc_rbtree
+#define BST(suffix) lwc_rbtree_##suffix
+#include "lwc_binary_tree.h"
+#undef BST
+#undef BST_TREE
 
 /* Missing children represent black leaves. */
 static bool is_red(const struct lwc_rbtree_node* node) {
 	return node != NULL && node->red;
-}
-
-static struct lwc_rbtree_node* first_node(struct lwc_rbtree_node* node) {
-	while(node->left != NULL) {
-		node = node->left;
-	}
-
-	return node;
-}
-
-static struct lwc_rbtree_node* last_node(struct lwc_rbtree_node* node) {
-	while(node->right != NULL) {
-		node = node->right;
-	}
-
-	return node;
-}
-
-/* Replace the incoming link and leave both sets of child links to the caller. */
-static void replace_node(struct lwc_rbtree* self, struct lwc_rbtree_node* node,
-		struct lwc_rbtree_node* replacement) {
-	struct lwc_rbtree_node* parent = node->parent;
-
-	if(parent == NULL) {
-		self->root = replacement;
-	} else if(parent->left == node) {
-		parent->left = replacement;
-	} else {
-		parent->right = replacement;
-	}
-
-	if(replacement != NULL)
-		replacement->parent = parent;
-}
-
-/* Promote a child over its parent, transferring the middle subtree. */
-static void rotate_up(struct lwc_rbtree* self, struct lwc_rbtree_node* node) {
-	struct lwc_rbtree_node* parent = node->parent;
-	struct lwc_rbtree_node* middle;
-
-	replace_node(self, parent, node);
-	if(parent->left == node) {
-		middle = node->right;
-		parent->left = middle;
-		node->right = parent;
-	} else {
-		middle = node->left;
-		parent->right = middle;
-		node->left = parent;
-	}
-
-	if(middle != NULL)
-		middle->parent = parent;
-
-	parent->parent = node;
 }
 
 static void fix_insert(struct lwc_rbtree* self, struct lwc_rbtree_node* node) {
@@ -86,14 +37,14 @@ static void fix_insert(struct lwc_rbtree* self, struct lwc_rbtree_node* node) {
 		}
 
 		/* Straighten an inner child before promoting the middle key. */
-		if((node == parent->left) != left) {
-			rotate_up(self, node);
+		if(node == (left ? parent->right : parent->left)) {
+			lwc_rbtree_rotate_up(self, node);
 			parent = node;
 		}
 
 		parent->red = false;
 		grandparent->red = true;
-		rotate_up(self, parent);
+		lwc_rbtree_rotate_up(self, parent);
 		break;
 	}
 
@@ -117,7 +68,7 @@ static void fix_remove(struct lwc_rbtree* self, struct lwc_rbtree_node* node,
 		if(is_red(sibling)) {
 			sibling->red = false;
 			parent->red = true;
-			rotate_up(self, sibling);
+			lwc_rbtree_rotate_up(self, sibling);
 			sibling = left ? parent->right : parent->left;
 		}
 
@@ -133,7 +84,7 @@ static void fix_remove(struct lwc_rbtree* self, struct lwc_rbtree_node* node,
 			}
 
 			/* Put the red child in position for the final rotation. */
-			rotate_up(self, near_child);
+			lwc_rbtree_rotate_up(self, near_child);
 			far_child = sibling;
 			sibling = near_child;
 		}
@@ -141,7 +92,7 @@ static void fix_remove(struct lwc_rbtree* self, struct lwc_rbtree_node* node,
 		sibling->red = parent->red;
 		parent->red = false;
 		far_child->red = false;
-		rotate_up(self, sibling);
+		lwc_rbtree_rotate_up(self, sibling);
 		return;
 	}
 
@@ -149,135 +100,24 @@ static void fix_remove(struct lwc_rbtree* self, struct lwc_rbtree_node* node,
 		node->red = false;
 }
 
-void lwc_rbtree_init(struct lwc_rbtree* self) {
-	self->root = NULL;
-	self->count = 0;
-}
-
-void lwc_rbtree_clear(struct lwc_rbtree* self) {
-	lwc_rbtree_init(self);
-}
-
 void lwc_rbtree_insert(struct lwc_rbtree* self, struct lwc_rbtree_node* parent,
 		struct lwc_rbtree_node** link, struct lwc_rbtree_node* node) {
-	LWC_DEBUG_ASSERT(node != NULL);
-	LWC_DEBUG_ASSERT(!lwc_rbtree_contains_node(self, node));
-#ifdef LWC_ENABLE_DEBUG_CHECKS
-	if(parent == NULL) {
-		LWC_DEBUG_ASSERT(link == &self->root);
-	} else {
-		LWC_DEBUG_ASSERT(lwc_rbtree_contains_node(self, parent));
-		LWC_DEBUG_ASSERT(link == &parent->left || link == &parent->right);
-	}
-
-	LWC_DEBUG_ASSERT(*link == NULL);
-#endif
-
-	node->parent = parent;
-	node->left = NULL;
-	node->right = NULL;
+	lwc_rbtree_link_node(self, parent, link, node);
 	node->red = true;
-	*link = node;
-	self->count++;
 	fix_insert(self, node);
 }
 
 void lwc_rbtree_remove(struct lwc_rbtree* self, struct lwc_rbtree_node* node) {
-	struct lwc_rbtree_node* parent;
-	struct lwc_rbtree_node* child;
-	struct lwc_rbtree_node* successor;
-	bool removed_red;
+	struct lwc_rbtree_removal removed = lwc_rbtree_unlink_node(self, node);
+	bool removed_red = node->red;
 
-	LWC_DEBUG_ASSERT(lwc_rbtree_contains_node(self, node));
-
-	if(node->left == NULL || node->right == NULL) {
-		parent = node->parent;
-		child = node->left != NULL ? node->left : node->right;
-		removed_red = node->red;
-		replace_node(self, node, child);
-	} else {
-		/* Move the successor itself. Its former position may need repair. */
-		successor = first_node(node->right);
-		child = successor->right;
-		removed_red = successor->red;
-		if(successor->parent == node) {
-			parent = successor;
-		} else {
-			parent = successor->parent;
-			replace_node(self, successor, child);
-			successor->right = node->right;
-			successor->right->parent = successor;
-		}
-
-		replace_node(self, node, successor);
-		successor->left = node->left;
-		successor->left->parent = successor;
-		successor->red = node->red;
+	if(removed.successor != NULL) {
+		removed_red = removed.successor->red;
+		removed.successor->red = node->red;
 	}
 
-	node->parent = NULL;
-	node->left = NULL;
-	node->right = NULL;
 	node->red = false;
-	self->count--;
 
 	if(!removed_red)
-		fix_remove(self, child, parent);
-}
-
-struct lwc_rbtree_node* lwc_rbtree_get_first(const struct lwc_rbtree* self) {
-	return self->root == NULL ? NULL : first_node(self->root);
-}
-
-struct lwc_rbtree_node* lwc_rbtree_get_last(const struct lwc_rbtree* self) {
-	return self->root == NULL ? NULL : last_node(self->root);
-}
-
-struct lwc_rbtree_node* lwc_rbtree_get_next(const struct lwc_rbtree_node* node) {
-	struct lwc_rbtree_node* parent = node->parent;
-
-	if(node->right != NULL)
-		return first_node(node->right);
-
-	while(parent != NULL && node == parent->right) {
-		node = parent;
-		parent = node->parent;
-	}
-
-	return parent;
-}
-
-struct lwc_rbtree_node* lwc_rbtree_get_prev(const struct lwc_rbtree_node* node) {
-	struct lwc_rbtree_node* parent = node->parent;
-
-	if(node->left != NULL)
-		return last_node(node->left);
-
-	while(parent != NULL && node == parent->left) {
-		node = parent;
-		parent = node->parent;
-	}
-
-	return parent;
-}
-
-size_t lwc_rbtree_get_count(const struct lwc_rbtree* self) {
-	return self->count;
-}
-
-bool lwc_rbtree_is_empty(const struct lwc_rbtree* self) {
-	return self->count == 0;
-}
-
-void lwc_rbtree_get_iter(const struct lwc_rbtree* self, struct lwc_rbtree_iter* iter) {
-	iter->next = lwc_rbtree_get_first(self);
-}
-
-struct lwc_rbtree_node* lwc_rbtree_iter_next(struct lwc_rbtree_iter* iter) {
-	struct lwc_rbtree_node* node = iter->next;
-
-	if(node != NULL)
-		iter->next = lwc_rbtree_get_next(node);
-
-	return node;
+		fix_remove(self, removed.child, removed.parent);
 }

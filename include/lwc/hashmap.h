@@ -18,7 +18,7 @@
  * @brief Zero-initializes a typed hash map.
  * @note Call the generated init function to supply storage before use.
  */
-#define LWC_HASHMAP_TMPL_INITIALIZER { LWC_HASHSET_INITIALIZER, NULL, 0, NULL }
+#define LWC_HASHMAP_TMPL_INITIALIZER { { NULL, 0, 0 }, NULL, 0, NULL }
 
 /**
  * @brief Configures a typed hash map for lwc/template.h.

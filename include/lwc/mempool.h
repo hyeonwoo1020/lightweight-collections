@@ -14,17 +14,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/** @brief A pool of equal-sized blocks. */
-struct lwc_mempool {
-	void* head; /**< First free block or NULL when all blocks are in use. */
-};
-
-/**
- * @brief Zero-initializes a struct lwc_mempool.
- * @note Call lwc_mempool_init() to link the blocks before use.
- */
-#define LWC_MEMPOOL_INITIALIZER { NULL }
-
 /**
  * @brief Zero-initializes a typed memory pool.
  * @note Call the generated init function to link the blocks before use.
@@ -33,59 +22,6 @@ struct lwc_mempool {
 #define LWC_MEMPOOL_TMPL_INITIALIZER {}
 #else
 #define LWC_MEMPOOL_TMPL_INITIALIZER { 0 }
-#endif
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-/**
- * @brief Initializes a pool with all blocks available.
- * @param[out] self Pool to initialize.
- * @param[out] buf Writable buffer for capacity consecutive blocks.
- * @param[in] block_size Exact size of each block in bytes, including any padding.
- * @param[in] capacity Number of blocks in the buffer.
- * @return true on success, false for a NULL buffer, a block smaller than
- *         sizeof(void*), zero capacity or a total size that exceeds SIZE_MAX.
- * @pre For valid sizes, a non-NULL buffer must provide at least
- *      block_size * capacity bytes separate from the pool itself.
- * @note Byte buffers require no pointer alignment. For typed objects, use
- *       LWC_MEMPOOL to provide suitable block size and alignment.
- * @note Success writes a link into the first sizeof(void*) bytes of each
- *       block and invalidates previous allocations. Unlink all items before
- *       reinitializing the pool. Failure preserves the pool and buffer.
- */
-bool lwc_mempool_init(struct lwc_mempool* self, void* buf, size_t block_size, size_t capacity);
-
-/**
- * @brief Allocates one block from the pool.
- * @param[in,out] self Pool to allocate from.
- * @return An uninitialized block or NULL if all blocks are in use.
- * @note Blocks are initially allocated in array order. Returned blocks are
- *       reused first, starting with the most recently returned block.
- */
-void* lwc_mempool_alloc(struct lwc_mempool* self);
-
-/**
- * @brief Returns a block to the pool.
- * @param[in,out] self Pool to update.
- * @param[in,out] block Block to return or NULL to do nothing.
- * @pre A non-NULL block must be a live allocation from this pool. Remove
- *      all references from other collections before returning it.
- * @note This overwrites the start of the block. Do not access the block
- *       again until it is allocated anew.
- */
-void lwc_mempool_free(struct lwc_mempool* self, void* block);
-
-/**
- * @brief Checks whether the pool has run out of free blocks.
- * @param[in] self Pool to inspect.
- * @return true if no free blocks remain, false otherwise.
- */
-bool lwc_mempool_is_empty(const struct lwc_mempool* self);
-
-#ifdef __cplusplus
-}
 #endif
 
 /**
@@ -104,8 +40,11 @@ bool lwc_mempool_is_empty(const struct lwc_mempool* self);
  * @note Pass an array of item_pool_block to item_pool_init. Each block
  *       is a union of the item and a free link. item_pool_alloc returns
  *       a struct item pointer for use with item_pool_free.
- * @note The generated type embeds a struct lwc_mempool. Its initializer
- *       passes sizeof(item_pool_block) to lwc_mempool_init().
+ * @note init rejects a NULL array, zero capacity or size overflow without
+ *       changing the pool. alloc returns NULL when all blocks are in use.
+ *       Returned blocks are reused in reverse order of return.
+ * @note Pass NULL or a live item from this pool to free. Unlink the item
+ *       from all collections before freeing it or reinitializing the pool.
  */
 #define LWC_MEMPOOL(pool_type, item_type) \
 	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 0)

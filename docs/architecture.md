@@ -4,19 +4,21 @@
 
 Search the repository for `item_list_add_last` from the [quick start](../README.md#quick-start) and you will find calls to it. Where is the definition? The example supplies the name `item_list`, and the preprocessor appends `_add_last` to form the function name.
 
-Start with the **linked list** to see how a generated function passes a node to the base API. Then follow a **queue** operation implemented entirely in headers. Finally, the **hash set** shows how key-specific code works with a shared implementation.
+The **linked list** and **queue** examples show how two collections can share a template implementation. The **hash set** shows how generated functions call separately compiled code.
 
 ## Design and directory layout
 
-By default, `lwc` uses storage supplied by the caller. Applications pass values to functions generated for their item types. Operations that can work directly on nodes, such as linking neighbors and rotating subtrees, share one implementation across item types.
+By default, `lwc` uses storage supplied by the caller. Each template defines the collection state and the public operations for its item type. Both linked lists, fixed heaps and fixed memory pools are implemented entirely in headers.
+
+Collections share algorithms through `tmpl/common/`. Hash tables and trees also use compiled functions for bucket links, traversal and balancing. Declarations in `internal/` and fields of generated types are implementation details.
 
 | Location | What to look for |
 |---|---|
-| [`include/lwc/`](../include/lwc/) | Public headers define node types, declare the base API and specify the template arguments. |
+| [`include/lwc/`](../include/lwc/) | Public headers define node types and specify the template arguments. |
 | [`include/lwc/tmpl/`](../include/lwc/tmpl/) | Start with the header named after the collection to find its typed functions. |
 | [`include/lwc/tmpl/common/`](../include/lwc/tmpl/common/) | Shared code handles node conversion, circular arrays, binary search trees and storage growth. |
-| [`include/lwc/internal/`](../include/lwc/internal/) | Helpers set up and clear key operations, diagnose template errors and perform debug checks. |
-| [`src/`](../src/) | Separately compiled code implements the base API, allocator and string interning. |
+| [`include/lwc/internal/`](../include/lwc/internal/) | Headers declare shared storage and functions, configure keys and provide diagnostics and debug checks. |
+| [`src/`](../src/) | Separately compiled code implements shared node operations, the allocator and string interning. |
 
 Application code includes the collection's public header and `<lwc/template.h>`. The template sets up the macros needed by headers under `tmpl/` and `internal/` before including them.
 
@@ -36,41 +38,39 @@ struct item {
 #include <lwc/template.h>
 ```
 
-### Typed API and base API
+### Generated functions and shared code
 
 Here are the parts of the preprocessed output needed to follow an append.
 
 ```c
 typedef struct item_list {
-	struct lwc_linkedlist list;
+	struct lwc_linkedlist_node* head;
+	struct lwc_linkedlist_node* tail;
+	size_t count;
 } item_list;
 
 static inline void item_list_add_last(item_list* lwc_self, struct item* lwc_item) {
-	lwc_linkedlist_add_last(&lwc_self->list, &lwc_item->node);
+	item_list_link(lwc_self, lwc_self->tail, NULL, &lwc_item->node);
 }
 ```
 
-Follow the call to `item_list_add_last(&list, &one)` through three functions.
+`item_list_add_last(&list, &one)` calls `item_list_link` with the old tail and `NULL` as the new node's neighbors. This function points the old tail's `next` and the list's `tail` at the new node and increments the count. In an empty list, the new node becomes both the head and the tail.
 
-1. In the [typed API](../include/lwc/tmpl/linkedlist.h), `item_list_add_last` takes a `struct item*` and passes `&one.node` to the base API.
-2. In the [base API](../src/lwc_linkedlist.c), `lwc_linkedlist_add_last` calls `link_node` with the old tail and `NULL` as the new node's neighbors.
-3. `link_node` points the old tail's `next` and the list's `tail` at the new node and increments the count. In an empty list, the new node becomes both the head and the tail.
-
-The base API needs no knowledge of `struct item` or the type of `value`. Compile [`lwc_linkedlist.c`](../src/lwc_linkedlist.c) once, even when several item types use it.
+The [shared list template](../include/lwc/tmpl/common/list.h) generates both functions. The [doubly linked list](../include/lwc/tmpl/linkedlist.h) defines `LWC_TMPL_DOUBLY_LINKED` to include the code that updates `prev`.
 
 ### Getting the item back from its node
 
 After appending `one` and then `two`, the list points directly into the two objects.
 
 ```text
-list.list.head                         list.list.tail
+  list.head                              list.tail
       |                                      |
       v                                      v
    one.node  ---------- next ---------->  two.node
              <--------- prev -----------
 ```
 
-`item_list_get_first(&list)` passes the `&one.node` returned by the base API to [`item_list_from_node`](../include/lwc/tmpl/common/from_node.h). This function returns `NULL` for a null pointer. For a live node, it uses [`LWC_TMPL_ITEM_ADDRESS`](../include/lwc/template.h) to recover the start of the item.
+`item_list_get_first(&list)` reads the head pointer `&one.node` in the [shared list template](../include/lwc/tmpl/common/list.h) and passes it to [`item_list_from_node`](../include/lwc/tmpl/common/from_node.h). This function returns `NULL` for a null pointer. For a live node, it uses [`LWC_TMPL_ITEM_ADDRESS`](../include/lwc/template.h) to recover the start of the item.
 
 ```text
 &one                              &one.node
@@ -92,7 +92,7 @@ The `LWC_LINKEDLIST` invocation expands to six fields defined in [`linkedlist.h`
 
 [`template.h`](../include/lwc/template.h) uses `LWC_TMPL_APPLY` to pass this list to a macro that selects one field. The first field names the header to include. The next three supply `LWC_TYPE`, `LWC_ITEM_TYPE` and `LWC_NODE_MEMBER`. The last two specify extra options and whether to use dynamic storage. This list has no extra options and uses no dynamic storage.
 
-Search [`tmpl/linkedlist.h`](../include/lwc/tmpl/linkedlist.h) for `LWC_NAME(_add_last)` to find the function shown above. `LWC_NAME` expands `LWC_TYPE` first, then uses `##` to join `item_list` and `_add_last` into a single identifier.
+Search [`tmpl/common/list.h`](../include/lwc/tmpl/common/list.h) for `LWC_NAME(_add_last)` to find the function shown above. `LWC_NAME` expands `LWC_TYPE` first, then uses `##` to join `item_list` and `_add_last` into a single identifier.
 
 Each inclusion of `template.h` can generate a different type, so the file deliberately has no include guard. It undefines `LWC_TEMPLATE` and its temporary macros at the end. To inspect the result, run this command from the repository root with GCC or Clang and search the output for `item_list_add_last`.
 
@@ -124,12 +124,14 @@ The [hash set example](../examples/basic/src/hashset.c) uses `LWC_KEY_UINT(key)`
 
 For hash sets and maps, [`internal/key_begin.h`](../include/lwc/internal/key_begin.h) defines `LWC_HASH_FN` to compute a hash and `LWC_MATCH_FN` to test keys for a match. For balanced trees and heaps it defines `LWC_COMPARE_FN` to compare keys in order. Once the functions are generated, [`internal/key_end.h`](../include/lwc/internal/key_end.h) undefines these macros.
 
-| Collection | Typed functions | Base API |
+| Collection | Generated functions | Shared C functions |
 |---|---|---|
-| [Hash set](../include/lwc/tmpl/hashset.h), [hash map](../include/lwc/tmpl/hashmap.h) | Select a bucket by hash and compare keys to detect duplicates. | [Link or unlink nodes in a bucket.](../src/lwc_hashset.c) |
-| [AVL and red-black trees](../include/lwc/tmpl/common/binary_tree.h) | Compare keys to find the insertion point. | Link the node and restore balance in the [AVL tree](../src/lwc_avltree.c) or [red-black tree](../src/lwc_rbtree.c). |
-| [Binary heap](../include/lwc/tmpl/heap.h) | Generate a comparator that reads the item keys from two nodes. | [Call the comparator to reorder the node pointers.](../src/lwc_heap.c) |
+| [Hash set](../include/lwc/tmpl/hashset.h), [hash map](../include/lwc/tmpl/hashmap.h) | Select a bucket by hash and compare keys to detect duplicates. | [Link or unlink nodes in a bucket.](../src/lwc_hashtable.c) |
+| [AVL and red-black trees](../include/lwc/tmpl/common/binary_tree.h) | Compare keys to find the insertion point. | [Link, traverse and rotate nodes](../src/lwc_binary_tree.h) and restore balance in the [AVL tree](../src/lwc_avltree.c) or [red-black tree](../src/lwc_rbtree.c). |
+| [Binary heap](../include/lwc/tmpl/heap.h) | Compare item keys directly while reordering the node pointers. | None |
 
-For example, with three buckets, keys 1 and 4 both select bucket 1. The base API prepends each new node, so inserting 1 and then 4 produces the chain `4 → 1`. A call to `item_set_find(&set, 1)` checks 4 and then 1 in `_find_in_bucket` to find the original item.
+For example, with three buckets, keys 1 and 4 both select bucket 1. `lwc_hashtable_link` prepends each new node, so inserting 1 and then 4 produces the chain `4 → 1`. A call to `item_set_find(&set, 1)` checks 4 and then 1 in [`_find_in_bucket`](../include/lwc/tmpl/common/hash.h) to find the original item.
 
-To see how the tests cover this behavior, look for `test_insert_prepends_to_matching_bucket` in the [base API tests](../test/unit/src/hashset.c) for the links and `test_find_compares_keys_along_chain` in the [typed API tests](../test/unit/src/tmpl/hashset.c) for the key comparisons.
+To see how the tests cover this behavior, look for `test_insert_prepends_to_matching_bucket` in the [bucket link tests](../test/unit/src/hashset.c) for the links and `test_find_compares_keys_along_chain` in the [typed API tests](../test/unit/src/tmpl/hashset.c) for the key comparisons.
+
+Each heap generates `_sift` for its item type and ordering. The compiler can inline key comparisons, but multiple heap types can repeat the reordering code and increase executable size. If code size matters, measure a program that uses all the heap types you intend to deploy.

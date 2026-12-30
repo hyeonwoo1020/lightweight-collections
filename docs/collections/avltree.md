@@ -14,7 +14,7 @@ struct item {
 #include <lwc/template.h>
 ```
 
-- **API** — The generated `item_tree_*` functions, key definitions and traversal rules match the [red-black tree](rbtree.md). You may remove the current item during `LWC_FOREACH`. The base API uses the `lwc_avltree_*` prefix.
+- **API** — The generated `item_tree_*` functions, key definitions and traversal rules match the [red-black tree](rbtree.md). You may remove the current item during `LWC_FOREACH`.
 - **Balance** — Each node stores its parent, children and a signed balance factor (right subtree height minus left subtree height). After insertion or removal, the factor is −1, 0 or 1 at every node.
 - **Cost** — With constant-time comparisons, insertion, removal and lookup take O(log n) worst-case time. Updates follow parent links and use O(1) extra space. A full traversal takes O(n) time.
 

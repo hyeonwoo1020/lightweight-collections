@@ -33,8 +33,9 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item
 		lwc_parent = *lwc_link;
 		lwc_current = LWC_NAME(_from_node)(lwc_parent);
 		lwc_cmp = LWC_COMPARE_FN(*lwc_key, lwc_current->LWC_KEY_MEMBER);
-		if(lwc_cmp == 0)
+		if(lwc_cmp == 0) {
 			return false;
+		}
 
 		lwc_link = lwc_cmp < 0 ? &lwc_parent->left : &lwc_parent->right;
 	}
@@ -52,8 +53,9 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_find)(const LWC_TYPE* lwc_self,
 	while(lwc_node != NULL) {
 		lwc_item = LWC_NAME(_from_node)(lwc_node);
 		lwc_cmp = LWC_COMPARE_FN(lwc_key, lwc_item->LWC_KEY_MEMBER);
-		if(lwc_cmp == 0)
+		if(lwc_cmp == 0) {
 			return lwc_item;
+		}
 
 		lwc_node = lwc_cmp < 0 ? lwc_node->left : lwc_node->right;
 	}
@@ -72,13 +74,15 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_bound)(const LWC_TYPE* lwc_self,
 		lwc_item = LWC_NAME(_from_node)(lwc_node);
 		lwc_cmp = LWC_COMPARE_FN(*lwc_key, lwc_item->LWC_KEY_MEMBER);
 		if(lwc_cmp < 0) {
-			if(!lwc_less)
+			if(!lwc_less) {
 				lwc_candidate = lwc_item;
+			}
 
 			lwc_node = lwc_node->left;
 		} else if(lwc_cmp > 0) {
-			if(lwc_less)
+			if(lwc_less) {
 				lwc_candidate = lwc_item;
+			}
 
 			lwc_node = lwc_node->right;
 		} else if(lwc_inclusive) {
@@ -120,7 +124,7 @@ static inline void LWC_NAME(_init)(LWC_TYPE* lwc_self) {
 }
 
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
-	LWC_TMPL_TREE_NAME(_clear)(&lwc_self->tree);
+	LWC_NAME(_init)(lwc_self);
 }
 
 static inline void LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
@@ -144,11 +148,11 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_get_prev)(const LWC_ITEM_TYPE* lwc_item) 
 }
 
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
-	return LWC_TMPL_TREE_NAME(_get_count)(&lwc_self->tree);
+	return lwc_self->tree.count;
 }
 
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return LWC_TMPL_TREE_NAME(_is_empty)(&lwc_self->tree);
+	return lwc_self->tree.count == 0;
 }
 
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {

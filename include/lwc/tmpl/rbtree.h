@@ -4,7 +4,7 @@
  * @note Shares binary search tree operations with the AVL tree.
  * @see common/binary_tree.h
  */
-#include "lwc/rbtree.h"
+#include "../internal/rbtree.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"

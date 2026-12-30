@@ -62,7 +62,7 @@ cmake --build build/checks --config Debug
 ctest --test-dir build/checks -C Debug -L unit --output-on-failure
 ```
 
-A failed check prints the file, line, function and failed condition to standard error and calls `abort()`. For example, if `lwc_linkedlist_contains_node(self, node)` fails in `lwc_linkedlist_remove`, the node is absent from the supplied list. Set a breakpoint on `lwc_debug_fail` and inspect the call stack to find the caller.
+A failed check prints the file, line, function and failed condition to standard error and calls `abort()`. For example, if `lwc_hashtable_contains_node(self, node)` fails in `lwc_hashtable_unlink`, the node is absent from the supplied hash table. Set a breakpoint on `lwc_debug_fail` and inspect the call stack to find the caller.
 
 | Collection | Examples of detected misuse |
 |---|---|
@@ -87,7 +87,7 @@ cc -std=c99 -Iinclude examples/basic/src/queue.c -o queue
 The [timer scheduler](../examples/advanced/src/timer_scheduler.c) uses a heap for deadlines, a hash set for ID lookups and a fixed pool for timer storage.
 
 ```sh
-cc -std=c99 -Iinclude examples/advanced/src/timer_scheduler.c src/lwc_heap.c src/lwc_hashset.c src/lwc_mempool.c -o timer_scheduler
+cc -std=c99 -Iinclude examples/advanced/src/timer_scheduler.c src/lwc_hashtable.c -o timer_scheduler
 ./timer_scheduler
 ```
 

@@ -29,6 +29,4 @@ struct item {
 
 **[Updating a key](../../examples/basic/src/heap.c)** — Insert keys `1`, `3` and `2` into a min-heap. Set `two.key` to `0`, call `item_heap_update(&heap, &two)` and remove `three`. The min-heap pops `0` then `1`. A max-heap with the same two keys pops `1` then `0`.
 
-**Base API** — Pass a node comparator as the last argument to `lwc_heap_insert`, `lwc_heap_remove`, `lwc_heap_update` and `lwc_heap_pop`. It must return a negative value when the first node has higher priority, zero for a tie and a positive value otherwise. Use the same ordering throughout.
-
 **Complexity** — With O(1) comparisons, insertion, removal, popping and priority updates take O(log n) worst-case time. Initialization, clearing, top, count, capacity and empty/full checks take O(1). Traversal takes O(n).

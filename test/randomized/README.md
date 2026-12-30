@@ -35,7 +35,7 @@ sequence with the same C library.
   insertions, replacements, ordered removals and swap removals.
 - The bitmap test compares all 37 bits, the set-bit count and the empty and
   full states with a boolean array after single-bit updates, clears and fills.
-- The memory pool test checks both APIs against an array of block indices.
+- The memory pool test checks free block reuse for both byte-sized and larger items against an array of block indices.
   It verifies each free-list link, allocation order, full status and live
   data after allocations, releases and reinitializations.
 

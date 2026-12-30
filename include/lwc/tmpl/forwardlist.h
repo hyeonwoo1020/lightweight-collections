@@ -2,7 +2,7 @@
  * @file
  * @brief Generates a typed intrusive singly linked list for lwc/template.h.
  * @note Uses the shared conversion from an embedded node to its item.
- * @see common/from_node.h
+ * @see common/list.h
  */
 #include "lwc/forwardlist.h"
 
@@ -10,77 +10,36 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-typedef struct LWC_TYPE {
-	struct lwc_forwardlist list;
-} LWC_TYPE;
-
-typedef struct LWC_NAME(_iter) {
-	struct lwc_forwardlist_iter iter;
-} LWC_NAME(_iter);
-
 #define LWC_TMPL_NODE_TYPE struct lwc_forwardlist_node
-#include "common/from_node.h"
+#include "common/list.h"
 #undef LWC_TMPL_NODE_TYPE
 
-static inline void LWC_NAME(_init)(LWC_TYPE* lwc_self) {
-	lwc_forwardlist_init(&lwc_self->list);
-}
+static inline LWC_ITEM_TYPE* LWC_NAME(_remove_after)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_position) {
+	struct lwc_forwardlist_node* lwc_prev = &lwc_position->LWC_NODE_MEMBER;
+	struct lwc_forwardlist_node* lwc_node;
 
-static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
-	lwc_forwardlist_clear(&lwc_self->list);
-}
+	LWC_DEBUG_ASSERT(LWC_NAME(_contains_node)(lwc_self, lwc_prev));
+	lwc_node = lwc_prev->next;
+	if(lwc_node == NULL)
+		return NULL;
 
-static inline void LWC_NAME(_add_last)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_forwardlist_add_last(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
-}
-
-static inline void LWC_NAME(_add_first)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_forwardlist_add_first(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
-}
-
-static inline void LWC_NAME(_insert_after)(LWC_TYPE* lwc_self,
-		LWC_ITEM_TYPE* lwc_position, LWC_ITEM_TYPE* lwc_item) {
-	lwc_forwardlist_insert_after(&lwc_self->list, &lwc_position->LWC_NODE_MEMBER, &lwc_item->LWC_NODE_MEMBER);
+	LWC_NAME(_unlink)(lwc_self, lwc_prev, lwc_node);
+	return LWC_NAME(_from_node)(lwc_node);
 }
 
 static inline void LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	lwc_forwardlist_remove(&lwc_self->list, &lwc_item->LWC_NODE_MEMBER);
-}
+	struct lwc_forwardlist_node* lwc_prev = NULL;
+	struct lwc_forwardlist_node* lwc_node;
 
-static inline LWC_ITEM_TYPE* LWC_NAME(_remove_first)(LWC_TYPE* lwc_self) {
-	return LWC_NAME(_from_node)(lwc_forwardlist_remove_first(&lwc_self->list));
-}
+	LWC_DEBUG_ASSERT(lwc_item != NULL);
+	for(lwc_node = lwc_self->head; lwc_node != NULL; lwc_node = lwc_node->next) {
+		if(lwc_node == &lwc_item->LWC_NODE_MEMBER) {
+			LWC_NAME(_unlink)(lwc_self, lwc_prev, lwc_node);
+			return;
+		}
 
-static inline LWC_ITEM_TYPE* LWC_NAME(_remove_after)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_position) {
-	return LWC_NAME(_from_node)(lwc_forwardlist_remove_after(&lwc_self->list, &lwc_position->LWC_NODE_MEMBER));
-}
-
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_first)(const LWC_TYPE* lwc_self) {
-	return LWC_NAME(_from_node)(lwc_forwardlist_get_first(&lwc_self->list));
-}
-
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_last)(const LWC_TYPE* lwc_self) {
-	return LWC_NAME(_from_node)(lwc_forwardlist_get_last(&lwc_self->list));
-}
-
-static inline LWC_ITEM_TYPE* LWC_NAME(_get_next)(const LWC_ITEM_TYPE* lwc_item) {
-	return LWC_NAME(_from_node)(lwc_forwardlist_get_next(&lwc_item->LWC_NODE_MEMBER));
-}
-
-static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
-	return lwc_forwardlist_get_count(&lwc_self->list);
-}
-
-static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return lwc_forwardlist_is_empty(&lwc_self->list);
-}
-
-static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
-	lwc_forwardlist_get_iter(&lwc_self->list, &lwc_iter->iter);
-}
-
-static inline LWC_ITEM_TYPE* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
-	return LWC_NAME(_from_node)(lwc_forwardlist_iter_next(&lwc_iter->iter));
+		lwc_prev = lwc_node;
+	}
 }
 
 #endif

@@ -35,7 +35,7 @@ ctest --test-dir build/unit -C Release -R '^tmpl_queue_test$' --output-on-failur
 
 | What to check | Where to look | Example |
 |---|---|---|
-| Base APIs and library-wide checks | [`unit/src/`](unit/src/) | [Linked list node operations](unit/src/linkedlist.c) |
+| Node links, storage layout and library-wide checks | [`unit/src/`](unit/src/) | [Linked list node operations](unit/src/linkedlist.c) |
 | Generated APIs for each collection | [`unit/src/tmpl/`](unit/src/tmpl/) | [Typed linked lists](unit/src/tmpl/linkedlist.c) |
 | Operations shared by templates | [`unit/src/tmpl/common/`](unit/src/tmpl/common/) | [Circular indexing for queues and deques](unit/src/tmpl/common/circular.c) |
 | Diagnostics for invalid templates | [`unit/compile_fail/`](unit/compile_fail/) | [An ordered key used with a hash map](unit/compile_fail/hashmap_ordered_key.c) |

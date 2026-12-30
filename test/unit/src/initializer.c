@@ -1,6 +1,6 @@
 /**
  * @file
- * @brief Checks zero initialization of base and generated collection types.
+ * @brief Checks zero initialization of generated collection types.
  */
 #include <lwc/arraylist.h>
 #include <lwc/avltree.h>
@@ -74,99 +74,75 @@ struct item {
 #define LWC_TEMPLATE LWC_MEMPOOL(int_pool, int)
 #include <lwc/template.h>
 
-/* Both doubly linked lists have no endpoints or entries. */
+/* The doubly linked list has no endpoints or entries. */
 static void test_linkedlist_initializer(void) {
-	static struct lwc_linkedlist base = LWC_LINKEDLIST_INITIALIZER;
 	static item_list typed = LWC_LINKEDLIST_TMPL_INITIALIZER;
 
-	assert(base.head == NULL);
-	assert(base.tail == NULL);
-	assert(base.count == 0);
-	assert(typed.list.head == NULL);
-	assert(typed.list.tail == NULL);
-	assert(typed.list.count == 0);
+	assert(typed.head == NULL);
+	assert(typed.tail == NULL);
+	assert(typed.count == 0);
 }
 
-/* Both singly linked lists have no endpoints or entries. */
+/* The singly linked list has no endpoints or entries. */
 static void test_forwardlist_initializer(void) {
-	static struct lwc_forwardlist base = LWC_FORWARDLIST_INITIALIZER;
 	static item_forwardlist typed = LWC_FORWARDLIST_TMPL_INITIALIZER;
 
-	assert(base.head == NULL);
-	assert(base.tail == NULL);
-	assert(base.count == 0);
-	assert(typed.list.head == NULL);
-	assert(typed.list.tail == NULL);
-	assert(typed.list.count == 0);
+	assert(typed.head == NULL);
+	assert(typed.tail == NULL);
+	assert(typed.count == 0);
 }
 
-/* Neither N-ary tree has a root. */
+/* The N-ary tree has no root. */
 static void test_tree_initializer(void) {
-	static struct lwc_tree base = LWC_TREE_INITIALIZER;
 	static item_tree typed = LWC_TREE_TMPL_INITIALIZER;
 
-	assert(base.root == NULL);
-	assert(typed.tree.root == NULL);
+	assert(typed.root == NULL);
 }
 
-/* Neither set has bucket storage or entries. */
+/* The set has no bucket storage or entries. */
 static void test_hashset_initializer(void) {
-	static struct lwc_hashset base = LWC_HASHSET_INITIALIZER;
 	static item_set typed = LWC_HASHSET_TMPL_INITIALIZER;
 
-	assert(base.buckets == NULL);
-	assert(base.bucket_count == 0);
-	assert(base.count == 0);
-	assert(typed.set.buckets == NULL);
-	assert(typed.set.bucket_count == 0);
-	assert(typed.set.count == 0);
+	assert(typed.table.buckets == NULL);
+	assert(typed.table.bucket_count == 0);
+	assert(typed.table.count == 0);
 }
 
 /* The map has no buckets, entry storage or reusable slots. */
 static void test_hashmap_initializer(void) {
 	static item_map map = LWC_HASHMAP_TMPL_INITIALIZER;
 
-	assert(map.set.buckets == NULL);
-	assert(map.set.bucket_count == 0);
-	assert(map.set.count == 0);
+	assert(map.table.buckets == NULL);
+	assert(map.table.bucket_count == 0);
+	assert(map.table.count == 0);
 	assert(map.entries == NULL);
 	assert(map.capacity == 0);
 	assert(map.free_head == NULL);
 }
 
-/* Both red-black trees have a null root and zero nodes. */
+/* The red-black tree has a null root and zero nodes. */
 static void test_rbtree_initializer(void) {
-	static struct lwc_rbtree base = LWC_RBTREE_INITIALIZER;
 	static item_rbtree typed = LWC_RBTREE_TMPL_INITIALIZER;
 
-	assert(base.root == NULL);
-	assert(base.count == 0);
 	assert(typed.tree.root == NULL);
 	assert(typed.tree.count == 0);
 }
 
-/* Both AVL trees have a null root and zero nodes. */
+/* The AVL tree has a null root and zero nodes. */
 static void test_avltree_initializer(void) {
-	static struct lwc_avltree base = LWC_AVLTREE_INITIALIZER;
 	static item_avltree typed = LWC_AVLTREE_TMPL_INITIALIZER;
 
-	assert(base.root == NULL);
-	assert(base.count == 0);
 	assert(typed.tree.root == NULL);
 	assert(typed.tree.count == 0);
 }
 
-/* Neither heap has node storage, capacity or entries. */
+/* The heap has no node storage, capacity or entries. */
 static void test_heap_initializer(void) {
-	static struct lwc_heap base = LWC_HEAP_INITIALIZER;
 	static item_heap typed = LWC_HEAP_TMPL_INITIALIZER;
 
-	assert(base.nodes == NULL);
-	assert(base.capacity == 0);
-	assert(base.count == 0);
-	assert(typed.heap.nodes == NULL);
-	assert(typed.heap.capacity == 0);
-	assert(typed.heap.count == 0);
+	assert(typed.nodes == NULL);
+	assert(typed.capacity == 0);
+	assert(typed.count == 0);
 }
 
 /* The queue starts at index zero without storage or entries. */
@@ -217,13 +193,11 @@ static void test_bitmap_initializer(void) {
 	assert(flags_get_capacity(&bits) == 33);
 }
 
-/* Neither pool has a free block linked to its head. */
+/* The pool has no free block linked to its head. */
 static void test_mempool_initializer(void) {
-	static struct lwc_mempool base = LWC_MEMPOOL_INITIALIZER;
 	static int_pool typed = LWC_MEMPOOL_TMPL_INITIALIZER;
 
-	assert(base.head == NULL);
-	assert(typed.pool.head == NULL);
+	assert(typed.head == NULL);
 }
 
 int main(void) {

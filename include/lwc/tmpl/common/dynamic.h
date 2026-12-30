@@ -13,14 +13,10 @@
 /* The intrusive heap owns only its array of node pointers. */
 #ifdef LWC_TMPL_HEAP
 #define LWC_TMPL_SLOT_TYPE struct lwc_heap_node*
-#define LWC_TMPL_ARRAY heap.nodes
-#define LWC_TMPL_CAPACITY heap.capacity
-#define LWC_TMPL_COUNT heap.count
+#define LWC_TMPL_ARRAY nodes
 #else
 #define LWC_TMPL_SLOT_TYPE LWC_ITEM_TYPE
 #define LWC_TMPL_ARRAY items
-#define LWC_TMPL_CAPACITY capacity
-#define LWC_TMPL_COUNT count
 #endif
 
 /**
@@ -47,8 +43,8 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 		return false;
 
 	lwc_self->LWC_TMPL_ARRAY = lwc_items;
-	lwc_self->LWC_TMPL_CAPACITY = lwc_capacity;
-	lwc_self->LWC_TMPL_COUNT = 0;
+	lwc_self->capacity = lwc_capacity;
+	lwc_self->count = 0;
 #ifdef LWC_TMPL_CIRCULAR
 	lwc_self->head = 0;
 #endif
@@ -58,12 +54,12 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 /* Double a full array before insertion. The byte size is checked in init. */
 static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
 	LWC_TYPE lwc_next;
-	size_t lwc_capacity = lwc_self->LWC_TMPL_CAPACITY;
+	size_t lwc_capacity = lwc_self->capacity;
 #ifdef LWC_TMPL_CIRCULAR
 	size_t lwc_first;
 #endif
 
-	if(lwc_self->LWC_TMPL_COUNT < lwc_capacity)
+	if(lwc_self->count < lwc_capacity)
 		return true;
 
 	if(lwc_capacity > SIZE_MAX / 2)
@@ -82,7 +78,7 @@ static inline bool LWC_NAME(_ensure_space)(LWC_TYPE* lwc_self) {
 #else
 	memcpy(lwc_next.LWC_TMPL_ARRAY, lwc_self->LWC_TMPL_ARRAY, lwc_capacity * sizeof(*lwc_self->LWC_TMPL_ARRAY));
 #endif
-	lwc_next.LWC_TMPL_COUNT = lwc_capacity;
+	lwc_next.count = lwc_capacity;
 	lwc_get_allocator().deallocate(lwc_self->LWC_TMPL_ARRAY);
 	*lwc_self = lwc_next;
 	return true;
@@ -100,15 +96,13 @@ static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
 		lwc_get_allocator().deallocate(lwc_self->LWC_TMPL_ARRAY);
 
 	lwc_self->LWC_TMPL_ARRAY = NULL;
-	lwc_self->LWC_TMPL_CAPACITY = 0;
-	lwc_self->LWC_TMPL_COUNT = 0;
+	lwc_self->capacity = 0;
+	lwc_self->count = 0;
 #ifdef LWC_TMPL_CIRCULAR
 	lwc_self->head = 0;
 #endif
 }
 
-#undef LWC_TMPL_COUNT
-#undef LWC_TMPL_CAPACITY
 #undef LWC_TMPL_ARRAY
 #undef LWC_TMPL_SLOT_TYPE
 

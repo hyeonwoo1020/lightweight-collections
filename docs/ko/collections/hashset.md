@@ -85,13 +85,6 @@ struct item {
 #include <lwc/template.h>
 ```
 
-## 기본 API
-
-1. `lwc_hashset_init(&set, buckets, bucket_count)`로 초기화합니다.
-2. `index = hash % set.bucket_count`로 버킷 인덱스를 계산합니다.
-3. `buckets[index]`부터 `next`를 따라가며 키를 직접 비교하고 중복 여부를 확인합니다.
-4. `lwc_hashset_insert(&set, index, node)`로 버킷 맨 앞에 노드를 연결합니다. 인덱스가 범위를 벗어나면 `false`를 반환합니다.
-
 ## 시간 복잡도
 
 | 연산 | 평균 | 최악 |

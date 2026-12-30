@@ -2,7 +2,7 @@
  * @file
  * @brief Verifies red-black rotations, recoloring and links with fixed inputs.
  */
-#include <lwc/rbtree.h>
+#include "../../../include/lwc/internal/rbtree.h"
 
 #undef NDEBUG
 #include <assert.h>
@@ -17,8 +17,7 @@ static void test_init_has_no_nodes(void) {
 	lwc_rbtree_init(&tree);
 
 	assert(tree.root == NULL);
-	assert(lwc_rbtree_is_empty(&tree));
-	assert(lwc_rbtree_get_count(&tree) == 0);
+	assert(tree.count == 0);
 	assert(lwc_rbtree_get_first(&tree) == NULL);
 	assert(lwc_rbtree_get_last(&tree) == NULL);
 
@@ -43,8 +42,7 @@ static void test_insert_creates_black_root(void) {
 	assert(one.parent == NULL);
 	assert(one.left == NULL);
 	assert(one.right == NULL);
-	assert(!lwc_rbtree_is_empty(&tree));
-	assert(lwc_rbtree_get_count(&tree) == 1);
+	assert(tree.count == 1);
 	assert(lwc_rbtree_get_first(&tree) == &one);
 	assert(lwc_rbtree_get_last(&tree) == &one);
 }
@@ -167,7 +165,7 @@ static void test_insert_recolors_then_rotates_at_grandparent(void) {
 	assert(!seven.red);
 	assert(seven.right == &eight);
 	assert(eight.red);
-	assert(lwc_rbtree_get_count(&tree) == 8);
+	assert(tree.count == 8);
 }
 
 /* In [1, 2, 3, 4, 5], links cross subtrees at 4 and stop at the endpoints. */
@@ -208,8 +206,7 @@ static void test_remove_only_root(void) {
 	lwc_rbtree_remove(&tree, &one);
 
 	assert(tree.root == NULL);
-	assert(lwc_rbtree_is_empty(&tree));
-	assert(lwc_rbtree_get_count(&tree) == 0);
+	assert(tree.count == 0);
 }
 
 /* Remove 2 from [1, 2] and turn its red left child into the new black root. */
@@ -228,7 +225,7 @@ static void test_remove_root_with_left_child(void) {
 	assert(one.parent == NULL);
 	assert(!one.red);
 	assert(two.left == NULL);
-	assert(lwc_rbtree_get_count(&tree) == 1);
+	assert(tree.count == 1);
 }
 
 /* In [1, 2, 3, 4], removing 3 puts its red right child 4 under 2 as black. */
@@ -280,7 +277,7 @@ static void test_remove_root_repairs_under_direct_successor(void) {
 	assert(one.red);
 	assert(two.left == NULL);
 	assert(two.right == NULL);
-	assert(lwc_rbtree_get_count(&tree) == 2);
+	assert(tree.count == 2);
 }
 
 /* Remove 2 from [1..6]. The successor 3 replaces 2 and its child 4 moves under 5. */
@@ -314,7 +311,7 @@ static void test_remove_transplants_deep_successor_with_right_child(void) {
 	assert(four.parent == &five);
 	assert(!four.red);
 	assert(five.right == &six);
-	assert(lwc_rbtree_get_count(&tree) == 5);
+	assert(tree.count == 5);
 }
 
 /* Removing 1 from [1..6] promotes red sibling 4 and moves 3 under 2. */
@@ -436,30 +433,6 @@ static void test_remove_blackens_far_red_child(void) {
 	assert(!three.red);
 }
 
-/* Clearing [1, 2] leaves old links intact. Reinserting 2 creates a fresh [2]. */
-static void test_clear_allows_reuse_of_former_root(void) {
-	struct lwc_rbtree tree;
-	struct lwc_rbtree_node one;
-	struct lwc_rbtree_node two;
-
-	lwc_rbtree_init(&tree);
-	lwc_rbtree_insert(&tree, NULL, &tree.root, &two);
-	lwc_rbtree_insert(&tree, &two, &two.left, &one);
-
-	lwc_rbtree_clear(&tree);
-
-	assert(tree.root == NULL);
-	assert(lwc_rbtree_get_count(&tree) == 0);
-	assert(two.left == &one);
-	assert(one.parent == &two);
-
-	lwc_rbtree_insert(&tree, NULL, &tree.root, &two);
-
-	assert(tree.root == &two);
-	assert(two.left == NULL);
-	assert(lwc_rbtree_get_count(&tree) == 1);
-}
-
 int main(void) {
 	test_init_has_no_nodes();
 	test_insert_creates_black_root();
@@ -477,7 +450,6 @@ int main(void) {
 	test_remove_right_leaf_with_red_sibling();
 	test_remove_promotes_near_red_child();
 	test_remove_blackens_far_red_child();
-	test_clear_allows_reuse_of_former_root();
 
 	return 0;
 }

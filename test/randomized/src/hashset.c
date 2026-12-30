@@ -33,7 +33,7 @@ static void check_set(const item_set* set, struct item* items, const int* order,
 	assert(item_set_is_empty(set) == (count == 0));
 	item_set_get_iter(set, &iter);
 	for(bucket = 0; bucket < BUCKET_COUNT; bucket++) {
-		link = &set->set.buckets[bucket];
+		link = &set->table.buckets[bucket];
 		for(i = count; i > 0; i--) {
 			key = order[i - 1];
 			if(key % BUCKET_COUNT != bucket)

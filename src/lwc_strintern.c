@@ -1,6 +1,7 @@
 #include "lwc/strintern.h"
 
 #include "lwc/allocator.h"
+#include "../include/lwc/internal/avltree.h"
 #include "lwc_debug.h"
 
 #include <stdint.h>
@@ -186,7 +187,7 @@ static void clear_bucket(struct lwc_avltree* bucket, const struct lwc_allocator*
 	struct lwc_avltree_node* next;
 
 	/* Detach each child on descent and free its parent last, without rebalancing. */
-	lwc_avltree_clear(bucket);
+	lwc_avltree_init(bucket);
 	while(node != NULL) {
 		if(node->left != NULL) {
 			next = node->left;

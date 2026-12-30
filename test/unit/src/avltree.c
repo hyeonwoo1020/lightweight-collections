@@ -2,7 +2,7 @@
  * @file
  * @brief Checks AVL rotations, balance factors and links with fixed inputs.
  */
-#include <lwc/avltree.h>
+#include "../../../include/lwc/internal/avltree.h"
 
 #undef NDEBUG
 #include <assert.h>
@@ -22,8 +22,7 @@ static void test_insert_first_node_initializes_all_links(void) {
 	assert(one.left == NULL);
 	assert(one.right == NULL);
 	assert(one.balance == 0);
-	assert(lwc_avltree_get_count(&tree) == 1);
-	assert(!lwc_avltree_is_empty(&tree));
+	assert(tree.count == 1);
 }
 
 /* Inserting 1 below 3 -> 2 rotates right to give 2 children 1 and 3. */
@@ -214,7 +213,7 @@ static void test_remove_root_with_left_child(void) {
 	assert(one.balance == 0);
 	assert(two.left == NULL);
 	assert(two.balance == 0);
-	assert(lwc_avltree_get_count(&tree) == 1);
+	assert(tree.count == 1);
 }
 
 /* Removing 3 from 2(1,3(-,4)) links 4 to 2 and restores equal heights. */
@@ -263,7 +262,7 @@ static void test_remove_root_with_direct_successor(void) {
 	assert(one.parent == &three);
 	assert(two.left == NULL);
 	assert(two.right == NULL);
-	assert(lwc_avltree_get_count(&tree) == 2);
+	assert(tree.count == 2);
 }
 
 /* In [1..8] rooted at 4, move successor 5 to the root and its child 6 under 7. */
@@ -300,7 +299,7 @@ static void test_remove_transplants_successor_with_right_child(void) {
 	assert(six.parent == &seven);
 	assert(seven.balance == 0);
 	assert(five.balance == 0);
-	assert(lwc_avltree_get_count(&tree) == 7);
+	assert(tree.count == 7);
 }
 
 /* Under 6, deleting 1 changes 2(1,4(3,5)) to 4(2(-,3),5).
@@ -421,7 +420,7 @@ static void test_remove_rebalances_two_successive_ancestors(void) {
 	assert(three.balance == 0);
 	assert(two.parent == &three);
 	assert(two.balance == 0);
-	assert(lwc_avltree_get_count(&tree) == 11);
+	assert(tree.count == 11);
 }
 
 /* Removing the only node changes [1] to an empty tree with no endpoints. */
@@ -435,8 +434,7 @@ static void test_remove_only_node_empties_tree(void) {
 	lwc_avltree_remove(&tree, &one);
 
 	assert(tree.root == NULL);
-	assert(lwc_avltree_is_empty(&tree));
-	assert(lwc_avltree_get_count(&tree) == 0);
+	assert(tree.count == 0);
 	assert(lwc_avltree_get_first(&tree) == NULL);
 	assert(lwc_avltree_get_last(&tree) == NULL);
 }

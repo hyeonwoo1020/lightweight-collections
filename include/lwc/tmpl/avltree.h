@@ -4,7 +4,7 @@
  * @note Shares binary search tree operations with the red-black tree.
  * @see common/binary_tree.h
  */
-#include "lwc/avltree.h"
+#include "../internal/avltree.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"

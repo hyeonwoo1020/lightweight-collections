@@ -62,7 +62,7 @@ cmake --build build/checks --config Debug
 ctest --test-dir build/checks -C Debug -L unit --output-on-failure
 ```
 
-검사에 실패하면 파일, 줄 번호, 함수 이름, 실패한 조건을 표준 오류에 출력하고 `abort()`를 호출합니다. 예를 들어 `lwc_linkedlist_remove`에서 `lwc_linkedlist_contains_node(self, node)`가 실패했다면 호출자가 넘긴 리스트에 해당 노드가 없습니다. 디버거에서 `lwc_debug_fail`에 중단점을 설정하고 호출 스택을 확인하세요.
+검사에 실패하면 파일, 줄 번호, 함수 이름, 실패한 조건을 표준 오류에 출력하고 `abort()`를 호출합니다. 예를 들어 `lwc_hashtable_unlink`에서 `lwc_hashtable_contains_node(self, node)`가 실패했다면 호출자가 넘긴 해시 테이블에 해당 노드가 없습니다. 디버거에서 `lwc_debug_fail`에 중단점을 설정하고 호출 스택을 확인하세요.
 
 | 대상 | 검사하는 예 |
 |---|---|
@@ -87,7 +87,7 @@ cc -std=c99 -Iinclude examples/basic/src/queue.c -o queue
 [타이머 스케줄러](../../examples/advanced/src/timer_scheduler.c)는 힙으로 만료 순서를 관리하고 해시 집합으로 ID를 조회합니다. 타이머 객체는 고정 크기 메모리 풀에서 할당합니다.
 
 ```sh
-cc -std=c99 -Iinclude examples/advanced/src/timer_scheduler.c src/lwc_heap.c src/lwc_hashset.c src/lwc_mempool.c -o timer_scheduler
+cc -std=c99 -Iinclude examples/advanced/src/timer_scheduler.c src/lwc_hashtable.c -o timer_scheduler
 ./timer_scheduler
 ```
 

@@ -85,13 +85,6 @@ The [shared key test](../../test/unit/src/tmpl/custom_key.c) uses one key defini
 #include <lwc/template.h>
 ```
 
-## Base API
-
-1. Initialize the set with `lwc_hashset_init(&set, buckets, bucket_count)`.
-2. Compute `index = hash % set.bucket_count`.
-3. Follow `next` from `buckets[index]` to compare keys and check for duplicates.
-4. Call `lwc_hashset_insert(&set, index, node)` to prepend the node. The function returns `false` if the index is out of range.
-
 ## Time complexity
 
 | Operation | Average | Worst case |

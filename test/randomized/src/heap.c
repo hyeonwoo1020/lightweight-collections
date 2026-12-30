@@ -36,9 +36,9 @@ static size_t check_heap(const item_heap* heap, const struct item* items, const 
 		assert(items[i].priority == expected[i]);
 		index = items[i].node.index;
 		assert(index < item_heap_get_count(heap));
-		assert(heap->heap.nodes[index] == &items[i].node);
+		assert(heap->nodes[index] == &items[i].node);
 		if(index > 0) {
-			parent = item_heap_from_node(heap->heap.nodes[(index - 1) / 2]);
+			parent = item_heap_from_node(heap->nodes[(index - 1) / 2]);
 			assert(parent->priority <= expected[i]);
 		}
 

@@ -32,14 +32,15 @@
 - **문법** — `#define`과 `#include` 끝에 세미콜론 생략
 - **타입별 API** — 자료구조 타입 이름을 함수 접두사로 사용합니다. [빠른 시작](../../README.ko.md#빠른-시작)의 `item_list_*` 함수는 `struct item*`를 다룹니다.
 - **배열형 자료구조** — 고정 용량 큐, 스택, 덱, 배열 리스트는 [헤더만으로 사용할 수 있습니다](#배열형-자료구조를-헤더에-구현한-이유). 템플릿의 두 번째 인자로 각 슬롯에 저장할 [원소 타입](#배열-원소-타입)을 지정합니다.
+- **연결 리스트, 힙, 메모리 풀** — 단일·이중 연결 리스트와 고정 용량 힙·메모리 풀은 헤더만 사용합니다. 동적 힙과 동적 풀은 `src/lwc_allocator.c`도 필요합니다.
 - **균형 트리** — AVL 트리와 레드 블랙 트리는 [타입별 API 구현](../../include/lwc/tmpl/common/binary_tree.h)을 공유합니다. 두 트리는 서로 다른 노드 타입을 사용하며, 균형 조정은 각각 [`lwc_avltree.c`](../../src/lwc_avltree.c)와 [`lwc_rbtree.c`](../../src/lwc_rbtree.c)에서 처리합니다.
-- **기본 API** — `lwc_linkedlist_*`, `lwc_forwardlist_*`, `lwc_tree_*`, `lwc_hashset_*`, `lwc_rbtree_*`, `lwc_avltree_*`, `lwc_heap_*`는 노드 포인터를 직접 처리합니다. `lwc_mempool_*`은 바이트 버퍼에서 고정 크기 블록을 관리합니다.
-- **선언 시 초기값** — `*_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 기본 타입인 `struct lwc_linkedlist`에는 `LWC_LINKEDLIST_INITIALIZER`를, 템플릿으로 생성한 `item_list`에는 `LWC_LINKEDLIST_TMPL_INITIALIZER`를 사용합니다.
+- **기존 코드 전환** — 노드를 직접 넘기던 코드는 템플릿으로 자료구조를 선언하고 항목 포인터를 넘깁니다. 예를 들어 `LWC_LINKEDLIST(item_list, struct item, node)`로 선언한 뒤 `item_list_add_last(&list, &one)`을 호출합니다. 내부 헤더는 애플리케이션에서 직접 포함하지 않습니다.
+- **선언 시 초기값** — `*_TMPL_INITIALIZER`는 모든 포인터를 `NULL`로, 모든 정수를 `0`으로 설정합니다. 예를 들어 `item_list list = LWC_LINKEDLIST_TMPL_INITIALIZER;`로 빈 리스트를 선언합니다.
 - **사용 준비** — `*_init`은 자료구조를 사용할 수 있는 상태로 만듭니다. 연결 리스트, 트리, 비트맵은 선언 시 초기값만으로도 유효한 빈 상태입니다. 별도의 배열이나 버퍼가 필요한 자료구조는 `*_init`이 성공한 뒤 사용합니다. 예를 들어 `LWC_QUEUE_TMPL_INITIALIZER`로 선언한 큐의 용량은 0이고, `item_queue_init(&queue, items, 2)`가 성공하면 두 칸을 사용할 수 있습니다.
 
 ## 생성된 함수의 구현 찾기
 
-사용자 코드에서는 자료구조의 공개 헤더와 `<lwc/template.h>`를 포함합니다. 구현을 살펴볼 때는 [`tmpl/`](../../include/lwc/tmpl/)에서 자료구조의 공개 헤더와 이름이 같은 파일을 먼저 엽니다. 여러 자료구조가 공유하는 연산은 파일 상단의 `@see`를 따라 [`tmpl/common/`](../../include/lwc/tmpl/common/)에서 찾을 수 있습니다. [`internal/`](../../include/lwc/internal/)의 헤더는 키 설정과 정리, 템플릿 오류 진단을 담당합니다.
+사용자 코드에서는 자료구조의 공개 헤더와 `<lwc/template.h>`를 포함합니다. 구현을 살펴볼 때는 [`tmpl/`](../../include/lwc/tmpl/)에서 자료구조의 공개 헤더와 이름이 같은 파일을 먼저 엽니다. 여러 자료구조가 공유하는 연산은 파일 상단의 `@see`를 따라 [`tmpl/common/`](../../include/lwc/tmpl/common/)에서 찾을 수 있습니다. [`internal/`](../../include/lwc/internal/)의 헤더는 공통 상태와 함수 선언, 키 설정과 정리, 템플릿 오류 진단을 담고 있습니다.
 
 예를 들어 [큐 예제](../../examples/basic/src/queue.c)에서 [`queue.h`](../../include/lwc/queue.h)의 `LWC_QUEUE(int_queue, int)`를 사용하면 [`template.h`](../../include/lwc/template.h)가 [`tmpl/queue.h`](../../include/lwc/tmpl/queue.h)를 포함합니다. 이 헤더는 `LWC_TMPL_PUSH_BACK`을 `LWC_NAME(_push)`로 정의하며, 이 매크로는 `int_queue_push`로 확장됩니다. [`tmpl/common/circular.h`](../../include/lwc/tmpl/common/circular.h)에서 `LWC_TMPL_PUSH_BACK`을 검색하면 함수 본문을 찾을 수 있습니다.
 

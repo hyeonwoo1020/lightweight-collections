@@ -2,10 +2,11 @@
  * @file
  * @brief Generates a typed hash map for lwc/template.h.
  * @note Dynamic hash maps share storage operations with dynamic hash sets.
- * @see common/hash_dynamic.h
+ * @see common/hash.h, common/hash_dynamic.h
  */
 #include "lwc/hashmap.h"
 #include "../internal/debug.h"
+#include "../internal/hashtable.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
@@ -36,7 +37,7 @@ typedef struct LWC_NAME(_entry) {
 
 /** @brief A hash map backed by bucket and entry arrays. */
 typedef struct LWC_TYPE {
-	struct lwc_hashset set; /**< Bucket chains of active entries. */
+	struct lwc_hashtable table; /**< Bucket chains of active entries. */
 	LWC_NAME(_entry)* entries; /**< Entry storage. */
 	size_t capacity; /**< Number of entries in the array. */
 	struct lwc_hashset_node* free_head; /**< Removed entries linked through node.next. */
@@ -44,7 +45,7 @@ typedef struct LWC_TYPE {
 
 /** @brief Forward iterator over key and value pairs. */
 typedef struct LWC_NAME(_iter) {
-	struct lwc_hashset_iter iter; /**< Iterator over the bucket chains. */
+	struct lwc_hashtable_iter iter; /**< Iterator over the bucket chains. */
 } LWC_NAME(_iter);
 
 #if LWC_DYNAMIC
@@ -69,7 +70,7 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_NAME(_bucket)* lwc_bu
 	if(lwc_capacity == 0)
 		return false;
 
-	if(!lwc_hashset_init(&lwc_self->set, lwc_buckets, lwc_bucket_count))
+	if(!lwc_hashtable_init(&lwc_self->table, lwc_buckets, lwc_bucket_count))
 		return false;
 
 	lwc_self->entries = lwc_entries;
@@ -85,25 +86,11 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_NAME(_bucket)* lwc_bu
  * @note Takes O(bucket_count) time and invalidates all iterators and entry pointers.
  */
 static inline void LWC_NAME(_clear)(LWC_TYPE* lwc_self) {
-	lwc_hashset_clear(&lwc_self->set);
+	lwc_hashtable_clear(&lwc_self->table);
 	lwc_self->free_head = NULL;
 }
 
-/* Compare the entire key even when two hashes select the same bucket. */
-static inline LWC_NAME(_entry)* LWC_NAME(_find_in_bucket)(struct lwc_hashset_node* lwc_node,
-		const LWC_NAME(_key_type)* lwc_key) {
-	LWC_NAME(_entry)* lwc_entry;
-
-	while(lwc_node != NULL) {
-		lwc_entry = (LWC_NAME(_entry)*)(void*)lwc_node;
-		if(LWC_MATCH_FN(lwc_entry->LWC_KEY_MEMBER, *lwc_key) == LWC_MATCH_VALUE)
-			return lwc_entry;
-
-		lwc_node = lwc_node->next;
-	}
-
-	return NULL;
-}
+#include "common/hash.h"
 
 /**
  * @brief Associates a key with a value.
@@ -117,42 +104,23 @@ static inline LWC_NAME(_entry)* LWC_NAME(_find_in_bucket)(struct lwc_hashset_nod
 static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE lwc_value) {
 	LWC_NAME(_entry)* lwc_entry;
-	size_t lwc_hash;
 	size_t lwc_index;
 
-#if LWC_DYNAMIC
-	if(lwc_self->set.bucket_count == 0)
-		return false;
-#else
-	if(lwc_self->set.count == lwc_self->capacity)
-		return false;
-#endif
-
-	lwc_hash = LWC_HASH_FN(lwc_key);
-	lwc_index = lwc_hash % lwc_self->set.bucket_count;
-	if(LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key) != NULL)
+	if(!LWC_NAME(_prepare_insert)(lwc_self, &lwc_key, &lwc_index))
 		return false;
 
-#if LWC_DYNAMIC
-	if(lwc_self->set.count == lwc_self->capacity) {
-		if(!LWC_NAME(_grow)(lwc_self))
-			return false;
-
-		lwc_index = lwc_hash % lwc_self->set.bucket_count;
-	}
-
-#endif
 	/* Reuse holes first. With no holes, the first count slots are all occupied. */
 	if(lwc_self->free_head != NULL) {
 		lwc_entry = (LWC_NAME(_entry)*)(void*)lwc_self->free_head;
 		lwc_self->free_head = lwc_entry->node.next;
 	} else {
-		lwc_entry = &lwc_self->entries[lwc_self->set.count];
+		lwc_entry = &lwc_self->entries[lwc_self->table.count];
 	}
 
 	lwc_entry->LWC_KEY_MEMBER = lwc_key;
 	lwc_entry->value = lwc_value;
-	return lwc_hashset_insert(&lwc_self->set, lwc_index, &lwc_entry->node);
+	lwc_hashtable_link(&lwc_self->table, lwc_index, &lwc_entry->node);
+	return true;
 }
 
 /**
@@ -166,12 +134,7 @@ static inline bool LWC_NAME(_insert)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
  */
 static inline bool LWC_NAME(_update)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE lwc_value) {
-	size_t lwc_index;
-	LWC_NAME(_entry)* lwc_entry;
-
-	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
-	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_lookup)(lwc_self, &lwc_key);
 
 	if(lwc_entry == NULL)
 		return false;
@@ -188,12 +151,7 @@ static inline bool LWC_NAME(_update)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc
  * @note The stored value is never copied and may be NULL for pointer types.
  */
 static inline bool LWC_NAME(_contains)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key) {
-	size_t lwc_index;
-
-	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
-	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-
-	return LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key) != NULL;
+	return LWC_NAME(_lookup)(lwc_self, &lwc_key) != NULL;
 }
 
 /**
@@ -207,19 +165,16 @@ static inline bool LWC_NAME(_contains)(const LWC_TYPE* lwc_self, LWC_NAME(_key_t
 static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE* lwc_out) {
 	const LWC_NAME(_entry)* lwc_entry;
-	size_t lwc_index;
 
 	if(lwc_out == NULL)
 		return false;
 
-	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
-	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+	lwc_entry = LWC_NAME(_lookup)(lwc_self, &lwc_key);
 	if(lwc_entry == NULL)
 		return false;
 
 	LWC_DEBUG_CHECK_OUTPUT(lwc_self->entries, lwc_self->capacity, lwc_out);
-	LWC_DEBUG_CHECK_OUTPUT(lwc_self->set.buckets, lwc_self->set.bucket_count, lwc_out);
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->table.buckets, lwc_self->table.bucket_count, lwc_out);
 	*lwc_out = lwc_entry->value;
 	return true;
 }
@@ -234,22 +189,17 @@ static inline bool LWC_NAME(_find)(const LWC_TYPE* lwc_self, LWC_NAME(_key_type)
  */
 static inline bool LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_NAME(_key_type) lwc_key,
 		LWC_ITEM_TYPE* lwc_out) {
-	size_t lwc_index;
-	LWC_NAME(_entry)* lwc_entry;
-
-	LWC_DEBUG_ASSERT(lwc_self->set.bucket_count > 0);
-	lwc_index = (LWC_HASH_FN(lwc_key)) % lwc_self->set.bucket_count;
-	lwc_entry = LWC_NAME(_find_in_bucket)(lwc_self->set.buckets[lwc_index], &lwc_key);
+	LWC_NAME(_entry)* lwc_entry = LWC_NAME(_lookup)(lwc_self, &lwc_key);
 
 	if(lwc_entry == NULL)
 		return false;
 
 	LWC_DEBUG_CHECK_OUTPUT(lwc_self->entries, lwc_self->capacity, lwc_out);
-	LWC_DEBUG_CHECK_OUTPUT(lwc_self->set.buckets, lwc_self->set.bucket_count, lwc_out);
+	LWC_DEBUG_CHECK_OUTPUT(lwc_self->table.buckets, lwc_self->table.bucket_count, lwc_out);
 	if(lwc_out != NULL)
 		*lwc_out = lwc_entry->value;
 
-	lwc_hashset_remove(&lwc_self->set, &lwc_entry->node);
+	lwc_hashtable_unlink(&lwc_self->table, &lwc_entry->node);
 	lwc_entry->node.next = lwc_self->free_head;
 	lwc_self->free_head = &lwc_entry->node;
 	return true;
@@ -270,7 +220,7 @@ static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
  * @return The bucket count.
  */
 static inline size_t LWC_NAME(_get_bucket_count)(const LWC_TYPE* lwc_self) {
-	return lwc_self->set.bucket_count;
+	return lwc_self->table.bucket_count;
 }
 
 /**
@@ -279,7 +229,7 @@ static inline size_t LWC_NAME(_get_bucket_count)(const LWC_TYPE* lwc_self) {
  * @return The number of occupied slots.
  */
 static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
-	return lwc_hashset_get_count(&lwc_self->set);
+	return lwc_self->table.count;
 }
 
 /**
@@ -288,7 +238,7 @@ static inline size_t LWC_NAME(_get_count)(const LWC_TYPE* lwc_self) {
  * @return true if the map contains no entries, false otherwise.
  */
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return lwc_hashset_is_empty(&lwc_self->set);
+	return lwc_self->table.count == 0;
 }
 
 /**
@@ -297,7 +247,7 @@ static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
  * @return true if all slots are occupied, false otherwise.
  */
 static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
-	return lwc_self->set.count == lwc_self->capacity;
+	return lwc_self->table.count == lwc_self->capacity;
 }
 
 /**
@@ -307,7 +257,7 @@ static inline bool LWC_NAME(_is_full)(const LWC_TYPE* lwc_self) {
  * @note Within each bucket the newest entry comes first.
  */
 static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)* lwc_iter) {
-	lwc_hashset_get_iter(&lwc_self->set, &lwc_iter->iter);
+	lwc_hashtable_get_iter(&lwc_self->table, &lwc_iter->iter);
 }
 
 /**
@@ -318,7 +268,7 @@ static inline void LWC_NAME(_get_iter)(const LWC_TYPE* lwc_self, LWC_NAME(_iter)
  *       Other changes to the map invalidate the iterator.
  */
 static inline const LWC_NAME(_entry)* LWC_NAME(_iter_next)(LWC_NAME(_iter)* lwc_iter) {
-	return (const LWC_NAME(_entry)*)(const void*)lwc_hashset_iter_next(&lwc_iter->iter);
+	return (const LWC_NAME(_entry)*)(const void*)lwc_hashtable_iter_next(&lwc_iter->iter);
 }
 
 #include "../internal/key_end.h"

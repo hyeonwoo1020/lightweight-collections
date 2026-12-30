@@ -4,7 +4,7 @@
 #else
 
 #include "lwc/allocator.h"
-#include "lwc/hashset.h"
+#include "../../internal/hashtable.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -54,14 +54,14 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 	lwc_self->free_head = NULL;
 #endif
 	/* The bucket pointer and count have already been validated. */
-	return lwc_hashset_init(&lwc_self->set, lwc_buckets, lwc_capacity);
+	return lwc_hashtable_init(&lwc_self->table, lwc_buckets, lwc_capacity);
 }
 
 /**
  * @brief Releases owned storage and resets the table to its initial state.
  * @param[in,out] lwc_self Table to finalize.
  * @pre The table is initialized, zero-initialized or already finalized.
- * @note The caller retains all set items and objects referenced by keys and values.
+ * @note The caller retains all table items and objects referenced by keys and values.
  *       As with clear, do not follow old node links. Call init before reuse.
  */
 static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
@@ -77,8 +77,8 @@ static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
 		lwc_alloc.deallocate(lwc_self->entries);
 
 #endif
-	if(lwc_self->set.buckets != NULL)
-		lwc_alloc.deallocate(lwc_self->set.buckets);
+	if(lwc_self->table.buckets != NULL)
+		lwc_alloc.deallocate(lwc_self->table.buckets);
 
 	*lwc_self = lwc_empty;
 }
@@ -88,7 +88,7 @@ static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
  * each chain to preserve newest-first order without repeating duplicate checks. */
 static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
 	LWC_TYPE lwc_next;
-	size_t lwc_old_count = lwc_self->set.bucket_count;
+	size_t lwc_old_count = lwc_self->table.bucket_count;
 	size_t lwc_i;
 	size_t lwc_hash;
 	struct lwc_hashset_node* lwc_node;
@@ -106,20 +106,20 @@ static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
 		return false;
 
 	for(lwc_i = 0; lwc_i < lwc_old_count; lwc_i++) {
-		lwc_low = &lwc_next.set.buckets[lwc_i];
-		lwc_high = &lwc_next.set.buckets[lwc_i + lwc_old_count];
-		lwc_node = lwc_self->set.buckets[lwc_i];
+		lwc_low = &lwc_next.table.buckets[lwc_i];
+		lwc_high = &lwc_next.table.buckets[lwc_i + lwc_old_count];
+		lwc_node = lwc_self->table.buckets[lwc_i];
 		while(lwc_node != NULL) {
 			lwc_saved = lwc_node->next;
 #ifdef LWC_TMPL_HASHMAP
-			lwc_entry = &lwc_next.entries[lwc_next.set.count];
+			lwc_entry = &lwc_next.entries[lwc_next.table.count];
 			*lwc_entry = *(const LWC_NAME(_entry)*)(const void*)lwc_node;
 			lwc_node = &lwc_entry->node;
 			lwc_hash = LWC_HASH_FN(lwc_entry->LWC_KEY_MEMBER);
 #else
 			lwc_hash = LWC_HASH_FN(LWC_NAME(_from_node)(lwc_node)->LWC_KEY_MEMBER);
 #endif
-			if(lwc_hash % lwc_next.set.bucket_count == lwc_i) {
+			if(lwc_hash % lwc_next.table.bucket_count == lwc_i) {
 				lwc_node->prev_next = lwc_low;
 				lwc_low = &lwc_node->next;
 			} else {
@@ -129,7 +129,7 @@ static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
 
 			*lwc_node->prev_next = lwc_node;
 			lwc_node->next = NULL;
-			lwc_next.set.count++;
+			lwc_next.table.count++;
 			lwc_node = lwc_saved;
 		}
 	}

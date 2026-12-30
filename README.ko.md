@@ -8,6 +8,7 @@
 
 > [!IMPORTANT]
 > 아직 정식 릴리스 전입니다. 개발 과정에서 공개 API가 변경될 수 있으며, 하위 호환성을 보장하지 않습니다.
+> 컬렉션은 [템플릿](docs/ko/templates.md)으로 선언해 사용합니다. 생성된 함수에는 항목 포인터를 전달하고 메모리 풀에는 템플릿이 생성한 블록 배열을 사용합니다.
 
 ## 빠른 시작
 
@@ -48,7 +49,7 @@ int main(void) {
 C99 컴파일러와 `<stdint.h>`를 포함한 C 표준 헤더가 필요합니다. 다음 명령을 실행하면 `1`과 `2`가 한 줄씩 출력됩니다.
 
 ```sh
-cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
+cc -std=c99 -Iinclude main.c -o demo
 ./demo
 ```
 
@@ -69,25 +70,25 @@ cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
 | [양방향 큐(덱)](docs/ko/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | 헤더만 사용 | [양 끝 삽입과 삭제](examples/basic/src/deque.c) |
 | [배열 리스트](docs/ko/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | 헤더만 사용 | [순서 유지 삭제와 교환 삭제](examples/basic/src/arraylist.c) |
 | [고정 크기 비트맵](docs/ko/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | 헤더만 사용 | [채널 상태 저장](examples/basic/src/bitmap.c) |
-| [침투형 이중 연결 리스트](docs/ko/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [`lwc_linkedlist.c`](src/lwc_linkedlist.c) | [기본 연산](examples/basic/src/linkedlist.c) |
-| [침투형 단일 연결 리스트](docs/ko/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [다음 항목 삭제와 삽입](examples/basic/src/forwardlist.c) |
+| [침투형 이중 연결 리스트](docs/ko/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | 헤더만 사용 | [기본 연산](examples/basic/src/linkedlist.c) |
+| [침투형 단일 연결 리스트](docs/ko/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | 헤더만 사용 | [다음 항목 삭제와 삽입](examples/basic/src/forwardlist.c) |
 | [침투형 일반 트리](docs/ko/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [전위 순회와 후위 순회](examples/basic/src/tree.c) |
-| [침투형 해시 집합](docs/ko/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [해시 충돌과 12바이트 키](examples/basic/src/hashset.c) |
-| [해시 맵](docs/ko/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [정수와 구조체 포인터 저장](examples/basic/src/hashmap.c) |
+| [침투형 해시 집합](docs/ko/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashtable.c`](src/lwc_hashtable.c) | [해시 충돌과 12바이트 키](examples/basic/src/hashset.c) |
+| [해시 맵](docs/ko/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashtable.c`](src/lwc_hashtable.c) | [정수와 구조체 포인터 저장](examples/basic/src/hashmap.c) |
 | [침투형 레드 블랙 트리](docs/ko/collections/rbtree.md) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [`lwc_rbtree.c`](src/lwc_rbtree.c) | [범위 검색과 삭제](examples/basic/src/rbtree.c) |
 | [침투형 AVL 트리](docs/ko/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [인접 키 검색](examples/basic/src/avltree.c) |
-| [침투형 이진 힙](docs/ko/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [키 변경과 최소·최대 힙 비교](examples/basic/src/heap.c) |
-| [고정 크기 메모리 풀](docs/ko/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`lwc_mempool.c`](src/lwc_mempool.c) | [블록 재사용](examples/basic/src/mempool.c) |
+| [침투형 이진 힙](docs/ko/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | 헤더만 사용 | [키 변경과 최소·최대 힙 비교](examples/basic/src/heap.c) |
+| [고정 크기 메모리 풀](docs/ko/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | 헤더만 사용 | [블록 재사용](examples/basic/src/mempool.c) |
 | [문자열 인터닝](docs/ko/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`lwc_strintern.c`](src/lwc_strintern.c), [`lwc_avltree.c`](src/lwc_avltree.c), [`lwc_allocator.c`](src/lwc_allocator.c) | [토픽 이름 공유](examples/basic/src/strintern.c) |
 
 **큐, 스택, 덱, 배열 리스트**의 모든 연산은 [헤더에 구현했습니다](docs/ko/templates.md#배열형-자료구조를-헤더에-구현한-이유). 컴파일러가 인덱스 계산과 원소 접근을 함께 최적화할 수 있기 때문입니다. 고정 용량 템플릿은 헤더만으로 사용할 수 있고, 동적 템플릿은 [`src/lwc_allocator.c`](src/lwc_allocator.c)가 추가로 필요합니다.
 
 **문자열 인터닝**을 사용하려면 [`LWC_ENABLE_ALLOCATOR`](#저장-공간)를 켜야 합니다. 각 테이블은 내용이 같은 문자열의 복사본을 하나만 보관합니다.
 
-고정 용량 **해시 맵**은 해시 집합의 구현을 사용합니다. 저장소 루트에서 다음 명령으로 예제를 실행할 수 있습니다.
+**해시 맵**과 **해시 집합**은 버킷 연산을 공유합니다. 저장소 루트에서 다음 명령으로 예제를 실행할 수 있습니다.
 
 ```sh
-cc -std=c99 -Iinclude examples/basic/src/hashmap.c src/lwc_hashset.c -o hashmap
+cc -std=c99 -Iinclude examples/basic/src/hashmap.c src/lwc_hashtable.c -o hashmap
 ./hashmap
 ```
 

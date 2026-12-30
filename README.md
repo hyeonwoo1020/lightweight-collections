@@ -8,6 +8,7 @@ Selected collections can grow automatically when you enable the [allocator](docs
 
 > [!IMPORTANT]
 > This project is still in development. The public API may change before the first release, and backward compatibility is not guaranteed.
+> Use [templates](docs/templates.md) to declare collections. Pass item pointers to the generated functions and use the generated block type for pool storage.
 
 ## Quick start
 
@@ -48,7 +49,7 @@ int main(void) {
 Run these commands with a C99 compiler and standard C headers, including `<stdint.h>`. The program prints `1` and `2` on separate lines.
 
 ```sh
-cc -std=c99 -Iinclude main.c src/lwc_linkedlist.c -o demo
+cc -std=c99 -Iinclude main.c -o demo
 ./demo
 ```
 
@@ -69,25 +70,25 @@ With [CMake](#cmake), link `lwc::lwc` once.
 | [Double-ended queue](docs/collections/deque-arraylist.md) | [`<lwc/deque.h>`](include/lwc/deque.h) | Header only | [Insert and remove at both ends](examples/basic/src/deque.c) |
 | [Array list](docs/collections/deque-arraylist.md) | [`<lwc/arraylist.h>`](include/lwc/arraylist.h) | Header only | [Ordered and swap removal](examples/basic/src/arraylist.c) |
 | [Fixed-size bitmap](docs/collections/bitmap.md) | [`<lwc/bitmap.h>`](include/lwc/bitmap.h) | Header only | [Channel flags](examples/basic/src/bitmap.c) |
-| [Intrusive doubly linked list](docs/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | [`lwc_linkedlist.c`](src/lwc_linkedlist.c) | [Basic operations](examples/basic/src/linkedlist.c) |
-| [Intrusive singly linked list](docs/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | [`lwc_forwardlist.c`](src/lwc_forwardlist.c) | [Insert and remove after an item](examples/basic/src/forwardlist.c) |
+| [Intrusive doubly linked list](docs/collections/linkedlist.md) | [`<lwc/linkedlist.h>`](include/lwc/linkedlist.h) | Header only | [Basic operations](examples/basic/src/linkedlist.c) |
+| [Intrusive singly linked list](docs/collections/forwardlist.md) | [`<lwc/forwardlist.h>`](include/lwc/forwardlist.h) | Header only | [Insert and remove after an item](examples/basic/src/forwardlist.c) |
 | [Intrusive N-ary tree](docs/collections/tree.md) | [`<lwc/tree.h>`](include/lwc/tree.h) | [`lwc_tree.c`](src/lwc_tree.c) | [Preorder and postorder traversal](examples/basic/src/tree.c) |
-| [Intrusive hash set](docs/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [Collisions and 12-byte keys](examples/basic/src/hashset.c) |
-| [Hash map](docs/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashset.c`](src/lwc_hashset.c) | [Integer counts and shared object pointers](examples/basic/src/hashmap.c) |
+| [Intrusive hash set](docs/collections/hashset.md) | [`<lwc/hashset.h>`](include/lwc/hashset.h) | [`lwc_hashtable.c`](src/lwc_hashtable.c) | [Collisions and 12-byte keys](examples/basic/src/hashset.c) |
+| [Hash map](docs/collections/hashmap.md) | [`<lwc/hashmap.h>`](include/lwc/hashmap.h) | [`lwc_hashtable.c`](src/lwc_hashtable.c) | [Integer counts and shared object pointers](examples/basic/src/hashmap.c) |
 | [Intrusive red-black tree](docs/collections/rbtree.md) | [`<lwc/rbtree.h>`](include/lwc/rbtree.h) | [`lwc_rbtree.c`](src/lwc_rbtree.c) | [Range search and removal](examples/basic/src/rbtree.c) |
 | [Intrusive AVL tree](docs/collections/avltree.md) | [`<lwc/avltree.h>`](include/lwc/avltree.h) | [`lwc_avltree.c`](src/lwc_avltree.c) | [Find neighboring keys](examples/basic/src/avltree.c) |
-| [Intrusive binary heap](docs/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | [`lwc_heap.c`](src/lwc_heap.c) | [Update a key and compare pop order](examples/basic/src/heap.c) |
-| [Fixed-size memory pool](docs/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | [`lwc_mempool.c`](src/lwc_mempool.c) | [Block reuse](examples/basic/src/mempool.c) |
+| [Intrusive binary heap](docs/collections/heap.md) | [`<lwc/heap.h>`](include/lwc/heap.h) | Header only | [Update a key and compare pop order](examples/basic/src/heap.c) |
+| [Fixed-size memory pool](docs/collections/mempool.md) | [`<lwc/mempool.h>`](include/lwc/mempool.h) | Header only | [Block reuse](examples/basic/src/mempool.c) |
 | [String interning](docs/collections/strintern.md) | [`<lwc/strintern.h>`](include/lwc/strintern.h) | [`lwc_strintern.c`](src/lwc_strintern.c), [`lwc_avltree.c`](src/lwc_avltree.c), [`lwc_allocator.c`](src/lwc_allocator.c) | [Shared topic names](examples/basic/src/strintern.c) |
 
 **Queues, stacks, deques and array lists** [define all operations in headers](docs/templates.md#why-array-backed-collections-use-headers) so the compiler can optimize index calculations and element access together. Fixed-capacity templates need only the headers. Dynamic variants also require [`src/lwc_allocator.c`](src/lwc_allocator.c).
 
 **String interning** requires [`LWC_ENABLE_ALLOCATOR`](#storage). Each table stores one shared copy of each distinct string.
 
-The fixed-capacity **hash map** uses the hash set implementation. Run its example from the repository root.
+The **hash map** and **hash set** share the same bucket operations. Run its example from the repository root.
 
 ```sh
-cc -std=c99 -Iinclude examples/basic/src/hashmap.c src/lwc_hashset.c -o hashmap
+cc -std=c99 -Iinclude examples/basic/src/hashmap.c src/lwc_hashtable.c -o hashmap
 ./hashmap
 ```
 

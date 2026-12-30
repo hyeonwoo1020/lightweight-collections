@@ -415,7 +415,36 @@ static void test_custom_struct_key_orders_jobs_by_decreasing_priority(void) {
 	assert(job_tree_find_greater(&tree, high.priority) == &low);
 }
 
+/* Clearing [1, 2] leaves old links intact. Reinserting 2 creates a fresh [2]. */
+static void test_clear_allows_reuse_of_former_root(void) {
+	id_tree tree;
+	struct item one = { .id = 1 };
+	struct item two = { .id = 2 };
+	bool inserted;
+
+	id_tree_init(&tree);
+	inserted = id_tree_insert(&tree, &two);
+	assert(inserted);
+	inserted = id_tree_insert(&tree, &one);
+	assert(inserted);
+
+	id_tree_clear(&tree);
+
+	assert(id_tree_is_empty(&tree));
+	assert(id_tree_get_count(&tree) == 0);
+	assert(two.id_node.left == &one.id_node);
+	assert(one.id_node.parent == &two.id_node);
+
+	inserted = id_tree_insert(&tree, &two);
+
+	assert(inserted);
+	assert(id_tree_get_first(&tree) == &two);
+	assert(two.id_node.left == NULL);
+	assert(id_tree_get_count(&tree) == 1);
+}
+
 int main(void) {
+	test_clear_allows_reuse_of_former_root();
 	test_empty_tree_has_no_matches();
 	test_find_handles_full_signed_range();
 	test_insertions_rotate_at_root_then_recolor_below_root();

@@ -3,6 +3,7 @@
  * @brief Generates a typed memory pool for lwc/template.h.
  */
 #include "lwc/mempool.h"
+#include "../internal/debug.h"
 
 #ifndef LWC_TMPL_APPLY
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
@@ -10,18 +11,20 @@
 
 #if LWC_DYNAMIC
 #include "lwc/allocator.h"
+#endif
 
 #include <stdint.h>
+#if LWC_DYNAMIC
 #include <string.h>
 #endif
 
 typedef union LWC_NAME(_block) {
 	LWC_ITEM_TYPE item;
-	void* next;
+	union LWC_NAME(_block)* next;
 } LWC_NAME(_block);
 
 typedef struct LWC_TYPE {
-	struct lwc_mempool pool;
+	LWC_NAME(_block)* head;
 #if LWC_DYNAMIC
 	unsigned char* chunks;
 	size_t blocks_per_chunk;
@@ -29,12 +32,23 @@ typedef struct LWC_TYPE {
 #endif
 } LWC_TYPE;
 
+/* Link in reverse so the first allocation returns the first array element. */
+static inline void LWC_NAME(_link_blocks)(LWC_TYPE* lwc_self, LWC_NAME(_block)* lwc_blocks,
+		size_t lwc_count) {
+	size_t lwc_i;
+
+	lwc_self->head = NULL;
+	for(lwc_i = lwc_count; lwc_i > 0; lwc_i--) {
+		lwc_blocks[lwc_i - 1].next = lwc_self->head;
+		lwc_self->head = &lwc_blocks[lwc_i - 1];
+	}
+}
+
 #if LWC_DYNAMIC
 /* Grow only when the free list is empty. Each chunk starts with its aligned
  * blocks and ends with a pointer to the previous chunk. Use memcpy so the
  * trailing link needs no padding or alignment of its own. */
 static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
-	struct lwc_mempool lwc_free_blocks;
 	unsigned char* lwc_chunk;
 	size_t lwc_count = lwc_self->blocks_per_chunk;
 	size_t lwc_bytes;
@@ -51,9 +65,8 @@ static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
 		return false;
 
 	/* The size is already checked. Build a fresh free list for the new blocks. */
-	lwc_mempool_init(&lwc_free_blocks, lwc_chunk, sizeof(LWC_NAME(_block)), lwc_count);
+	LWC_NAME(_link_blocks)(lwc_self, (LWC_NAME(_block)*)(void*)lwc_chunk, lwc_count);
 	memcpy(lwc_chunk + lwc_bytes, &lwc_self->chunks, sizeof(lwc_self->chunks));
-	lwc_self->pool = lwc_free_blocks;
 	lwc_self->chunks = lwc_chunk;
 	lwc_self->capacity += lwc_count;
 	return true;
@@ -116,28 +129,57 @@ static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
 }
 #else
 static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_NAME(_block)* lwc_blocks, size_t lwc_capacity) {
-	return lwc_mempool_init(&lwc_self->pool, lwc_blocks, sizeof(*lwc_blocks), lwc_capacity);
+	if(lwc_blocks == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
+		return false;
+
+	if(lwc_capacity > SIZE_MAX / sizeof(*lwc_blocks))
+		return false;
+
+	LWC_NAME(_link_blocks)(lwc_self, lwc_blocks, lwc_capacity);
+	return true;
 }
 #endif
 
 static inline LWC_ITEM_TYPE* LWC_NAME(_alloc)(LWC_TYPE* lwc_self) {
-#if LWC_DYNAMIC
-	if(lwc_self->pool.head == NULL && !LWC_NAME(_grow)(lwc_self))
-		return NULL;
+	LWC_NAME(_block)* lwc_block;
 
+#if LWC_DYNAMIC
+	if(lwc_self->head == NULL && !LWC_NAME(_grow)(lwc_self))
+		return NULL;
+#else
+	if(lwc_self->head == NULL)
+		return NULL;
 #endif
-	return (LWC_ITEM_TYPE*)lwc_mempool_alloc(&lwc_self->pool);
+
+	lwc_block = lwc_self->head;
+	lwc_self->head = lwc_block->next;
+	return &lwc_block->item;
 }
 
 static inline void LWC_NAME(_free)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
-	/* The free link may be larger than the item member of the union. */
 	LWC_NAME(_block)* lwc_block = (LWC_NAME(_block)*)(void*)lwc_item;
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+	LWC_NAME(_block)* lwc_current;
+#endif
 
-	lwc_mempool_free(&lwc_self->pool, lwc_block);
+	if(lwc_item == NULL)
+		return;
+
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+	for(lwc_current = lwc_self->head; lwc_current != NULL; lwc_current = lwc_current->next) {
+		LWC_DEBUG_ASSERT(lwc_current != lwc_block);
+	}
+
+#endif
+	lwc_block->next = lwc_self->head;
+	lwc_self->head = lwc_block;
 }
 
 static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
-	return lwc_mempool_is_empty(&lwc_self->pool);
+	return lwc_self->head == NULL;
 }
 
 #endif

@@ -216,7 +216,83 @@ static void test_foreach_continues_after_removing_middle_item(void) {
 	assert(b.node.next == NULL);
 }
 
+/* Clearing [] leaves both endpoints empty and the count at zero. */
+static void test_clear_empty_list(void) {
+	item_list list;
+
+	item_list_init(&list);
+
+	item_list_clear(&list);
+
+	assert(item_list_is_empty(&list));
+	assert(item_list_get_count(&list) == 0);
+	assert(item_list_get_first(&list) == NULL);
+	assert(item_list_get_last(&list) == NULL);
+}
+
+/* Clearing [A, B] produces [] without writing to either node. */
+static void test_clear_preserves_node_links(void) {
+	item_list list;
+	struct item a = {0};
+	struct item b = {0};
+
+	item_list_init(&list);
+	item_list_add_last(&list, &a);
+	item_list_add_last(&list, &b);
+
+	item_list_clear(&list);
+
+	assert(item_list_is_empty(&list));
+	assert(item_list_get_count(&list) == 0);
+	assert(item_list_get_first(&list) == NULL);
+	assert(item_list_get_last(&list) == NULL);
+	assert(a.node.next == &b.node);
+	assert(b.node.next == NULL);
+}
+
+/* Reinsert B after clearing [A, B, C]. The old link to C must be gone in [B]. */
+static void test_reinsert_middle_node_after_clear(void) {
+	item_list list;
+	struct item a = {0};
+	struct item b = {0};
+	struct item c = {0};
+
+	item_list_init(&list);
+	item_list_add_last(&list, &a);
+	item_list_add_last(&list, &b);
+	item_list_add_last(&list, &c);
+	item_list_clear(&list);
+
+	item_list_add_last(&list, &b);
+
+	assert(item_list_get_count(&list) == 1);
+	assert(item_list_get_first(&list) == &b);
+	assert(item_list_get_last(&list) == &b);
+	assert(b.node.next == NULL);
+}
+
+/* Follow [A, B, C] from A to C and stop at the tail. */
+static void test_get_next_from_head_to_tail(void) {
+	item_list list;
+	struct item a = {0};
+	struct item b = {0};
+	struct item c = {0};
+
+	item_list_init(&list);
+	item_list_add_last(&list, &a);
+	item_list_add_last(&list, &b);
+	item_list_add_last(&list, &c);
+
+	assert(item_list_get_next(&a) == &b);
+	assert(item_list_get_next(&b) == &c);
+	assert(item_list_get_next(&c) == NULL);
+}
+
 int main(void) {
+	test_clear_empty_list();
+	test_clear_preserves_node_links();
+	test_reinsert_middle_node_after_clear();
+	test_get_next_from_head_to_tail();
 	test_from_node_recovers_enclosing_item();
 	test_from_node_preserves_null();
 	test_init_creates_empty_list();

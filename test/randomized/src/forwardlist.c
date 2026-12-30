@@ -9,17 +9,29 @@
 #include <stddef.h>
 #include <stdlib.h>
 
+struct item {
+	struct lwc_forwardlist_node node;
+};
+
+#define LWC_TEMPLATE LWC_FORWARDLIST(item_list, struct item, node)
+#include <lwc/template.h>
+
 /* Check the endpoints and every link without following a potentially cyclic list. */
-static void check_list(const struct lwc_forwardlist* list, struct lwc_forwardlist_node** expected, size_t count) {
+static void check_list(const item_list* list, struct item** expected, size_t count) {
 	size_t i;
 
-	assert(lwc_forwardlist_get_count(list) == count);
-	assert(lwc_forwardlist_is_empty(list) == (count == 0));
-	assert(lwc_forwardlist_get_first(list) == (count == 0 ? NULL : expected[0]));
-	assert(lwc_forwardlist_get_last(list) == (count == 0 ? NULL : expected[count - 1]));
+	assert(item_list_get_count(list) == count);
+	if(count == 0) {
+		assert(item_list_is_empty(list));
+	} else {
+		assert(!item_list_is_empty(list));
+	}
+
+	assert(item_list_get_first(list) == (count == 0 ? NULL : expected[0]));
+	assert(item_list_get_last(list) == (count == 0 ? NULL : expected[count - 1]));
 
 	for(i = 0; i < count; i++) {
-		assert(expected[i]->next == (i + 1 == count ? NULL : expected[i + 1]));
+		assert(item_list_get_next(expected[i]) == (i + 1 == count ? NULL : expected[i + 1]));
 	}
 }
 
@@ -28,10 +40,10 @@ int main(void) {
 	enum { CAPACITY = 16 };
 	enum { ADD_FIRST, ADD_LAST, INSERT_AFTER };
 	enum { REMOVE_FIRST, REMOVE_AFTER, REMOVE };
-	struct lwc_forwardlist list;
-	struct lwc_forwardlist_node nodes[CAPACITY] = {0};
-	struct lwc_forwardlist_node* expected[CAPACITY];
-	struct lwc_forwardlist_node* node;
+	item_list list;
+	struct item nodes[CAPACITY] = {0};
+	struct item* expected[CAPACITY];
+	struct item* node;
 	size_t count = 0;
 	size_t i;
 	size_t index;
@@ -43,7 +55,7 @@ int main(void) {
 		expected[i] = &nodes[i];
 	}
 
-	lwc_forwardlist_init(&list);
+	item_list_init(&list);
 	check_list(&list, expected, count);
 	srand(42);
 	for(step = 0; step < 10000; step++) {
@@ -52,13 +64,13 @@ int main(void) {
 			node = expected[count];
 			if(op == ADD_FIRST) {
 				index = 0;
-				lwc_forwardlist_add_first(&list, node);
+				item_list_add_first(&list, node);
 			} else if(op == ADD_LAST) {
 				index = count;
-				lwc_forwardlist_add_last(&list, node);
+				item_list_add_last(&list, node);
 			} else {
 				index = 1 + (size_t)rand() % count;
-				lwc_forwardlist_insert_after(&list, expected[index - 1], node);
+				item_list_insert_after(&list, expected[index - 1], node);
 			}
 
 			for(i = count; i > index; i--) {
@@ -71,14 +83,14 @@ int main(void) {
 			op = rand() % 3;
 			if(op == REMOVE_FIRST) {
 				index = 0;
-				node = lwc_forwardlist_remove_first(&list);
+				node = item_list_remove_first(&list);
 			} else if(op == REMOVE_AFTER) {
 				index = 1 + (size_t)rand() % count;
-				node = lwc_forwardlist_remove_after(&list, expected[index - 1]);
+				node = item_list_remove_after(&list, expected[index - 1]);
 			} else {
 				index = (size_t)rand() % count;
 				node = expected[index];
-				lwc_forwardlist_remove(&list, node);
+				item_list_remove(&list, node);
 			}
 
 			/* Removing after the tail leaves the entire array unchanged. */
@@ -86,7 +98,7 @@ int main(void) {
 				assert(node == NULL);
 			} else {
 				assert(node == expected[index]);
-				assert(node->next == NULL);
+				assert(node->node.next == NULL);
 
 				count--;
 				for(i = index; i < count; i++) {
