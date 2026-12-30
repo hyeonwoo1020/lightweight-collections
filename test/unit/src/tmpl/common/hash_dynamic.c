@@ -76,7 +76,7 @@ static void test_fixed_tables_keep_their_storage_contract(void) {
 
 /* Zero buckets cannot hold a table and must not request any memory. */
 static void test_set_init_rejects_zero_buckets(void) {
-	item_set set = LWC_HASHSET_TMPL_INITIALIZER;
+	item_set set = LWC_HASHSET_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -89,7 +89,7 @@ static void test_set_init_rejects_zero_buckets(void) {
 
 /* An overflowing bucket array must fail before the allocator sees a wrapped size. */
 static void test_set_init_rejects_bucket_size_overflow(void) {
-	item_set set = LWC_HASHSET_TMPL_INITIALIZER;
+	item_set set = LWC_HASHSET_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -102,7 +102,7 @@ static void test_set_init_rejects_bucket_size_overflow(void) {
 
 /* A set with no buckets rejects insertion before computing a bucket index. */
 static void test_set_rejects_insert_before_init(void) {
-	item_set set = LWC_HASHSET_TMPL_INITIALIZER;
+	item_set set = LWC_HASHSET_INITIALIZER;
 	struct item one = { .id = 1 };
 	bool inserted;
 
@@ -271,7 +271,7 @@ static void test_set_clear_and_fini_own_only_buckets(void) {
 
 /* Exercise the doubling guard without allocating a table larger than the address space. */
 static void test_bucket_count_overflow_stops_growth(void) {
-	item_set set = LWC_HASHSET_TMPL_INITIALIZER;
+	item_set set = LWC_HASHSET_INITIALIZER;
 	size_t before = requests;
 	bool grown;
 
@@ -285,7 +285,7 @@ static void test_bucket_count_overflow_stops_growth(void) {
 
 /* An entry array can overflow even when the bucket array fits. */
 static void test_map_init_validates_both_sizes_before_allocation(void) {
-	int_map map = LWC_HASHMAP_TMPL_INITIALIZER;
+	int_map map = LWC_HASHMAP_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -299,7 +299,7 @@ static void test_map_init_validates_both_sizes_before_allocation(void) {
 
 /* If the second allocation fails, release the temporary buckets and leave the map empty. */
 static void test_map_init_releases_buckets_on_entry_failure(void) {
-	int_map map = LWC_HASHMAP_TMPL_INITIALIZER;
+	int_map map = LWC_HASHMAP_INITIALIZER;
 	size_t before = releases;
 	bool initialized;
 

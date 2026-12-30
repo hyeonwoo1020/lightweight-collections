@@ -60,6 +60,9 @@
 #endif
 
 #if LWC_TMPL_IS_TUPLE(LWC_TEMPLATE)
+/* The selected header clears this flag before including any dependencies.
+ * Nested collection headers then provide only their guarded declarations. */
+#define LWC_TMPL_GENERATE
 #include LWC_TMPL_APPLY(LWC_TMPL_HEADER, LWC_TEMPLATE)
 #else
 #include "internal/template_error.h"

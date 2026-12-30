@@ -17,7 +17,7 @@ enum { CHANNELS = 37 };
 
 /* Compare every bit and the population after each individual or bulk change. */
 int main(void) {
-	channel_flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	channel_flags bits = LWC_BITMAP_INITIALIZER;
 	bool expected[CHANNELS] = { false };
 	size_t index;
 	size_t count;

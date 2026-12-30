@@ -24,7 +24,7 @@ struct lwc_forwardlist_node {
 };
 
 /** @brief Zero-initializes a typed singly linked list. */
-#define LWC_FORWARDLIST_TMPL_INITIALIZER { NULL, NULL, 0 }
+#define LWC_FORWARDLIST_INITIALIZER { NULL, NULL, 0 }
 
 /**
  * @brief Configures a typed singly linked list for lwc/template.h.
@@ -54,6 +54,44 @@ struct lwc_forwardlist_node {
  *       You may remove the current item while its successor stays linked and alive.
  */
 #define LWC_FORWARDLIST(list_type, item_type, node_member) \
-	("lwc/tmpl/forwardlist.h", list_type, item_type, node_member, (), 0)
+	("lwc/forwardlist.h", list_type, item_type, node_member, (), 0)
 
 #endif /* LWC_FORWARDLIST_H */
+
+/* template.h re-includes this section once per type. */
+#ifdef LWC_TMPL_GENERATE
+#undef LWC_TMPL_GENERATE
+
+#define LWC_TMPL_NODE_TYPE struct lwc_forwardlist_node
+#include "internal/list.h"
+#undef LWC_TMPL_NODE_TYPE
+
+static inline LWC_ITEM_TYPE* LWC_NAME(_remove_after)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_position) {
+	struct lwc_forwardlist_node* lwc_prev = &lwc_position->LWC_NODE_MEMBER;
+	struct lwc_forwardlist_node* lwc_node;
+
+	LWC_DEBUG_ASSERT(LWC_NAME(_contains_node)(lwc_self, lwc_prev));
+	lwc_node = lwc_prev->next;
+	if(lwc_node == NULL)
+		return NULL;
+
+	LWC_NAME(_unlink)(lwc_self, lwc_prev, lwc_node);
+	return LWC_NAME(_from_node)(lwc_node);
+}
+
+static inline void LWC_NAME(_remove)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
+	struct lwc_forwardlist_node* lwc_prev = NULL;
+	struct lwc_forwardlist_node* lwc_node;
+
+	LWC_DEBUG_ASSERT(lwc_item != NULL);
+	for(lwc_node = lwc_self->head; lwc_node != NULL; lwc_node = lwc_node->next) {
+		if(lwc_node == &lwc_item->LWC_NODE_MEMBER) {
+			LWC_NAME(_unlink)(lwc_self, lwc_prev, lwc_node);
+			return;
+		}
+
+		lwc_prev = lwc_node;
+	}
+}
+
+#endif /* LWC_TMPL_GENERATE */

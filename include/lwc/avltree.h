@@ -31,7 +31,7 @@ struct lwc_avltree {
 };
 
 /** @brief Zero-initializes a typed AVL tree. */
-#define LWC_AVLTREE_TMPL_INITIALIZER { { NULL, 0 } }
+#define LWC_AVLTREE_INITIALIZER { { NULL, 0 } }
 
 /**
  * @brief Configures a typed AVL tree for lwc/template.h.
@@ -67,6 +67,30 @@ struct lwc_avltree {
  *       comparisons. A full traversal with LWC_FOREACH takes O(n) time.
  */
 #define LWC_AVLTREE(tree_type, item_type, node_member, key) \
-	("lwc/tmpl/avltree.h", tree_type, item_type, node_member, key, 0)
+	("lwc/avltree.h", tree_type, item_type, node_member, key, 0)
 
 #endif /* LWC_AVLTREE_H */
+
+/* template.h re-includes this section once per type. */
+#ifdef LWC_TMPL_GENERATE
+#undef LWC_TMPL_GENERATE
+
+#include "internal/avltree.h"
+
+#if !LWC_TMPL_IS_TUPLE(LWC_TMPL_ORDER_OPS)
+#if LWC_TMPL_CAN_TRACE_KEY
+#define LWC_TMPL_COLLECTION LWC_AVLTREE
+#include "internal/key_error.h"
+#undef LWC_TMPL_COLLECTION
+#else
+#error "LWC_AVLTREE requires an ordered key. Use a built-in key, LWC_KEY_ORDERED or LWC_KEY_CUSTOM."
+#endif
+#else
+
+#define LWC_TMPL_TREE_PREFIX lwc_avltree
+#include "internal/binary_tree.h"
+#undef LWC_TMPL_TREE_PREFIX
+
+#endif
+
+#endif /* LWC_TMPL_GENERATE */

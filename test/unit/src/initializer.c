@@ -76,7 +76,7 @@ struct item {
 
 /* The doubly linked list has no endpoints or entries. */
 static void test_linkedlist_initializer(void) {
-	static item_list typed = LWC_LINKEDLIST_TMPL_INITIALIZER;
+	static item_list typed = LWC_LINKEDLIST_INITIALIZER;
 
 	assert(typed.head == NULL);
 	assert(typed.tail == NULL);
@@ -85,7 +85,7 @@ static void test_linkedlist_initializer(void) {
 
 /* The singly linked list has no endpoints or entries. */
 static void test_forwardlist_initializer(void) {
-	static item_forwardlist typed = LWC_FORWARDLIST_TMPL_INITIALIZER;
+	static item_forwardlist typed = LWC_FORWARDLIST_INITIALIZER;
 
 	assert(typed.head == NULL);
 	assert(typed.tail == NULL);
@@ -94,14 +94,14 @@ static void test_forwardlist_initializer(void) {
 
 /* The N-ary tree has no root. */
 static void test_tree_initializer(void) {
-	static item_tree typed = LWC_TREE_TMPL_INITIALIZER;
+	static item_tree typed = LWC_TREE_INITIALIZER;
 
 	assert(typed.root == NULL);
 }
 
 /* The set has no bucket storage or entries. */
 static void test_hashset_initializer(void) {
-	static item_set typed = LWC_HASHSET_TMPL_INITIALIZER;
+	static item_set typed = LWC_HASHSET_INITIALIZER;
 
 	assert(typed.table.buckets == NULL);
 	assert(typed.table.bucket_count == 0);
@@ -110,7 +110,7 @@ static void test_hashset_initializer(void) {
 
 /* The map has no buckets, entry storage or reusable slots. */
 static void test_hashmap_initializer(void) {
-	static item_map map = LWC_HASHMAP_TMPL_INITIALIZER;
+	static item_map map = LWC_HASHMAP_INITIALIZER;
 
 	assert(map.table.buckets == NULL);
 	assert(map.table.bucket_count == 0);
@@ -122,7 +122,7 @@ static void test_hashmap_initializer(void) {
 
 /* The red-black tree has a null root and zero nodes. */
 static void test_rbtree_initializer(void) {
-	static item_rbtree typed = LWC_RBTREE_TMPL_INITIALIZER;
+	static item_rbtree typed = LWC_RBTREE_INITIALIZER;
 
 	assert(typed.tree.root == NULL);
 	assert(typed.tree.count == 0);
@@ -130,7 +130,7 @@ static void test_rbtree_initializer(void) {
 
 /* The AVL tree has a null root and zero nodes. */
 static void test_avltree_initializer(void) {
-	static item_avltree typed = LWC_AVLTREE_TMPL_INITIALIZER;
+	static item_avltree typed = LWC_AVLTREE_INITIALIZER;
 
 	assert(typed.tree.root == NULL);
 	assert(typed.tree.count == 0);
@@ -138,7 +138,7 @@ static void test_avltree_initializer(void) {
 
 /* The heap has no node storage, capacity or entries. */
 static void test_heap_initializer(void) {
-	static item_heap typed = LWC_HEAP_TMPL_INITIALIZER;
+	static item_heap typed = LWC_HEAP_INITIALIZER;
 
 	assert(typed.nodes == NULL);
 	assert(typed.capacity == 0);
@@ -147,7 +147,7 @@ static void test_heap_initializer(void) {
 
 /* The queue starts at index zero without storage or entries. */
 static void test_queue_initializer(void) {
-	static int_queue queue = LWC_QUEUE_TMPL_INITIALIZER;
+	static int_queue queue = LWC_QUEUE_INITIALIZER;
 
 	assert(queue.items == NULL);
 	assert(queue.capacity == 0);
@@ -157,7 +157,7 @@ static void test_queue_initializer(void) {
 
 /* The stack has no storage, capacity or entries. */
 static void test_stack_initializer(void) {
-	static int_stack stack = LWC_STACK_TMPL_INITIALIZER;
+	static int_stack stack = LWC_STACK_INITIALIZER;
 
 	assert(stack.items == NULL);
 	assert(stack.capacity == 0);
@@ -166,7 +166,7 @@ static void test_stack_initializer(void) {
 
 /* The deque starts at index zero without storage or entries. */
 static void test_deque_initializer(void) {
-	static int_deque deque = LWC_DEQUE_TMPL_INITIALIZER;
+	static int_deque deque = LWC_DEQUE_INITIALIZER;
 
 	assert(deque.items == NULL);
 	assert(deque.capacity == 0);
@@ -176,7 +176,7 @@ static void test_deque_initializer(void) {
 
 /* The array list has no storage, capacity or entries. */
 static void test_arraylist_initializer(void) {
-	static int_list list = LWC_ARRAYLIST_TMPL_INITIALIZER;
+	static int_list list = LWC_ARRAYLIST_INITIALIZER;
 
 	assert(list.items == NULL);
 	assert(list.capacity == 0);
@@ -185,7 +185,7 @@ static void test_arraylist_initializer(void) {
 
 /* The bitmap starts with both words clear and its full capacity available. */
 static void test_bitmap_initializer(void) {
-	static flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	static flags bits = LWC_BITMAP_INITIALIZER;
 
 	assert(bits.words[0] == 0);
 	assert(bits.words[1] == 0);
@@ -195,7 +195,7 @@ static void test_bitmap_initializer(void) {
 
 /* The pool has no free block linked to its head. */
 static void test_mempool_initializer(void) {
-	static int_pool typed = LWC_MEMPOOL_TMPL_INITIALIZER;
+	static int_pool typed = LWC_MEMPOOL_INITIALIZER;
 
 	assert(typed.head == NULL);
 }

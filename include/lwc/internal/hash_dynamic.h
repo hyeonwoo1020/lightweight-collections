@@ -4,7 +4,7 @@
 #else
 
 #include "lwc/allocator.h"
-#include "../../internal/hashtable.h"
+#include "hashtable.h"
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -67,9 +67,9 @@ static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_capacity) {
 static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
 	struct lwc_allocator lwc_alloc = lwc_get_allocator();
 #ifdef LWC_TMPL_HASHMAP
-	LWC_TYPE lwc_empty = LWC_HASHMAP_TMPL_INITIALIZER;
+	LWC_TYPE lwc_empty = LWC_HASHMAP_INITIALIZER;
 #else
-	LWC_TYPE lwc_empty = LWC_HASHSET_TMPL_INITIALIZER;
+	LWC_TYPE lwc_empty = LWC_HASHSET_INITIALIZER;
 #endif
 
 #ifdef LWC_TMPL_HASHMAP

@@ -16,6 +16,11 @@ struct item {
 #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
 #include <lwc/template.h>
 
+/* The map includes the set header for its bucket nodes. Only the map is generated. */
+#ifdef LWC_TMPL_GENERATE
+#error "A collection header must clear LWC_TMPL_GENERATE before including dependencies"
+#endif
+
 /* Initialization empties both buckets without writing to the unused entry. */
 static void test_init_clears_buckets_and_keeps_entry_storage_untouched(void) {
 	item_map map;

@@ -19,9 +19,9 @@
  * @note Call the generated init function to link the blocks before use.
  */
 #ifdef __cplusplus
-#define LWC_MEMPOOL_TMPL_INITIALIZER {}
+#define LWC_MEMPOOL_INITIALIZER {}
 #else
-#define LWC_MEMPOOL_TMPL_INITIALIZER { 0 }
+#define LWC_MEMPOOL_INITIALIZER { 0 }
 #endif
 
 /**
@@ -47,7 +47,7 @@
  *       from all collections before freeing it or reinitializing the pool.
  */
 #define LWC_MEMPOOL(pool_type, item_type) \
-	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 0)
+	("lwc/mempool.h", pool_type, item_type, (), (), 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -64,7 +64,188 @@
  *       all outstanding items. Unlink them from other collections first.
  */
 #define LWC_MEMPOOL_DYNAMIC(pool_type, item_type) \
-	("lwc/tmpl/mempool.h", pool_type, item_type, (), (), 1)
+	("lwc/mempool.h", pool_type, item_type, (), (), 1)
 #endif
 
 #endif /* LWC_MEMPOOL_H */
+
+/* template.h re-includes this section once per type. */
+#ifdef LWC_TMPL_GENERATE
+#undef LWC_TMPL_GENERATE
+
+#include "internal/debug.h"
+
+#if LWC_DYNAMIC
+#include "lwc/allocator.h"
+#endif
+
+#include <stdint.h>
+#if LWC_DYNAMIC
+#include <string.h>
+#endif
+
+typedef union LWC_NAME(_block) {
+	LWC_ITEM_TYPE item;
+	union LWC_NAME(_block)* next;
+} LWC_NAME(_block);
+
+typedef struct LWC_TYPE {
+	LWC_NAME(_block)* head;
+#if LWC_DYNAMIC
+	unsigned char* chunks;
+	size_t blocks_per_chunk;
+	size_t capacity;
+#endif
+} LWC_TYPE;
+
+/* Link in reverse so the first allocation returns the first array element. */
+static inline void LWC_NAME(_link_blocks)(LWC_TYPE* lwc_self, LWC_NAME(_block)* lwc_blocks,
+		size_t lwc_count) {
+	size_t lwc_i;
+
+	lwc_self->head = NULL;
+	for(lwc_i = lwc_count; lwc_i > 0; lwc_i--) {
+		lwc_blocks[lwc_i - 1].next = lwc_self->head;
+		lwc_self->head = &lwc_blocks[lwc_i - 1];
+	}
+}
+
+#if LWC_DYNAMIC
+/* Grow only when the free list is empty. Each chunk starts with its aligned
+ * blocks and ends with a pointer to the previous chunk. Use memcpy so the
+ * trailing link needs no padding or alignment of its own. */
+static inline bool LWC_NAME(_grow)(LWC_TYPE* lwc_self) {
+	unsigned char* lwc_chunk;
+	size_t lwc_count = lwc_self->blocks_per_chunk;
+	size_t lwc_bytes;
+
+	if(lwc_count == 0)
+		return false;
+
+	if(lwc_count > SIZE_MAX - lwc_self->capacity)
+		return false;
+
+	lwc_bytes = lwc_count * sizeof(LWC_NAME(_block));
+	lwc_chunk = (unsigned char*)lwc_get_allocator().allocate(lwc_bytes + sizeof(lwc_chunk));
+	if(lwc_chunk == NULL)
+		return false;
+
+	/* The size is already checked. Build a fresh free list for the new blocks. */
+	LWC_NAME(_link_blocks)(lwc_self, (LWC_NAME(_block)*)(void*)lwc_chunk, lwc_count);
+	memcpy(lwc_chunk + lwc_bytes, &lwc_self->chunks, sizeof(lwc_self->chunks));
+	lwc_self->chunks = lwc_chunk;
+	lwc_self->capacity += lwc_count;
+	return true;
+}
+
+/**
+ * @brief Allocates the first chunk of a dynamic pool.
+ * @param[out] lwc_self Pool to initialize.
+ * @param[in] lwc_blocks_per_chunk Number of blocks in each chunk.
+ * @return true on success, false on zero size, overflow or allocation failure.
+ * @pre Call fini before reinitializing a pool that owns storage.
+ * @pre The allocator must provide storage aligned for the block type.
+ * @note Failure leaves the pool unchanged. Keep the allocator unchanged
+ *       until fini and do not make shallow copies of an owning pool.
+ */
+static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, size_t lwc_blocks_per_chunk) {
+	LWC_TYPE lwc_pool = LWC_MEMPOOL_INITIALIZER;
+
+	if(lwc_blocks_per_chunk > (SIZE_MAX - sizeof(lwc_pool.chunks)) / sizeof(LWC_NAME(_block)))
+		return false;
+
+	lwc_pool.blocks_per_chunk = lwc_blocks_per_chunk;
+	if(!LWC_NAME(_grow)(&lwc_pool))
+		return false;
+
+	*lwc_self = lwc_pool;
+	return true;
+}
+
+/**
+ * @brief Releases every chunk and resets the pool.
+ * @param[in,out] lwc_self Pool to finalize.
+ * @pre The pool is initialized, zero-initialized or already finalized.
+ * @pre Unlink live items from all other collections before calling fini.
+ * @note All item pointers become invalid, including those still in use.
+ */
+static inline void LWC_NAME(_fini)(LWC_TYPE* lwc_self) {
+	struct lwc_allocator lwc_alloc = lwc_get_allocator();
+	LWC_TYPE lwc_empty = LWC_MEMPOOL_INITIALIZER;
+	unsigned char* lwc_chunk = lwc_self->chunks;
+	unsigned char* lwc_next;
+	size_t lwc_bytes = lwc_self->blocks_per_chunk * sizeof(LWC_NAME(_block));
+
+	while(lwc_chunk != NULL) {
+		memcpy(&lwc_next, lwc_chunk + lwc_bytes, sizeof(lwc_next));
+		lwc_alloc.deallocate(lwc_chunk);
+		lwc_chunk = lwc_next;
+	}
+
+	*lwc_self = lwc_empty;
+}
+
+/**
+ * @brief Gets the current pool capacity.
+ * @param[in] lwc_self Pool to inspect.
+ * @return Total number of blocks across all chunks.
+ */
+static inline size_t LWC_NAME(_get_capacity)(const LWC_TYPE* lwc_self) {
+	return lwc_self->capacity;
+}
+#else
+static inline bool LWC_NAME(_init)(LWC_TYPE* lwc_self, LWC_NAME(_block)* lwc_blocks, size_t lwc_capacity) {
+	if(lwc_blocks == NULL)
+		return false;
+
+	if(lwc_capacity == 0)
+		return false;
+
+	if(lwc_capacity > SIZE_MAX / sizeof(*lwc_blocks))
+		return false;
+
+	LWC_NAME(_link_blocks)(lwc_self, lwc_blocks, lwc_capacity);
+	return true;
+}
+#endif
+
+static inline LWC_ITEM_TYPE* LWC_NAME(_alloc)(LWC_TYPE* lwc_self) {
+	LWC_NAME(_block)* lwc_block;
+
+#if LWC_DYNAMIC
+	if(lwc_self->head == NULL && !LWC_NAME(_grow)(lwc_self))
+		return NULL;
+#else
+	if(lwc_self->head == NULL)
+		return NULL;
+#endif
+
+	lwc_block = lwc_self->head;
+	lwc_self->head = lwc_block->next;
+	return &lwc_block->item;
+}
+
+static inline void LWC_NAME(_free)(LWC_TYPE* lwc_self, LWC_ITEM_TYPE* lwc_item) {
+	LWC_NAME(_block)* lwc_block = (LWC_NAME(_block)*)(void*)lwc_item;
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+	LWC_NAME(_block)* lwc_current;
+#endif
+
+	if(lwc_item == NULL)
+		return;
+
+#ifdef LWC_ENABLE_DEBUG_CHECKS
+	for(lwc_current = lwc_self->head; lwc_current != NULL; lwc_current = lwc_current->next) {
+		LWC_DEBUG_ASSERT(lwc_current != lwc_block);
+	}
+
+#endif
+	lwc_block->next = lwc_self->head;
+	lwc_self->head = lwc_block;
+}
+
+static inline bool LWC_NAME(_is_empty)(const LWC_TYPE* lwc_self) {
+	return lwc_self->head == NULL;
+}
+
+#endif /* LWC_TMPL_GENERATE */

@@ -3,7 +3,7 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-#include "../../internal/debug.h"
+#include "debug.h"
 #include "from_node.h"
 
 typedef struct LWC_TYPE {

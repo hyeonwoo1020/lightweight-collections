@@ -46,7 +46,7 @@ static void test_queue_output_in_array(void) {
 
 /* A lookup on a zero-initialized map must stop before division by zero. */
 static void test_hashmap_missing_buckets(void) {
-	int_map map = LWC_HASHMAP_TMPL_INITIALIZER;
+	int_map map = LWC_HASHMAP_INITIALIZER;
 
 	int_map_contains(&map, 1);
 }

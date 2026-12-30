@@ -3,8 +3,8 @@
 #error "Define LWC_TEMPLATE and include <lwc/template.h> instead"
 #else
 
-#include "../../internal/debug.h"
-#include "../../internal/hashtable.h"
+#include "debug.h"
+#include "hashtable.h"
 
 #ifdef LWC_TMPL_HASHMAP
 #define LWC_TMPL_HASH_ITEM LWC_NAME(_entry)

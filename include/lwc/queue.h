@@ -23,7 +23,7 @@
  * @brief Zero-initializes a queue.
  * @note Call the generated init function to supply storage before use.
  */
-#define LWC_QUEUE_TMPL_INITIALIZER { NULL, 0, 0, 0 }
+#define LWC_QUEUE_INITIALIZER { NULL, 0, 0, 0 }
 
 /**
  * @brief Configures a typed FIFO queue for lwc/template.h.
@@ -42,7 +42,7 @@
  *       LWC_FOREACH visits entries in pop order.
  */
 #define LWC_QUEUE(queue_type, item_type) \
-	("lwc/tmpl/queue.h", queue_type, item_type, (), (), 0)
+	("lwc/queue.h", queue_type, item_type, (), (), 0)
 
 #ifdef LWC_ENABLE_ALLOCATOR
 /**
@@ -55,7 +55,19 @@
  *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.
  */
 #define LWC_QUEUE_DYNAMIC(queue_type, item_type) \
-	("lwc/tmpl/queue.h", queue_type, item_type, (), (), 1)
+	("lwc/queue.h", queue_type, item_type, (), (), 1)
 #endif
 
 #endif /* LWC_QUEUE_H */
+
+/* template.h re-includes this section once per type. */
+#ifdef LWC_TMPL_GENERATE
+#undef LWC_TMPL_GENERATE
+
+#define LWC_TMPL_PUSH_BACK LWC_NAME(_push)
+#define LWC_TMPL_POP_FRONT LWC_NAME(_pop)
+#include "internal/circular.h"
+#undef LWC_TMPL_POP_FRONT
+#undef LWC_TMPL_PUSH_BACK
+
+#endif /* LWC_TMPL_GENERATE */

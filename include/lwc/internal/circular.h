@@ -1,7 +1,7 @@
 #ifndef LWC_INTERNAL_CIRCULAR_H
 #define LWC_INTERNAL_CIRCULAR_H
 
-#include "../../internal/debug.h"
+#include "debug.h"
 
 #include <stdbool.h>
 #include <stddef.h>

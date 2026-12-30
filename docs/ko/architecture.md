@@ -10,17 +10,18 @@
 
 `lwc`는 기본 설정에서 호출자가 준비한 메모리를 사용합니다. 각 템플릿은 항목 타입에 맞는 자료구조의 상태와 공개 연산을 정의합니다. 두 연결 리스트와 고정 용량 힙, 고정 용량 메모리 풀은 헤더만으로 동작합니다.
 
-여러 자료구조가 함께 쓰는 알고리즘은 `tmpl/common/`에 둡니다. 해시 테이블과 트리는 버킷 연결, 순회, 균형 조정 등에 별도로 컴파일한 함수를 사용합니다. `internal/`의 선언과 생성된 타입의 내부 필드는 구현에 따라 바뀔 수 있습니다.
+여러 자료구조에서 사용하는 노드 변환, 원형 배열, 검색, 저장 공간 확장 코드는 `internal/`에서 공유합니다. 해시 테이블과 트리는 버킷 연결, 순회, 균형 조정 등에 별도로 컴파일한 함수를 사용합니다.
 
 | 위치 | 구현을 읽을 때 확인할 내용 |
 |---|---|
-| [`include/lwc/`](../../include/lwc/) | 공개 헤더에서 노드 타입과 템플릿 매크로의 인자를 확인합니다. |
-| [`include/lwc/tmpl/`](../../include/lwc/tmpl/) | 자료구조와 이름이 같은 헤더에서 타입별 함수 정의를 찾습니다. |
-| [`include/lwc/tmpl/common/`](../../include/lwc/tmpl/common/) | 여러 템플릿이 공유하는 노드 변환, 원형 배열, 이진 검색 트리, 저장 공간 확장 코드를 찾습니다. |
-| [`include/lwc/internal/`](../../include/lwc/internal/) | 공통 상태와 함수 선언, 키 연산 설정, 템플릿 오류 진단, 디버그 검사를 확인합니다. |
+| [`include/lwc/`](../../include/lwc/) | 자료구조별 공개 헤더에 타입, 템플릿 매크로, 생성할 연산을 함께 정의합니다. |
+| [`include/lwc/template.h`](../../include/lwc/template.h) | 자료구조의 헤더를 선택하고 타입 하나를 생성하는 데 필요한 매크로를 설정합니다. |
+| [`include/lwc/internal/`](../../include/lwc/internal/) | 공통 알고리즘, 상태와 함수 선언, 키 연산 설정, 오류 진단, 디버그 검사를 확인합니다. |
 | [`src/`](../../src/) | 노드 연결과 트리 회전 등의 공통 연산, 할당자, 문자열 인터닝 등 별도로 컴파일하는 구현을 찾습니다. |
 
-애플리케이션에서는 자료구조의 공개 헤더와 `<lwc/template.h>`를 포함합니다. `tmpl/`과 `internal/` 아래의 파일은 템플릿이 필요한 매크로를 설정한 뒤 포함합니다.
+자료구조 헤더는 두 부분으로 나뉩니다. 헤더 가드 안에서는 노드 타입과 설정 매크로를 한 번만 정의합니다. 사용자가 `<lwc/template.h>`를 포함하면 이 파일은 `LWC_TMPL_GENERATE`를 정의하고 선택한 자료구조 헤더를 다시 읽습니다. 이때 헤더 가드 밖에서 타입 하나와 해당 함수를 생성합니다.
+
+선택한 헤더는 다른 헤더를 포함하기 전에 `LWC_TMPL_GENERATE`를 해제합니다. 덕분에 해시 맵을 생성할 때 해시 집합 헤더의 버킷 노드를 사용해도 해시 집합이 함께 생성되지 않습니다. 생성된 타입의 내부 필드와 `internal/`의 선언은 구현에 따라 바뀔 수 있습니다.
 
 ## 연결 리스트에 항목을 추가하는 과정
 
@@ -56,7 +57,7 @@ static inline void item_list_add_last(item_list* lwc_self, struct item* lwc_item
 
 `item_list_add_last(&list, &one)`은 기존 꼬리와 `NULL`을 새 노드의 양쪽 이웃으로 지정해 `item_list_link`를 호출합니다. 이 함수는 기존 꼬리의 `next`와 리스트의 `tail`을 새 노드로 바꾸고 항목 수를 늘립니다. 빈 리스트에서는 새 노드가 머리와 꼬리를 겸합니다.
 
-[두 리스트가 공유하는 템플릿](../../include/lwc/tmpl/common/list.h)이 두 함수를 모두 생성합니다. [이중 연결 리스트](../../include/lwc/tmpl/linkedlist.h)는 `LWC_TMPL_DOUBLY_LINKED`를 정의해 `prev`를 갱신하는 코드도 포함합니다.
+[두 리스트가 공유하는 템플릿](../../include/lwc/internal/list.h)이 두 함수를 모두 생성합니다. [이중 연결 리스트](../../include/lwc/linkedlist.h)는 `LWC_TMPL_DOUBLY_LINKED`를 정의해 `prev`를 갱신하는 코드도 포함합니다.
 
 ### 노드에서 항목으로 돌아가기
 
@@ -70,7 +71,7 @@ static inline void item_list_add_last(item_list* lwc_self, struct item* lwc_item
              <--------- prev -----------
 ```
 
-`item_list_get_first(&list)`는 [리스트 공통 템플릿](../../include/lwc/tmpl/common/list.h)에서 머리 노드 `&one.node`를 읽어 [`item_list_from_node`](../../include/lwc/tmpl/common/from_node.h)에 넘깁니다. 이 함수는 `NULL`이면 그대로 반환하고, 유효한 노드라면 [`LWC_TMPL_ITEM_ADDRESS`](../../include/lwc/template.h)로 항목의 시작 주소를 구합니다.
+`item_list_get_first(&list)`는 [리스트 공통 템플릿](../../include/lwc/internal/list.h)에서 머리 노드 `&one.node`를 읽어 [`item_list_from_node`](../../include/lwc/internal/from_node.h)에 넘깁니다. 이 함수는 `NULL`이면 그대로 반환하고, 유효한 노드라면 [`LWC_TMPL_ITEM_ADDRESS`](../../include/lwc/template.h)로 항목의 시작 주소를 구합니다.
 
 ```text
 &one                              &one.node
@@ -87,12 +88,12 @@ static inline void item_list_add_last(item_list* lwc_self, struct item* lwc_item
 [`linkedlist.h`](../../include/lwc/linkedlist.h)의 `LWC_LINKEDLIST`를 펼치면 다음 여섯 필드가 나옵니다.
 
 ```text
-("lwc/tmpl/linkedlist.h", item_list, struct item, node, (), 0)
+("lwc/linkedlist.h", item_list, struct item, node, (), 0)
 ```
 
 [`template.h`](../../include/lwc/template.h)는 `LWC_TMPL_APPLY`로 이 목록을 선택 매크로에 전달합니다. 첫 필드는 포함할 헤더를 결정합니다. 다음 세 필드는 각각 `LWC_TYPE`, `LWC_ITEM_TYPE`, `LWC_NODE_MEMBER`로 사용합니다. 마지막 두 필드는 추가 옵션과 동적 저장 공간 사용 여부입니다. 이 리스트는 옵션이 없고 동적 저장 공간을 사용하지 않습니다.
 
-[`tmpl/common/list.h`](../../include/lwc/tmpl/common/list.h)에서 `LWC_NAME(_add_last)`를 찾으면 앞에서 본 함수 정의가 나옵니다. `LWC_NAME`은 `LWC_TYPE`을 먼저 펼친 뒤 `##`로 `item_list`와 `_add_last`를 붙입니다.
+[`internal/list.h`](../../include/lwc/internal/list.h)에서 `LWC_NAME(_add_last)`를 찾으면 앞에서 본 함수 정의가 나옵니다. `LWC_NAME`은 `LWC_TYPE`을 먼저 펼친 뒤 `##`로 `item_list`와 `_add_last`를 붙입니다.
 
 `template.h`는 포함될 때마다 다른 타입을 생성할 수 있도록 중복 포함 방지 매크로를 두지 않습니다. 생성이 끝나면 `LWC_TEMPLATE`과 임시 매크로를 해제합니다. 저장소 루트에서 GCC나 Clang으로 다음 명령을 실행한 뒤 출력에서 `item_list_add_last`를 검색해 보세요.
 
@@ -104,9 +105,9 @@ cc -std=c99 -Iinclude -E -P examples/basic/src/linkedlist.c
 
 [큐 예제](../../examples/basic/src/queue.c)의 `int_queue_push`는 어디에서 배열에 값을 쓸까요?
 
-1. [`LWC_QUEUE(int_queue, int)`](../../include/lwc/queue.h)가 구현 헤더로 [`tmpl/queue.h`](../../include/lwc/tmpl/queue.h)를 선택합니다.
-2. 이 헤더는 `LWC_TMPL_PUSH_BACK`을 `LWC_NAME(_push)`로 정의합니다. [덱](../../include/lwc/tmpl/deque.h)은 같은 매크로를 `LWC_NAME(_push_last)`로 정의합니다.
-3. 두 헤더 모두 [`common/circular.h`](../../include/lwc/tmpl/common/circular.h)를 포함합니다. 여기서 `LWC_TMPL_PUSH_BACK`을 검색하면 빈자리를 확인하고 `_slot(self, count)` 위치에 값을 쓰는 함수가 나옵니다.
+1. `LWC_QUEUE(int_queue, int)`를 지정하면 `template.h`가 [`queue.h`](../../include/lwc/queue.h)를 다시 읽어 `int_queue`를 생성합니다.
+2. 이 헤더는 `LWC_TMPL_PUSH_BACK`을 `LWC_NAME(_push)`로 정의합니다. [덱](../../include/lwc/deque.h)은 같은 매크로를 `LWC_NAME(_push_last)`로 정의합니다.
+3. 두 헤더 모두 [`internal/circular.h`](../../include/lwc/internal/circular.h)를 포함합니다. 여기서 `LWC_TMPL_PUSH_BACK`을 검색하면 빈자리를 확인하고 `_slot(self, count)` 위치에 값을 쓰는 함수가 나옵니다.
 
 용량이 2인 큐에 예제의 연산을 적용하면 배열 인덱스와 꺼내는 순서가 어떻게 달라지는지 볼 수 있습니다.
 
@@ -116,7 +117,7 @@ cc -std=c99 -Iinclude -E -P examples/basic/src/linkedlist.c
 | 0 삭제 | 1 | 0 (빈 슬롯) | 10 | 10 |
 | 20 삽입 | 1 | 20 | 10 | 10, 20 |
 
-고정 용량 큐는 [모든 연산을 헤더에 구현](templates.md#배열형-자료구조를-헤더에-구현한-이유)하므로 별도로 컴파일할 소스가 없습니다. [동적 큐 예제](../../examples/dynamic/src/queue.c)에서 30을 추가할 때는 [`common/dynamic.h`](../../include/lwc/tmpl/common/dynamic.h)의 `_ensure_space`가 먼저 새 배열에 10과 20을 순서대로 복사합니다. 이때 사용하는 할당자는 [`lwc_allocator.c`](../../src/lwc_allocator.c)에서 제공합니다.
+고정 용량 큐는 [모든 연산을 헤더에 구현](templates.md#배열형-자료구조를-헤더에-구현한-이유)하므로 별도로 컴파일할 소스가 없습니다. [동적 큐 예제](../../examples/dynamic/src/queue.c)에서 30을 추가할 때는 [`internal/dynamic.h`](../../include/lwc/internal/dynamic.h)의 `_ensure_space`가 먼저 새 배열에 10과 20을 순서대로 복사합니다. 이때 사용하는 할당자는 [`lwc_allocator.c`](../../src/lwc_allocator.c)에서 제공합니다.
 
 ## 키 연산을 선택하는 과정
 
@@ -126,11 +127,11 @@ cc -std=c99 -Iinclude -E -P examples/basic/src/linkedlist.c
 
 | 자료구조 | 타입별 함수가 처리하는 일 | 공통 C 함수가 처리하는 일 |
 |---|---|---|
-| [해시 집합](../../include/lwc/tmpl/hashset.h), [해시 맵](../../include/lwc/tmpl/hashmap.h) | 해시값으로 버킷을 선택하고 키를 비교해 중복을 검사합니다. | [버킷에 노드를 연결하거나 분리합니다.](../../src/lwc_hashtable.c) |
-| [AVL 트리와 레드 블랙 트리](../../include/lwc/tmpl/common/binary_tree.h) | 키를 비교해 삽입 위치를 찾습니다. | [노드 연결과 순회, 회전](../../src/lwc_binary_tree.h)을 공유하고 [AVL 트리](../../src/lwc_avltree.c) 또는 [레드 블랙 트리](../../src/lwc_rbtree.c)의 균형을 복구합니다. |
-| [이진 힙](../../include/lwc/tmpl/heap.h) | 항목의 키를 직접 비교하며 노드 포인터 배열을 재정렬합니다. | 없음 |
+| [해시 집합](../../include/lwc/hashset.h), [해시 맵](../../include/lwc/hashmap.h) | 해시값으로 버킷을 선택하고 키를 비교해 중복을 검사합니다. | [버킷에 노드를 연결하거나 분리합니다.](../../src/lwc_hashtable.c) |
+| [AVL 트리와 레드 블랙 트리](../../include/lwc/internal/binary_tree.h) | 키를 비교해 삽입 위치를 찾습니다. | [노드 연결과 순회, 회전](../../src/lwc_binary_tree.h)을 공유하고 [AVL 트리](../../src/lwc_avltree.c) 또는 [레드 블랙 트리](../../src/lwc_rbtree.c)의 균형을 복구합니다. |
+| [이진 힙](../../include/lwc/heap.h) | 항목의 키를 직접 비교하며 노드 포인터 배열을 재정렬합니다. | 없음 |
 
-예를 들어 버킷이 3개이면 키 1과 4는 모두 버킷 1에 들어갑니다. `lwc_hashtable_link`가 새 노드를 버킷 맨 앞에 연결하므로 1과 4를 차례로 삽입하면 `4 → 1` 순서가 됩니다. `item_set_find(&set, 1)`은 [`_find_in_bucket`](../../include/lwc/tmpl/common/hash.h)에서 4와 1을 차례로 비교해 원래 항목을 찾습니다.
+예를 들어 버킷이 3개이면 키 1과 4는 모두 버킷 1에 들어갑니다. `lwc_hashtable_link`가 새 노드를 버킷 맨 앞에 연결하므로 1과 4를 차례로 삽입하면 `4 → 1` 순서가 됩니다. `item_set_find(&set, 1)`은 [`_find_in_bucket`](../../include/lwc/internal/hash.h)에서 4와 1을 차례로 비교해 원래 항목을 찾습니다.
 
 이 동작을 확인하려면 [버킷 연결 테스트](../../test/unit/src/hashset.c)의 `test_insert_prepends_to_matching_bucket`에서 노드의 연결을, [타입별 API 테스트](../../test/unit/src/tmpl/hashset.c)의 `test_find_compares_keys_along_chain`에서 키 비교 결과를 살펴보세요.
 

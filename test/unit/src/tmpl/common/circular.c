@@ -2,7 +2,7 @@
  * @file
  * @brief Checks circular index arithmetic without allocating an array.
  */
-#include "../../../../../include/lwc/tmpl/common/circular.h"
+#include "../../../../../include/lwc/internal/circular.h"
 
 #undef NDEBUG
 #include <assert.h>

@@ -26,7 +26,7 @@
 
 /* Initialization clears both words, keeping the declared capacity. */
 static void test_init_clears_existing_bits(void) {
-	flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	flags bits = LWC_BITMAP_INITIALIZER;
 
 	flags_fill(&bits);
 
@@ -43,7 +43,7 @@ static void test_init_clears_existing_bits(void) {
 
 /* Setting the first bit of the second word preserves the last bit of the first. */
 static void test_set_crosses_word_boundary(void) {
-	flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	flags bits = LWC_BITMAP_INITIALIZER;
 	bool success;
 
 	success = flags_set(&bits, 31);
@@ -62,7 +62,7 @@ static void test_set_crosses_word_boundary(void) {
 
 /* Setting the only bit twice succeeds both times and counts it once. */
 static void test_set_preserves_count_when_already_set(void) {
-	single_flag bit = LWC_BITMAP_TMPL_INITIALIZER;
+	single_flag bit = LWC_BITMAP_INITIALIZER;
 	bool success;
 
 	success = single_flag_set(&bit, 0);
@@ -96,7 +96,7 @@ static void test_unset_last_bit_preserves_neighbors(void) {
 
 /* Unsetting a clear bit succeeds and leaves the bitmap empty. */
 static void test_unset_preserves_count_when_already_clear(void) {
-	flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	flags bits = LWC_BITMAP_INITIALIZER;
 	bool success;
 
 	success = flags_unset(&bits, 0);
@@ -108,7 +108,7 @@ static void test_unset_preserves_count_when_already_clear(void) {
 
 /* Flipping bit 1 changes 001 to 011 and then back to 001. */
 static void test_flip_updates_count_in_both_directions(void) {
-	flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	flags bits = LWC_BITMAP_INITIALIZER;
 	bool success;
 
 	success = flags_set(&bits, 0);
@@ -168,7 +168,7 @@ static void test_get_count_reads_words_written_directly(void) {
 
 /* Setting only the 30 unused high bits leaves all 34 usable bits clear. */
 static void test_empty_ignores_unused_bits(void) {
-	flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	flags bits = LWC_BITMAP_INITIALIZER;
 
 	bits.words[1] = UINT32_C(0xfffffffc);
 
@@ -210,7 +210,7 @@ static void test_clear_releases_all_bits_for_reuse(void) {
 
 /* Setting the first unused bit must leave the entire last word unchanged. */
 static void test_set_rejects_index_equal_to_capacity(void) {
-	flags bits = LWC_BITMAP_TMPL_INITIALIZER;
+	flags bits = LWC_BITMAP_INITIALIZER;
 	bool success;
 
 	success = flags_set(&bits, 34);
@@ -260,7 +260,7 @@ static void test_out_of_range_indices_read_as_clear(void) {
 
 /* Copy {0, last}, then unset last in the copy. The original retains both bits. */
 static void test_assignment_copies_words_independently(void) {
-	flags original = LWC_BITMAP_TMPL_INITIALIZER;
+	flags original = LWC_BITMAP_INITIALIZER;
 	flags copy;
 	bool success;
 

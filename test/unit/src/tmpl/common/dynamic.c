@@ -115,7 +115,7 @@ static void test_init_allocates_requested_slots(void) {
 
 /* Reject zero slots without consulting the allocator. */
 static void test_init_rejects_zero_capacity(void) {
-	int_queue queue = LWC_QUEUE_TMPL_INITIALIZER;
+	int_queue queue = LWC_QUEUE_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -129,7 +129,7 @@ static void test_init_rejects_zero_capacity(void) {
 
 /* Reject a byte count larger than SIZE_MAX before multiplying the slot count. */
 static void test_init_rejects_size_overflow(void) {
-	int_queue queue = LWC_QUEUE_TMPL_INITIALIZER;
+	int_queue queue = LWC_QUEUE_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -142,7 +142,7 @@ static void test_init_rejects_size_overflow(void) {
 
 /* A failed allocation must preserve the zero initializer. */
 static void test_init_preserves_state_on_allocation_failure(void) {
-	int_queue queue = LWC_QUEUE_TMPL_INITIALIZER;
+	int_queue queue = LWC_QUEUE_INITIALIZER;
 	bool initialized;
 
 	fail_allocation = true;
@@ -525,7 +525,7 @@ static void test_arraylist_growth_failure_does_not_shift_entries(void) {
 
 /* Grow the max-heap [2, 1] to [2, 1, 0, _] without moving jobs or changing their indices. */
 static void test_heap_growth_preserves_node_indices_and_order(void) {
-	job_heap heap = LWC_HEAP_TMPL_INITIALIZER;
+	job_heap heap = LWC_HEAP_INITIALIZER;
 	struct job lowest = { .priority = 0 };
 	struct job low = { .priority = 1 };
 	struct job high = { .priority = 2 };
@@ -601,7 +601,7 @@ static void test_pool_init_allocates_one_chunk(void) {
 
 /* A zero-sized chunk cannot supply a block, even on the first allocation. */
 static void test_pool_init_rejects_zero_blocks(void) {
-	sample_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	sample_pool pool = LWC_MEMPOOL_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -614,7 +614,7 @@ static void test_pool_init_rejects_zero_blocks(void) {
 
 /* The block array alone fits in size_t but adding the chunk link would overflow. */
 static void test_pool_init_checks_chunk_link_size(void) {
-	flag_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	flag_pool pool = LWC_MEMPOOL_INITIALIZER;
 	size_t before = requests;
 	bool initialized;
 
@@ -627,7 +627,7 @@ static void test_pool_init_checks_chunk_link_size(void) {
 
 /* A failed first allocation must leave the zero-initialized pool untouched. */
 static void test_pool_init_preserves_state_on_failure(void) {
-	sample_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	sample_pool pool = LWC_MEMPOOL_INITIALIZER;
 	bool initialized;
 
 	fail_allocation = true;
@@ -753,7 +753,7 @@ static void test_pool_growth_failure_keeps_live_items_and_allows_retry(void) {
 
 /* Simulate an empty pool whose next two blocks would wrap the total capacity. */
 static void test_pool_capacity_overflow_skips_allocation(void) {
-	flag_pool pool = LWC_MEMPOOL_TMPL_INITIALIZER;
+	flag_pool pool = LWC_MEMPOOL_INITIALIZER;
 	size_t before = requests;
 	unsigned char* item;
 

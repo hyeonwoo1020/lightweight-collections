@@ -51,7 +51,7 @@ static void print_queue(const int_queue* queue) {
 int main(void) {
 	struct lwc_allocator original = lwc_get_allocator();
 	struct lwc_allocator custom = { allocate, deallocate };
-	int_queue queue = LWC_QUEUE_TMPL_INITIALIZER;
+	int_queue queue = LWC_QUEUE_INITIALIZER;
 	int result = 1;
 
 	/* Set the library-wide allocator before creating any dynamic collections. */

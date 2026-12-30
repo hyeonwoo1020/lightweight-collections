@@ -17,7 +17,7 @@ typedef struct LWC_NAME(_iter) {
 	struct LWC_TMPL_TREE_NAME(_iter) iter;
 } LWC_NAME(_iter);
 
-#include "../../internal/key_begin.h"
+#include "key_begin.h"
 
 #define LWC_TMPL_NODE_TYPE struct LWC_TMPL_TREE_NAME(_node)
 #include "from_node.h"
@@ -117,7 +117,7 @@ static inline LWC_ITEM_TYPE* LWC_NAME(_find_greater)(const LWC_TYPE* lwc_self,
 
 #undef LWC_TMPL_NODE_TYPE
 
-#include "../../internal/key_end.h"
+#include "key_end.h"
 
 static inline void LWC_NAME(_init)(LWC_TYPE* lwc_self) {
 	LWC_TMPL_TREE_NAME(_init)(&lwc_self->tree);

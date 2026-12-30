@@ -6,7 +6,7 @@
 #include <lwc/template.h>
 
 int main(void) {
-	channel_flags active = LWC_BITMAP_TMPL_INITIALIZER;
+	channel_flags active = LWC_BITMAP_INITIALIZER;
 	channel_flags saved;
 
 	if(!channel_flags_set(&active, 0))
