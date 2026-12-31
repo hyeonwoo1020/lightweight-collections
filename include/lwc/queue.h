@@ -33,13 +33,30 @@
  * @code{.c}
  * #include <lwc/queue.h>
  *
- * struct item { int value; };
- *
- * #define LWC_TEMPLATE LWC_QUEUE(item_queue, struct item*)
+ * #define LWC_TEMPLATE LWC_QUEUE(int_queue, int)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct item pointers to item_queue_init.
- *       LWC_FOREACH visits entries in pop order.
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool int_queue_init(int_queue* self, int* items, size_t capacity);
+ * void int_queue_clear(int_queue* self);
+ *
+ * bool int_queue_push(int_queue* self, int item);
+ * bool int_queue_pop(int_queue* self, int* out);
+ * bool int_queue_get_first(const int_queue* self, int* out);
+ * bool int_queue_get_last(const int_queue* self, int* out);
+ *
+ * size_t int_queue_get_count(const int_queue* self);
+ * size_t int_queue_get_capacity(const int_queue* self);
+ * bool int_queue_is_empty(const int_queue* self);
+ * bool int_queue_is_full(const int_queue* self);
+ *
+ * void int_queue_get_iter(const int_queue* self, int_queue_iter* iter);
+ * int* int_queue_iter_next(int_queue_iter* iter);
+ * @endcode
+ *
+ * @note LWC_FOREACH visits entries in pop order.
  */
 #define LWC_QUEUE(queue_type, item_type) \
 	("lwc/queue.h", queue_type, item_type, (), (), 0)
@@ -50,6 +67,14 @@
  * @param queue_type Name of the queue type and prefix for its functions.
  * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_QUEUE example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool int_queue_init(int_queue* self, size_t capacity);
+ * void int_queue_fini(int_queue* self);
+ * @endcode
+ *
  * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
  *       Insertion doubles a full array or returns false on overflow or allocation failure.
  *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.

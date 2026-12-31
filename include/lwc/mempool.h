@@ -37,6 +37,16 @@
  * #define LWC_TEMPLATE LWC_MEMPOOL(item_pool, struct item)
  * #include <lwc/template.h>
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool item_pool_init(item_pool* self, item_pool_block* blocks, size_t capacity);
+ *
+ * struct item* item_pool_alloc(item_pool* self);
+ * void item_pool_free(item_pool* self, struct item* item);
+ * bool item_pool_is_empty(const item_pool* self);
+ * @endcode
+ *
  * @note Pass an array of item_pool_block to item_pool_init. Each block
  *       is a union of the item and a free link. item_pool_alloc returns
  *       a struct item pointer for use with item_pool_free.
@@ -55,6 +65,15 @@
  * @param pool_type Name of the pool type and prefix for its functions.
  * @param item_type Complete, writable object type to allocate.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per pool type.
+ *
+ * @par Dynamic variant
+ * For the LWC_MEMPOOL example above, this variant replaces init and adds fini and get_capacity.
+ * @code{.c}
+ * bool item_pool_init(item_pool* self, size_t blocks_per_chunk);
+ * void item_pool_fini(item_pool* self);
+ * size_t item_pool_get_capacity(const item_pool* self);
+ * @endcode
+ *
  * @note init(self, blocks_per_chunk) allocates the first chunk. When is_empty
  *       is true, alloc adds another chunk without moving live items. Each
  *       chunk takes O(blocks_per_chunk) time to initialize. Allocation takes

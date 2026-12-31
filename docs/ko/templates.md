@@ -40,7 +40,9 @@
 
 ## 생성된 함수의 구현 찾기
 
-자료구조의 공개 헤더에서 `LWC_TMPL_GENERATE`를 검색합니다. 그 아래에서 타입별 함수를 직접 정의하거나 [`internal/`](../../include/lwc/internal/)의 공통 코드를 포함합니다.
+자료구조의 공개 헤더에서 **Generated API**를 찾으면 바로 위 예제로 생성되는 함수 목록을 볼 수 있습니다. 예를 들어 [`queue.h`](../../include/lwc/queue.h)에는 `bool int_queue_pop(int_queue* self, int* out)`이 나옵니다. 큐 이름을 `jobs`로 정하고 `struct job`을 저장하면 이 함수는 `bool jobs_pop(jobs* self, struct job* out)`이 됩니다. 동적 저장 공간을 지원하는 자료구조는 **Dynamic variant**에 변경되거나 추가되는 함수만 표시합니다.
+
+구현을 읽으려면 같은 헤더에서 `LWC_TMPL_GENERATE`를 검색합니다. 그 아래에서 타입별 함수를 직접 정의하거나 [`internal/`](../../include/lwc/internal/)의 공통 코드를 포함합니다.
 
 [큐 예제](../../examples/basic/src/queue.c)에서 `LWC_QUEUE(int_queue, int)`를 지정하면 [`template.h`](../../include/lwc/template.h)가 [`queue.h`](../../include/lwc/queue.h)를 다시 읽습니다. 이때 `queue.h`는 `LWC_TMPL_PUSH_BACK`을 `LWC_NAME(_push)`로 정의하며, 이 매크로는 `int_queue_push`로 확장됩니다. [`internal/circular.h`](../../include/lwc/internal/circular.h)에서 `LWC_TMPL_PUSH_BACK`을 검색하면 함수 본문을 찾을 수 있습니다.
 

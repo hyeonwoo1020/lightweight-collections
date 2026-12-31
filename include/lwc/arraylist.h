@@ -35,13 +35,39 @@
  * @code{.c}
  * #include <lwc/arraylist.h>
  *
- * struct item { int value; };
- *
- * #define LWC_TEMPLATE LWC_ARRAYLIST(item_list, struct item*)
+ * #define LWC_TEMPLATE LWC_ARRAYLIST(int_list, int)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct item pointers to item_list_init.
- *       LWC_FOREACH visits entries in index order.
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool int_list_init(int_list* self, int* items, size_t capacity);
+ * void int_list_clear(int_list* self);
+ *
+ * bool int_list_add_first(int_list* self, int item);
+ * bool int_list_add_last(int_list* self, int item);
+ * bool int_list_insert_at(int_list* self, size_t index, int item);
+ *
+ * bool int_list_remove_first(int_list* self, int* out);
+ * bool int_list_remove_last(int_list* self, int* out);
+ * bool int_list_remove_at(int_list* self, size_t index, int* out);
+ * bool int_list_swap_remove_at(int_list* self, size_t index, int* out);
+ *
+ * bool int_list_get_first(const int_list* self, int* out);
+ * bool int_list_get_last(const int_list* self, int* out);
+ * bool int_list_get_at(const int_list* self, size_t index, int* out);
+ * bool int_list_set_at(int_list* self, size_t index, int item);
+ *
+ * size_t int_list_get_count(const int_list* self);
+ * size_t int_list_get_capacity(const int_list* self);
+ * bool int_list_is_empty(const int_list* self);
+ * bool int_list_is_full(const int_list* self);
+ *
+ * void int_list_get_iter(const int_list* self, int_list_iter* iter);
+ * int* int_list_iter_next(int_list_iter* iter);
+ * @endcode
+ *
+ * @note LWC_FOREACH visits entries in index order.
  */
 #define LWC_ARRAYLIST(list_type, item_type) \
 	("lwc/arraylist.h", list_type, item_type, (), (), 0)
@@ -52,6 +78,14 @@
  * @param list_type Name of the list type and prefix for its functions.
  * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_ARRAYLIST example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool int_list_init(int_list* self, size_t capacity);
+ * void int_list_fini(int_list* self);
+ * @endcode
+ *
  * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
  *       Insertion doubles a full array or returns false on overflow or allocation failure.
  *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.

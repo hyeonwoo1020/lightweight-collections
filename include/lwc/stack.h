@@ -33,13 +33,29 @@
  * @code{.c}
  * #include <lwc/stack.h>
  *
- * struct item { int value; };
- *
- * #define LWC_TEMPLATE LWC_STACK(item_stack, struct item*)
+ * #define LWC_TEMPLATE LWC_STACK(int_stack, int)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct item pointers to item_stack_init.
- *       LWC_FOREACH visits entries in pop order.
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool int_stack_init(int_stack* self, int* items, size_t capacity);
+ * void int_stack_clear(int_stack* self);
+ *
+ * bool int_stack_push(int_stack* self, int item);
+ * bool int_stack_pop(int_stack* self, int* out);
+ * bool int_stack_get_top(const int_stack* self, int* out);
+ *
+ * size_t int_stack_get_count(const int_stack* self);
+ * size_t int_stack_get_capacity(const int_stack* self);
+ * bool int_stack_is_empty(const int_stack* self);
+ * bool int_stack_is_full(const int_stack* self);
+ *
+ * void int_stack_get_iter(const int_stack* self, int_stack_iter* iter);
+ * int* int_stack_iter_next(int_stack_iter* iter);
+ * @endcode
+ *
+ * @note LWC_FOREACH visits entries in pop order.
  */
 #define LWC_STACK(stack_type, item_type) \
 	("lwc/stack.h", stack_type, item_type, (), (), 0)
@@ -50,6 +66,14 @@
  * @param stack_type Name of the stack type and prefix for its functions.
  * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_STACK example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool int_stack_init(int_stack* self, size_t capacity);
+ * void int_stack_fini(int_stack* self);
+ * @endcode
+ *
  * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
  *       Insertion doubles a full array or returns false on overflow or allocation failure.
  *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.

@@ -51,6 +51,28 @@ struct lwc_heap_node {
  * #define LWC_TEMPLATE LWC_HEAP(item_heap, struct item, node, LWC_KEY_UINT_ASC(key))
  * #include <lwc/template.h>
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool item_heap_init(item_heap* self, struct lwc_heap_node** nodes, size_t capacity);
+ * void item_heap_clear(item_heap* self);
+ *
+ * bool item_heap_insert(item_heap* self, struct item* item);
+ * struct item* item_heap_get_top(const item_heap* self);
+ * struct item* item_heap_pop(item_heap* self);
+ * void item_heap_update(item_heap* self, struct item* item);
+ * void item_heap_remove(item_heap* self, struct item* item);
+ * struct item* item_heap_from_node(struct lwc_heap_node* node);
+ *
+ * size_t item_heap_get_count(const item_heap* self);
+ * size_t item_heap_get_capacity(const item_heap* self);
+ * bool item_heap_is_empty(const item_heap* self);
+ * bool item_heap_is_full(const item_heap* self);
+ *
+ * void item_heap_get_iter(const item_heap* self, item_heap_iter* iter);
+ * struct item* item_heap_iter_next(item_heap_iter* iter);
+ * @endcode
+ *
  * @note item_heap_init takes a heap, an array of node pointers and its capacity.
  *       Built-in keys with no suffix or _ASC produce a min-heap.
  *       Use _DESC for a max-heap, e.g. LWC_KEY_UINT_DESC(key).
@@ -74,6 +96,14 @@ struct lwc_heap_node {
  * @param node_member Name of the embedded struct lwc_heap_node.
  * @param key Built-in key, LWC_KEY_ORDERED or LWC_KEY_CUSTOM matching the key member.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_HEAP example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool item_heap_init(item_heap* self, size_t capacity);
+ * void item_heap_fini(item_heap* self);
+ * @endcode
+ *
  * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
  *       Insertion doubles a full array or returns false on overflow or allocation failure.
  *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.

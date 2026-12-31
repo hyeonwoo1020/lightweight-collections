@@ -52,6 +52,41 @@ enum lwc_tree_order {
  * #define LWC_TEMPLATE LWC_TREE(item_tree, struct item, node)
  * #include <lwc/template.h>
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * void item_tree_init(item_tree* self);
+ * void item_tree_init_node(struct item* item);
+ * void item_tree_clear(item_tree* self);
+ *
+ * bool item_tree_set_root(item_tree* self, struct item* item);
+ * struct item* item_tree_get_root(const item_tree* self);
+ * bool item_tree_add_first_child(item_tree* self, struct item* parent, struct item* item);
+ * bool item_tree_add_last_child(item_tree* self, struct item* parent, struct item* item);
+ * bool item_tree_insert_before(item_tree* self, struct item* position, struct item* item);
+ * bool item_tree_insert_after(item_tree* self, struct item* position, struct item* item);
+ * void item_tree_detach(item_tree* self, struct item* item);
+ *
+ * struct item* item_tree_get_parent(const struct item* item);
+ * struct item* item_tree_get_first_child(const struct item* item);
+ * struct item* item_tree_get_last_child(const struct item* item);
+ * struct item* item_tree_get_prev_sibling(const struct item* item);
+ * struct item* item_tree_get_next_sibling(const struct item* item);
+ * struct item* item_tree_from_node(struct lwc_tree_node* node);
+ *
+ * size_t item_tree_get_depth(const struct item* item);
+ * bool item_tree_is_leaf(const struct item* item);
+ *
+ * size_t item_tree_get_count(const item_tree* self);
+ * bool item_tree_is_empty(const item_tree* self);
+ *
+ * void item_tree_get_iter(const item_tree* self, item_tree_iter* iter);
+ * void item_tree_get_postorder_iter(const item_tree* self, item_tree_iter* iter);
+ * void item_tree_get_subtree_iter(struct item* root, enum lwc_tree_order order,
+ *         item_tree_iter* iter);
+ * struct item* item_tree_iter_next(item_tree_iter* iter);
+ * @endcode
+ *
  * @note Generated functions use item pointers in place of node pointers.
  *       item_tree_from_node returns the enclosing item or NULL for a NULL node.
  *       Initialize each new node with {0} or item_tree_init_node(&one).

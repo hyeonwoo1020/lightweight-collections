@@ -45,6 +45,25 @@ struct lwc_hashset_node {
  * #define LWC_TEMPLATE LWC_HASHSET(item_set, struct item, node, LWC_KEY_UINT(key))
  * #include <lwc/template.h>
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool item_set_init(item_set* self, struct lwc_hashset_node** buckets, size_t bucket_count);
+ * void item_set_clear(item_set* self);
+ *
+ * bool item_set_insert(item_set* self, struct item* item);
+ * void item_set_remove(item_set* self, struct item* item);
+ * struct item* item_set_find(const item_set* self, unsigned int key);
+ * struct item* item_set_from_node(struct lwc_hashset_node* node);
+ *
+ * size_t item_set_get_count(const item_set* self);
+ * size_t item_set_get_bucket_count(const item_set* self);
+ * bool item_set_is_empty(const item_set* self);
+ *
+ * void item_set_get_iter(const item_set* self, item_set_iter* iter);
+ * struct item* item_set_iter_next(item_set_iter* iter);
+ * @endcode
+ *
  * @note item_set_init requires a non-NULL bucket array and a positive bucket
  *       count. Initialization and clearing reset the bucket heads.
  * @note Iteration visits buckets in index order, newest item first within
@@ -70,6 +89,14 @@ struct lwc_hashset_node {
  * @param node_member Name of the embedded struct lwc_hashset_node.
  * @param key Built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM matching the key member.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_HASHSET example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool item_set_init(item_set* self, size_t bucket_count);
+ * void item_set_fini(item_set* self);
+ * @endcode
+ *
  * @note init(self, bucket_count) allocates the buckets. Inserting a new key
  *       doubles the bucket count before the load factor would exceed one.
  *       Rehashing takes O(n) for constant-time hashes and preserves item addresses.

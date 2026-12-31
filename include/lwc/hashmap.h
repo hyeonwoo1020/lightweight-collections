@@ -34,6 +34,30 @@
  * #define LWC_TEMPLATE LWC_HASHMAP(item_map, struct item*, LWC_KEY_UINT(key))
  * #include <lwc/template.h>
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool item_map_init(item_map* self, item_map_bucket* buckets, size_t bucket_count,
+ *         item_map_entry* entries, size_t capacity);
+ * void item_map_clear(item_map* self);
+ *
+ * bool item_map_insert(item_map* self, unsigned int key, struct item* value);
+ * bool item_map_update(item_map* self, unsigned int key, struct item* value);
+ * bool item_map_remove(item_map* self, unsigned int key, struct item** out);
+ *
+ * bool item_map_contains(const item_map* self, unsigned int key);
+ * bool item_map_find(const item_map* self, unsigned int key, struct item** out);
+ *
+ * size_t item_map_get_count(const item_map* self);
+ * size_t item_map_get_capacity(const item_map* self);
+ * size_t item_map_get_bucket_count(const item_map* self);
+ * bool item_map_is_empty(const item_map* self);
+ * bool item_map_is_full(const item_map* self);
+ *
+ * void item_map_get_iter(const item_map* self, item_map_iter* iter);
+ * const item_map_entry* item_map_iter_next(item_map_iter* iter);
+ * @endcode
+ *
  * @note The key definition names a member of the generated item_map_entry.
  *       The names node and value are reserved for its link and stored value.
  *       The value needs no embedded node or key.
@@ -50,6 +74,14 @@
  * @param value_type Assignable type stored in each entry.
  * @param key Built-in key, LWC_KEY_HASHED or LWC_KEY_CUSTOM definition.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_HASHMAP example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool item_map_init(item_map* self, size_t capacity);
+ * void item_map_fini(item_map* self);
+ * @endcode
+ *
  * @note init(self, capacity) allocates one bucket per entry slot. Inserting a new
  *       key into a full map doubles both arrays. Growth takes O(n) for constant-time
  *       hashes and invalidates entry pointers and iterators. Removal and clear

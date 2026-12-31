@@ -32,6 +32,24 @@
  *
  * channel_flags channels = LWC_BITMAP_INITIALIZER;
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * void channel_flags_init(channel_flags* self);
+ * void channel_flags_clear(channel_flags* self);
+ * void channel_flags_fill(channel_flags* self);
+ *
+ * bool channel_flags_set(channel_flags* self, size_t index);
+ * bool channel_flags_unset(channel_flags* self, size_t index);
+ * bool channel_flags_flip(channel_flags* self, size_t index);
+ * bool channel_flags_test(const channel_flags* self, size_t index);
+ *
+ * size_t channel_flags_get_count(const channel_flags* self);
+ * size_t channel_flags_get_capacity(const channel_flags* self);
+ * bool channel_flags_is_empty(const channel_flags* self);
+ * bool channel_flags_is_full(const channel_flags* self);
+ * @endcode
+ *
  * @note Zero initialization or the generated init function clears all bits.
  *       Assigning a bitmap copies the entire word array.
  */

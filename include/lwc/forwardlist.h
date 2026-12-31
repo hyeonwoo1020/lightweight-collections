@@ -43,6 +43,32 @@ struct lwc_forwardlist_node {
  * #define LWC_TEMPLATE LWC_FORWARDLIST(item_list, struct item, node)
  * #include <lwc/template.h>
  * @endcode
+ *
+ * @par Generated API
+ * @code{.c}
+ * void item_list_init(item_list* self);
+ * void item_list_clear(item_list* self);
+ *
+ * void item_list_add_first(item_list* self, struct item* item);
+ * void item_list_add_last(item_list* self, struct item* item);
+ * void item_list_insert_after(item_list* self, struct item* position, struct item* item);
+ *
+ * void item_list_remove(item_list* self, struct item* item);
+ * struct item* item_list_remove_first(item_list* self);
+ * struct item* item_list_remove_after(item_list* self, struct item* position);
+ *
+ * struct item* item_list_get_first(const item_list* self);
+ * struct item* item_list_get_last(const item_list* self);
+ * struct item* item_list_get_next(const struct item* item);
+ * struct item* item_list_from_node(struct lwc_forwardlist_node* node);
+ *
+ * size_t item_list_get_count(const item_list* self);
+ * bool item_list_is_empty(const item_list* self);
+ *
+ * void item_list_get_iter(const item_list* self, item_list_iter* iter);
+ * struct item* item_list_iter_next(item_list_iter* iter);
+ * @endcode
+ *
  * @note The generated functions use item pointers in place of node pointers.
  *       item_list_from_node converts a live item's embedded node to its item
  *       and returns NULL for a NULL node.

@@ -33,13 +33,34 @@
  * @code{.c}
  * #include <lwc/deque.h>
  *
- * struct item { int value; };
- *
- * #define LWC_TEMPLATE LWC_DEQUE(item_deque, struct item*)
+ * #define LWC_TEMPLATE LWC_DEQUE(int_deque, int)
  * #include <lwc/template.h>
  * @endcode
- * @note Pass an array of struct item pointers to item_deque_init.
- *       LWC_FOREACH visits entries from front to back.
+ *
+ * @par Generated API
+ * @code{.c}
+ * bool int_deque_init(int_deque* self, int* items, size_t capacity);
+ * void int_deque_clear(int_deque* self);
+ *
+ * bool int_deque_push_first(int_deque* self, int item);
+ * bool int_deque_push_last(int_deque* self, int item);
+ * bool int_deque_pop_first(int_deque* self, int* out);
+ * bool int_deque_pop_last(int_deque* self, int* out);
+ *
+ * bool int_deque_get_first(const int_deque* self, int* out);
+ * bool int_deque_get_last(const int_deque* self, int* out);
+ * bool int_deque_get_at(const int_deque* self, size_t index, int* out);
+ *
+ * size_t int_deque_get_count(const int_deque* self);
+ * size_t int_deque_get_capacity(const int_deque* self);
+ * bool int_deque_is_empty(const int_deque* self);
+ * bool int_deque_is_full(const int_deque* self);
+ *
+ * void int_deque_get_iter(const int_deque* self, int_deque_iter* iter);
+ * int* int_deque_iter_next(int_deque_iter* iter);
+ * @endcode
+ *
+ * @note LWC_FOREACH visits entries from front to back.
  */
 #define LWC_DEQUE(deque_type, item_type) \
 	("lwc/deque.h", deque_type, item_type, (), (), 0)
@@ -50,6 +71,14 @@
  * @param deque_type Name of the deque type and prefix for its functions.
  * @param item_type Assignable element type, such as @c int or @c void*.
  * @pre Define LWC_TEMPLATE at file scope and include lwc/template.h once per type.
+ *
+ * @par Dynamic variant
+ * For the LWC_DEQUE example above, this variant replaces init and adds fini.
+ * @code{.c}
+ * bool int_deque_init(int_deque* self, size_t capacity);
+ * void int_deque_fini(int_deque* self);
+ * @endcode
+ *
  * @note Use init(self, capacity) for the initial allocation and fini(self) to release it.
  *       Insertion doubles a full array or returns false on overflow or allocation failure.
  *       Growth invalidates iterators and slot addresses. Removal and clear keep the capacity.
